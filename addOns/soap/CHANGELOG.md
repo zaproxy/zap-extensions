@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - Depends on newer version of the Automation Framework add-on.
 
+### Fixed
+- WSDL attribute references are now resolved robustly, with proper XSD compliance for prohibited attributes, correct value precedence, and graceful handling of unresolvable references.
+
 ## [32] - 2026-08-12
 ### Added
 - Allow users to limit the number of SOAP messages to import (`maxMessages`). Ex: If testing authentication, access, etc.
