@@ -6,9 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 ### Added
 - Allow to set the user in the Automation Framework soap job, the requests are sent authenticated with the user.
+- The following scan rules now include example alert functionality for documentation generation purposes (Issue 6119):
+    - WSDL File Detection
+    - SOAP XML Injection
+    - SOAP Action Spoofing
 
 ### Changed
 - Depends on newer version of the Automation Framework add-on.
+- The SOAP XML Injection and SOAP Action Spoofing scan rules now raise their alerts with distinct alert references (Issue 7100).
 
 ## [32] - 2026-08-12
 ### Added
