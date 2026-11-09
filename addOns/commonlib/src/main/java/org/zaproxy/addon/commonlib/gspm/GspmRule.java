@@ -46,7 +46,7 @@ public interface GspmRule {
      * Returns the key identifying the source tool for this rule.
      *
      * <p>Conventional values: {@code "ascan"}, {@code "pscan"}, {@code "wspscan"}, {@code
-     * "client"}, {@code "ptk-dast"}, {@code "ptk-iast"}, {@code "ptk-sast"}.
+     * "clientpscan"}, {@code "ptk-dast"}, {@code "ptk-iast"}, {@code "ptk-sast"}.
      */
     String getTool();
 
