@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Update dependencies.
 - Updated alert reference links aligning with recent OWASP website changes.
 
+### Removed
+- Hash Disclosure "LanMan" alert (10097-15) is no longer raised (its pattern never matched, such values are reported as MD4 / MD5).
+
 ## [79] - 2026-11-18
 ### Added
 - The Server Side Technology Version with Known Vulnerabilities scan rule now also detects nginx versions with known vulnerabilities.
