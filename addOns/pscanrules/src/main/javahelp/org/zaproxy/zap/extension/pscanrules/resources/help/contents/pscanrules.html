@@ -551,6 +551,7 @@ At HIGH threshold this rule does not alert on potential timestamps that are not 
 At HIGH threshold this rule ignores timestamps in JavaScript files.<br>
 At MEDIUM threshold this rule does not alert on potential timestamps beyond 10 years.<br>
 At all thresholds, this rule will not alert on timestamps beyond the Y2038 epoch edge.<br>
+Both 10 digit (seconds) and 13 digit (milliseconds) Unix timestamps are checked. 13 digit values attached to file names, paths or ids (for example <code>logo-1700000000000.png</code> or <code>id=1700000000000</code>) are ignored unless preceded by a time related key such as <code>ts=</code> or <code>"expires":</code>.<br>
 
 <p>
 Latest code: <a href="https://github.com/zaproxy/zap-extensions/blob/main/addOns/pscanrules/src/main/java/org/zaproxy/zap/extension/pscanrules/TimestampDisclosureScanRule.java">TimestampDisclosureScanRule.java</a>

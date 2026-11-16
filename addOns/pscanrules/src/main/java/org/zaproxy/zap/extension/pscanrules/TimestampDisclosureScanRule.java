@@ -88,7 +88,18 @@ public class TimestampDisclosureScanRule extends PluginPassiveScanner
         // As such, we'll consider 2 billion series, but stop at:
         // 2147483647 which is posix time clock rollover.
         timestampPatterns.put(Pattern.compile("\\b(?:1\\d|2[0-2])\\d{8}\\b(?!%)"), "Unix");
+        // Same range as above, but with millisecond precision (13 digits).
+        timestampPatterns.put(Pattern.compile("\\b(?:1\\d|2[0-2])\\d{11}\\b(?!%)"), "Unix");
     }
+
+    private static final int MILLIS_LENGTH = 13;
+    private static final int KEY_CONTEXT_LENGTH = 40;
+
+    /** A time like key (or param name) directly before a value, for example {@code ts=}. */
+    private static final Pattern TIME_KEY =
+            Pattern.compile(
+                    "(?i)(?:time(?:stamp)?|(?<![a-z])ts|date|created|updated|modified|expires?|iat|exp|nbf)"
+                            + "\\w*[\"']?\\s*[:=]\\s*[\"']?$");
 
     private static final Logger LOGGER = LogManager.getLogger(TimestampDisclosureScanRule.class);
 
@@ -165,10 +176,19 @@ public class TimestampDisclosureScanRule extends PluginPassiveScanner
                 Matcher matcher = timestampPattern.matcher(haystack.getValue());
                 while (matcher.find()) {
                     String evidence = matcher.group();
+                    boolean millis = evidence.length() == MILLIS_LENGTH;
+                    if (millis && isLikelyId(haystack.getValue(), matcher.start(), matcher.end())) {
+                        continue;
+                    }
                     Date timestamp = null;
                     try {
                         // parse the number as a Unix timestamp
-                        timestamp = new Date(TimeUnit.SECONDS.toMillis(Integer.parseInt(evidence)));
+                        timestamp =
+                                new Date(
+                                        millis
+                                                ? Long.parseLong(evidence)
+                                                : TimeUnit.SECONDS.toMillis(
+                                                        Integer.parseInt(evidence)));
                     } catch (NumberFormatException nfe) {
                         // the number is not formatted correctly to be a timestamp. Skip it.
                         continue;
@@ -182,7 +202,7 @@ public class TimestampDisclosureScanRule extends PluginPassiveScanner
                     if (evidence != null && !evidence.isEmpty()) {
                         // we found something.. potentially
                         if (AlertThreshold.HIGH.equals(threshold)) {
-                            Instant foundInstant = Instant.ofEpochSecond(Long.parseLong(evidence));
+                            Instant foundInstant = timestamp.toInstant();
                             if (!(foundInstant.isAfter(ONE_YEAR_AGO)
                                     && foundInstant.isBefore(ONE_YEAR_FROM_NOW))) {
                                 continue;
@@ -237,6 +257,20 @@ public class TimestampDisclosureScanRule extends PluginPassiveScanner
     public List<Alert> getExampleAlerts() {
         return List.of(
                 buildAlert("Unix", "1704114087", "registeredAt", new Date(1704114087)).build());
+    }
+
+    /**
+     * Tells if the value is glued to other tokens (for example a file name, path or id), unless a
+     * time like key precedes it.
+     */
+    private static boolean isLikelyId(String value, int start, int end) {
+        boolean glued =
+                (start > 0 && ".-/=".indexOf(value.charAt(start - 1)) >= 0)
+                        || (end < value.length() && "-/".indexOf(value.charAt(end)) >= 0);
+        return glued
+                && !TIME_KEY.matcher(
+                                value.substring(Math.max(0, start - KEY_CONTEXT_LENGTH), start))
+                        .find();
     }
 
     private static boolean containsIgnoreCase(List<String> list, String test) {
