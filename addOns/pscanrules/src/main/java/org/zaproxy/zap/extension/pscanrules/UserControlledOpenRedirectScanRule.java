@@ -113,11 +113,17 @@ public class UserControlledOpenRedirectScanRule extends PluginPassiveScanner
 
         String domain = null;
 
+        // A protocol relative location uses the scheme of the request
+        String absoluteLocation =
+                responseLocation.startsWith("//") && !responseLocation.startsWith("///")
+                        ? msg.getRequestHeader().getURI().getScheme() + ":" + responseLocation
+                        : responseLocation;
+
         // if contains protocol/domain name separator
-        if (responseLocation.indexOf("://") > 0) {
+        if (absoluteLocation.indexOf("://") > 0) {
             URL responseURL;
             try {
-                responseURL = new java.net.URI(responseLocation).toURL();
+                responseURL = new java.net.URI(absoluteLocation).toURL();
             } catch (java.net.URISyntaxException | MalformedURLException e) {
                 return;
             }
@@ -138,7 +144,7 @@ public class UserControlledOpenRedirectScanRule extends PluginPassiveScanner
             }
 
             if (paramValue.equalsIgnoreCase(domain)
-                    || (responseLocation.indexOf("://") > 0
+                    || (absoluteLocation.indexOf("://") > 0
                             && paramValue.indexOf(responseLocation) >= 0)) {
                 buildAlert(msg, param.getName(), paramValue, responseLocation).raise();
             }

@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 - In Page Banner Information Leak scan rule now detects Apache banners without a patch version.
 - Timestamp Disclosure scan rule now detects 13 digit (millisecond) Unix timestamps, skipping values that look like ids in file names or paths.
+- User Controllable Open Redirect scan rule now also checks protocol relative (`//host`) locations.
 
 ## [81] - 2026-12-30
 ### Changed
