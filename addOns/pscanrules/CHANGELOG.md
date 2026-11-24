@@ -4,6 +4,9 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Changed
+- The Java Serialization Object scan rule now also detects serialized objects inside text bodies (e.g. form parameters, JSON or HTML), not just at the start of the body.
+
 ### Fixed
 - Insecure JSF ViewState scan rule now also checks the ViewState of Jakarta Faces applications (Issue 9644).
 - In Page Banner Information Leak scan rule now detects Tomcat and Jetty versions with a two digit major version and Jetty error pages, and includes the full Tomcat version in the evidence (Issue 9645).
