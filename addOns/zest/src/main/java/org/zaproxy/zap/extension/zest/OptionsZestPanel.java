@@ -161,7 +161,6 @@ public class OptionsZestPanel extends AbstractParamPanel {
 
     @Override
     public String getHelpIndex() {
-        // TODO - write the options help page
-        return null;
+        return ZestHelp.HELP_ID_OPTIONS;
     }
 }

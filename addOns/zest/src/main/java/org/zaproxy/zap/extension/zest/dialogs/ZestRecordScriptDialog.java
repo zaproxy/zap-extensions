@@ -37,6 +37,7 @@ import org.zaproxy.zap.extension.script.ScriptWrapper;
 import org.zaproxy.zap.extension.selenium.Browser;
 import org.zaproxy.zap.extension.selenium.ExtensionSelenium;
 import org.zaproxy.zap.extension.zest.ExtensionZest;
+import org.zaproxy.zap.extension.zest.ZestHelp;
 import org.zaproxy.zap.extension.zest.ZestScriptWrapper;
 import org.zaproxy.zap.view.StandardFieldsDialog;
 import org.zaproxy.zest.core.v1.ZestScript;
@@ -265,5 +266,10 @@ public class ZestRecordScriptDialog extends StandardFieldsDialog {
         }
 
         return null;
+    }
+
+    @Override
+    public String getHelpIndex() {
+        return ZestHelp.HELP_ID_RECORDING;
     }
 }

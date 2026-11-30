@@ -1,0 +1,50 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Action - Global Variable - Remove</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Action - Global Variable - Remove</H1>
+
+Removes a <a href="../../variables.html">global variable</a>, which is shared between all scripts in ZAP.
+<br><br>
+Added via the right click 'Add Zest Action' &gt; 'Action - Global Variable - Remove' menu.
+If a statement is selected the action is added after it, otherwise it is added at the end of the selected script or container.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Global Variable</td><td><code>globalVariableName</code></td>
+<td>The name of the global variable to remove - must not be empty. Variables are not replaced in the name.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The global variable is removed. Nothing happens if it is not set.</li>
+<li>Names longer than 30 characters cause the script to stop with an error.</li>
+<li>Zest variables are not affected, including any that were assigned from the global variable.</li>
+<li>Available in all script types.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "globalVariableName": "auth.token",
+  "index": 6,
+  "enabled": true,
+  "elementType": "ZestActionGlobalVariableRemove"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="actions.html">Actions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="globalvarset.html">Action - Global Variable - Set</a></li>
+<li><a href="../assign/globalvariable.html">Assign variable to Global Variable</a></li>
+</ul>
+
+</BODY>
+</HTML>

@@ -29,6 +29,7 @@ import org.parosproxy.paros.Constant;
 import org.parosproxy.paros.network.HttpStatusCode;
 import org.zaproxy.zap.extension.script.ScriptNode;
 import org.zaproxy.zap.extension.zest.ExtensionZest;
+import org.zaproxy.zap.extension.zest.ZestHelp;
 import org.zaproxy.zap.extension.zest.ZestScriptWrapper;
 import org.zaproxy.zap.extension.zest.ZestZapUtils;
 import org.zaproxy.zap.view.StandardFieldsDialog;
@@ -76,6 +77,7 @@ public class ZestExpressionDialog extends StandardFieldsDialog implements ZestDi
 
     public ZestExpressionDialog(ExtensionZest ext, Frame owner, Dimension dim) {
         super(owner, "zest.dialog.condition.add.title", dim);
+        ZestHelp.addHelpButton(this, () -> ZestHelp.getHelpId(expression));
         this.extension = ext;
         // this.owner = owner;
     }

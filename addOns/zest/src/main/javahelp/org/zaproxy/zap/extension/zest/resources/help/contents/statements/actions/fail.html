@@ -1,0 +1,63 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Action - Fail</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Action - Fail</H1>
+
+Fails with the given message. In ZAP this raises an alert, with a risk based on the priority.
+It is typically used inside a <a href="../conditions/conditional.html">conditional</a>, for example to report a vulnerability
+that an Active or Passive script has detected.
+<br><br>
+Added via the right click 'Add Zest Action' &gt; 'Action - Fail' menu.
+If a statement is selected the action is added after it, otherwise it is added at the end of the selected script or container.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Message</td><td><code>message</code></td>
+<td>The failure message, which is used as the name of the alert. Can include <a href="../../variables.html">variables</a>.</td></tr>
+<tr><td>Priority</td><td><code>priority</code></td>
+<td>One of Info (<code>INFO</code>), Low (<code>LOW</code>), Medium (<code>MEDIUM</code>) or High (<code>HIGH</code>).
+Default High when added in the dialog. If no priority is set the dialog shows High, and saving the dialog sets it.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The message, with any variables replaced, is written to the script output.</li>
+<li>An alert is raised with the message as its name, a risk matching the priority and Medium confidence.
+If the priority is not set in the script source then the risk is Low.</li>
+<li>In Active and Passive scripts the alert is raised against the message being scanned, with the script's description
+as the alert description, and in Active scripts the parameter being attacked.
+In Proxy and HTTP Sender scripts it is raised against the message being processed, and in other scripts the alert is raised against the last request made by the script, if any.</li>
+<li>If the script is open in the Script Console then the last result in the Zest Results tab is marked as failed (except for Passive scripts).</li>
+<li>The script does not stop - it carries on with the next statement.
+Use a <a href="../control/return.html">Return</a> statement to stop the script (see that page for how it behaves inside loops and conditionals).</li>
+<li>Available in all script types.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "message": "Error message found in {{request.url}}",
+  "priority": "MEDIUM",
+  "index": 3,
+  "enabled": true,
+  "elementType": "ZestActionFail"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="actions.html">Actions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="print.html">Action - Print</a></li>
+<li><a href="../../scripttypes.html">Script types</a></li>
+<li><a href="../../running.html">Running and debugging scripts</a></li>
+</ul>
+
+</BODY>
+</HTML>

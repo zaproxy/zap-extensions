@@ -1,0 +1,40 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Options Zest screen</TITLE>
+</HEAD>
+<BODY>
+<H1>Options Zest screen</H1>
+
+This screen allows you to configure the <a href="zest.html">Zest</a> options:
+
+<H2>Script Format</H2>
+The format used to read and save Zest scripts - JSON (the default) or YAML.
+<br><br>
+YAML support is provisional and should not be relied upon - it may change or be removed in a future release.
+The selected format is also used to load scripts, so scripts saved in one format cannot be loaded while the other is selected.
+In particular, with YAML selected the bundled JSON templates and existing <code>.zst</code> scripts fail to load.
+
+<H2>Include responses</H2>
+If set then the responses will be included in requests added to Zest scripts. Default on.
+Including responses makes scripts larger but allows you to compare them with the responses received when the script is run.
+
+<H2>Headers to ignore when recording Zest scripts</H2>
+The HTTP request headers which will not be included in requests recorded or added to Zest scripts,
+in scripts generated from alerts, and in exported scripts.
+The list of headers is fixed - use the 'Ignore' checkbox to enable or disable each one:
+Accept, Accept-Encoding, Accept-Language, Authorization, Cache-Control, Connection, Content-Encoding, Content-Length,
+Content-Type, Cookie, Host, If-Modified-Since, If-None-Match, Location, Pragma, Proxy-Authenticate, Referer,
+Set-Cookie, Set-Cookie2, User-Agent and WWW-Authenticate.
+<br><br>
+By default all of them are ignored apart from Authorization, Content-Encoding, Content-Length, Content-Type,
+Proxy-Authenticate and WWW-Authenticate.
+
+<H2>See also</H2>
+<ul>
+<li><a href="zest.html">Zest add-on</a></li>
+</ul>
+
+</BODY>
+</HTML>

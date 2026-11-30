@@ -1,0 +1,69 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Loop Integer</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Loop Integer</H1>
+
+Runs the statements it contains once for each integer in a range, assigning each integer in turn to the loop variable.
+<br><br>
+Added via the right click 'Add a Loop' &gt; 'Loop Integer' menu,
+or by selecting existing statements and using the right click 'Surround with...' &gt; 'Loop Integer' menu.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The <a href="../../variables.html">variable</a> that is set to each integer in turn.
+It must start with a letter, the other characters may be letters, numbers or any of <code>.-:</code></td></tr>
+<tr><td>Start</td><td><code>set.start</code></td>
+<td>The first value, which is included. Default 0.</td></tr>
+<tr><td>End</td><td><code>set.end</code></td>
+<td>The end of the range, which is not included. Must not be less than Start. Default 0.</td></tr>
+<tr><td>Step</td><td><code>set.step</code></td>
+<td>The amount added to the value on each iteration. Must be at least 1. Default 1.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The loop variable is set to Start, then Start + Step and so on, while the value is less than End.
+For example Start 0, End 10 and Step 3 gives 0, 3, 6 and 9.</li>
+<li>If Start and End are the same the statements in the loop are not run.</li>
+<li>Variables cannot be used in the Start, End or Step fields.</li>
+<li>After the loop has finished the loop variable is set to an empty string.</li>
+<li>The <a href="../control/break.html">Break</a> and <a href="../control/next.html">Next</a> statements can be used
+to exit the loop or to skip to the next value.</li>
+<li>Known issue: when you edit an existing loop the Step field does not show the saved step (it shows the Start value, or 1),
+so check it before saving. Copying, pasting or dragging the loop also resets the step to 1.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "set": {
+    "start": 0,
+    "end": 10,
+    "step": 3,
+    "elementType": "ZestLoopTokenIntegerSet"
+  },
+  "statements": [],
+  "variableName": "i",
+  "index": 1,
+  "enabled": true,
+  "elementType": "ZestLoopInteger"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="loops.html">Loops</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="../assign/calc.html">Calc</a> assignment</li>
+<li><a href="../control/control.html">Control statements</a></li>
+</ul>
+
+</BODY>
+</HTML>
