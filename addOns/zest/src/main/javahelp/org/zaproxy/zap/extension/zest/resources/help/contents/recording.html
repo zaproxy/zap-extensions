@@ -1,0 +1,125 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Creating and Recording Scripts</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Creating and Recording Scripts</H1>
+
+There are a variety of ways to create Zest scripts.
+
+<H2>Recording</H2>
+ZAP can record Zest scripts in two ways:
+<ul>
+<li><b>Server side</b> - the HTTP requests made via ZAP are recorded as
+<a href="statements/request.html">Request</a> statements</li>
+<li><b>Client side</b> - your actions in a browser, such as clicking on elements and typing in text, are recorded as
+<a href="statements/client/client.html">Client</a> statements</li>
+</ul>
+
+<H3>Record a new Zest script button</H3>
+<ul>
+<li>Press the 'Record a new Zest script...' button on the main toolbar</li>
+<li>Fill in the fields in the 'Record Zest script' dialog, described below</li>
+<li>Press the 'Start Recording' button</li>
+</ul>
+For a server side recording the toolbar button stays pressed, changes to 'Recording a new Zest script' and shows a red icon,
+and the new script is shown in the Scripts tab with a red 'recording' icon.
+Any requests that you make underneath the specified prefix are added to the script.
+Press the 'Recording a new Zest script' button again to stop recording.
+<br><br>
+For a client side recording ZAP launches the selected browser, and your actions are added to the script until you press
+'Stop Recording' in the ZAP browser extension.
+<br><br>
+You can also right click any Zest script that requests can be added to (Stand Alone, Authentication and Sequence scripts)
+and use the 'Start Recording' and 'Stop Recording' menu items.
+
+<H3>The Record Zest script dialog</H3>
+<table border="1">
+<tr><th>Field</th><th>Description</th></tr>
+<tr><td>Title</td><td>The name of the new script</td></tr>
+<tr><td>Type</td><td>The <a href="scripttypes.html">type of script</a> to create - only the types that requests can be added to are listed</td></tr>
+<tr><td>Record Type</td><td>'Server side script' to record HTTP requests or 'Client (browser) side script' to record browser actions</td></tr>
+<tr><td>Browser</td><td>Client side only - the browser to launch: Firefox, Chrome or Edge</td></tr>
+<tr><td>Initial URL</td><td>Client side only, required - the URL the browser will be opened at</td></tr>
+<tr><td>Prefix</td><td>Server side only - only requests that start with this URL will be recorded.
+Leave blank to record all requests</td></tr>
+<tr><td>Load on start</td><td>If set then the script will be loaded when ZAP starts</td></tr>
+<tr><td>Description</td><td>A description of the script</td></tr>
+</table>
+The 'Default Assertions' tab applies to server side recordings of Stand Alone scripts:
+<table border="1">
+<tr><th>Field</th><th>Description</th></tr>
+<tr><td>Status Code Assertion</td><td>If set then a status code <a href="statements/assertion.html">assertion</a> is added to each recorded request</td></tr>
+<tr><td>Response Length Assertion</td><td>If set then a response length assertion is added to each recorded request</td></tr>
+<tr><td>Length +/-</td><td>The percentage by which the response length can vary before the length assertion fails, default 2</td></tr>
+</table>
+
+<H3>Client side recording</H3>
+Client side recording uses the ZAP browser extension, which is bundled in the
+<a href="https://www.zaproxy.org/docs/desktop/addons/client-side-integration/record/">Client Side Integration</a> add-on.
+When you start a client side recording ZAP launches the selected browser at the initial URL,
+and the browser extension records your actions as Zest statements and sends them to ZAP.
+<br><br>
+The separate 'ZAP by Checkmarx Recorder' browser extension records Zest scripts without needing ZAP.
+The recorded script can then be loaded into ZAP via the Scripts tab 'Load Script ...' button.
+See the <a href="https://github.com/zaproxy/browser-extension/">browser extension</a> for details.
+
+<H2>New Script button</H2>
+<ul>
+<li>Navigate to the Scripts tab</li>
+<li>Press the 'New Script ...' button</li>
+<li>Type in a suitable name for your script in the 'New Script' dialog</li>
+<li>Select the script type (see the <a href="https://www.zaproxy.org/docs/desktop/addons/script-console/">Script Console</a> help for more details)</li>
+<li>Select the Zest script engine</li>
+<li>Select one of the templates (if relevant)</li>
+<li>Press the 'Save' button</li>
+</ul>
+Any type of Zest script can be created this way.
+
+<H2>Right clicking a Zest template</H2>
+<ul>
+<li>Navigate to the Scripts tab</li>
+<li>Expand the 'Templates' node and find a template you want to use</li>
+<li>Right click on the template and select 'New Script ...'</li>
+<li>Press the 'Save' button</li>
+</ul>
+Any type of Zest script can be created this way.
+
+<H2>Right clicking requests</H2>
+<ul>
+<li>Navigate to any tab that shows requests, such as the History tab</li>
+<li>Select one or more requests</li>
+<li>Right click on them</li>
+<li>Select the 'Add to Zest Script' menu which allows you to select an existing script or create a new one</li>
+</ul>
+Requests can only be added to scripts that support it - Stand Alone, Authentication and Sequence scripts.
+
+<H2>Right clicking an alert</H2>
+Right click an alert in the Alerts tab and select 'Generate Zest script for alert' to create a Stand Alone script
+which repeats the request and checks for the alert's evidence in the response.
+
+<H2>AI Assisted Authentication</H2>
+The Authentication Helper add-on's
+<a href="https://www.zaproxy.org/docs/desktop/addons/authentication-helper/ai-auth/">AI Assisted Authentication</a>
+method uses an LLM to drive a browser and log in to an application.
+When the login succeeds it creates a client side Zest Authentication script from the actions the LLM took,
+and switches the context to Client Script Authentication using that script.
+<br><br>
+The script is shown in the Scripts tab, where it can be edited and run like any other Zest script.
+Running AI Assisted Authentication again for the same login page replaces the script.
+<br><br>
+This requires the LLM Support add-on to be installed and configured.
+
+<H2>Exporting history</H2>
+A Zest script can also be created from the requests in the History tab using the Automation Framework export job -
+see <a href="exim.html">Import, export and automation</a>.
+
+<H2>See also</H2>
+<ul>
+<li><a href="zest.html">Zest add-on</a></li>
+</ul>
+
+</BODY>
+</HTML>

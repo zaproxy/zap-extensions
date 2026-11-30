@@ -1,0 +1,54 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Return</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Return</H1>
+
+Stops the script and returns a value.
+<br><br>
+Added via the right click 'Add Control' &gt; 'Return' menu on the script or on a container such as a loop or conditional.
+The statement is added at the end of the container. The menu is not shown if the container already contains a control statement.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Value</td><td><code>value</code></td>
+<td>The value to return. Can be empty. Can include <a href="../../variables.html">variables</a>.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>At the top level of the script no further statements are run after the Return.</li>
+<li>If the Return is inside a loop or conditional, the rest of that top level statement still runs -
+for example a loop completes all of its remaining iterations - and the script then stops.
+If more than one Return is run the last value is used.
+After a Return inside a conditional, Status Code and Response Time expressions behave as if there was no last response until another request is made.</li>
+<li>The value becomes the result of the script. When the script is run by an <a href="../actions/invoke.html">Invoke</a>
+action in another Zest script the value is assigned to that action's variable.
+The ZAP script types do not use the value.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "value": "{{token}}",
+  "index": 5,
+  "enabled": true,
+  "elementType": "ZestControlReturn"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="control.html">Control statements</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="../actions/fail.html">Fail</a> action</li>
+<li><a href="../actions/invoke.html">Invoke</a> action</li>
+</ul>
+
+</BODY>
+</HTML>

@@ -1,0 +1,70 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Loop File</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Loop File</H1>
+
+Runs the statements it contains once for each line in a file, assigning each line in turn to the loop variable.
+<br><br>
+Added via the right click 'Add a Loop' &gt; 'Loop File' menu,
+or by selecting existing statements and using the right click 'Surround with...' &gt; 'Loop File' menu.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The <a href="../../variables.html">variable</a> that is set to each line in turn.
+It must start with a letter, the other characters may be letters, numbers or any of <code>.-:</code></td></tr>
+<tr><td>Fuzz Category</td><td>-</td>
+<td>Optional - a category of the fuzz files available in ZAP. Only used to choose a Fuzz File, it is not saved.</td></tr>
+<tr><td>Fuzz File</td><td>-</td>
+<td>Optional - a fuzz file in the selected category. Selecting one sets the File Location to that file. It is not saved.</td></tr>
+<tr><td>File Location</td><td><code>set.pathToFile</code></td>
+<td>The file to read. It must exist. The absolute path is saved. Variables are not supported.
+A new loop is set to an empty temporary file - choose your own file.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>Lines are used in the order they appear in the file.</li>
+<li>Empty lines and lines starting with <code>#</code> are ignored. Other lines are used as they are, including any spaces.</li>
+<li>The file is read using the default character encoding of the Java runtime.</li>
+<li>The file is read each time the script is loaded or run.
+Proxy and HTTP Sender scripts keep using the contents read when ZAP first used the script.</li>
+<li>If the file no longer exists the script cannot be loaded or run.</li>
+<li>Lines can include <a href="../../variables.html">variables</a>, which are replaced when the loop variable is used.</li>
+<li>After the loop has finished the loop variable is set to an empty string.
+If there are no lines the loop variable is not changed.</li>
+<li>The <a href="../control/break.html">Break</a> and <a href="../control/next.html">Next</a> statements can be used
+to exit the loop or to skip to the next line.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "set": {
+    "pathToFile": "/home/user/payloads.txt",
+    "elementType": "ZestLoopTokenFileSet"
+  },
+  "statements": [],
+  "variableName": "payload",
+  "index": 1,
+  "enabled": true,
+  "elementType": "ZestLoopFile"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="loops.html">Loops</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="string.html">Loop String</a></li>
+<li><a href="../control/control.html">Control statements</a></li>
+</ul>
+
+</BODY>
+</HTML>

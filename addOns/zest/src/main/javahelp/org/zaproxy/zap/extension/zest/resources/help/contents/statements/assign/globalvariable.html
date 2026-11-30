@@ -1,0 +1,56 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Assign variable to Global Variable</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Assign variable to Global Variable</H1>
+
+Sets a script variable to the value of a ZAP <a href="../../variables.html">global variable</a>.
+Global variables are shared between all scripts in ZAP, including scripts written in other languages.
+<br><br>
+Added via the right click 'Add Zest Assignment' &gt; 'Assign variable to Global Variable' menu.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The script variable to set. Either a new name, which must start with a letter followed by letters, numbers or any of <code>.-:</code>,
+or the name of a variable already used in the script.</td></tr>
+<tr><td>Global Variable</td><td><code>globalVariableName</code></td>
+<td>The name of the global variable to read. Required. Matched exactly. Variables are not supported.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The value is read when the statement runs, so it reflects any changes made by other scripts up to that point.</li>
+<li>If the global variable is not set the statement does not fail -
+the variable is set to no value, so it is replaced with an empty string when used.</li>
+<li>Any variables in the global variable's value are replaced before it is assigned.</li>
+<li>The statement does not use the previous response.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "globalVariableName": "auth.token",
+  "variableName": "token",
+  "index": 1,
+  "enabled": true,
+  "elementType": "ZestAssignGlobalVariable"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="assign.html">Assignments</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="../actions/globalvarset.html">Global Variable - Set</a> action</li>
+<li><a href="../actions/globalvarremove.html">Global Variable - Remove</a> action</li>
+<li><a href="../../variables.html">Variables</a></li>
+</ul>
+
+</BODY>
+</HTML>

@@ -6,7 +6,84 @@
 <toc version="2.0">
 	<tocitem text="ZAP User Guide" tocid="toplevelitem">
 		<tocitem text="Add Ons" tocid="addons">
-			<tocitem text="Zest" image="addon.zest.icon" target="addon.zest.zest" />
+			<tocitem text="Zest" image="addon.zest.icon" target="addon.zest.zest">
+				<tocitem text="Creating and Recording Scripts" target="addon.zest.recording" />
+				<tocitem text="Editing Scripts" target="addon.zest.editing" />
+				<tocitem text="Script Types" target="addon.zest.scripttypes" />
+				<tocitem text="Variables" target="addon.zest.variables" />
+				<tocitem text="Statements" target="addon.zest.statements">
+					<tocitem text="Request" target="addon.zest.ZestRequest" />
+					<tocitem text="Assertion" target="addon.zest.ZestAssertion" />
+					<tocitem text="Comment" target="addon.zest.ZestComment" />
+					<tocitem text="Actions" target="addon.zest.actions">
+						<tocitem text="Fail" target="addon.zest.ZestActionFail" />
+						<tocitem text="Print" target="addon.zest.ZestActionPrint" />
+						<tocitem text="Sleep" target="addon.zest.ZestActionSleep" />
+						<tocitem text="Scan" target="addon.zest.ZestActionScan" />
+						<tocitem text="Action - Script" target="addon.zest.ZestActionInvoke" />
+						<tocitem text="Action - Break" target="addon.zest.ZestActionIntercept" />
+						<tocitem text="Global Variable - Set" target="addon.zest.ZestActionGlobalVariableSet" />
+						<tocitem text="Global Variable - Remove" target="addon.zest.ZestActionGlobalVariableRemove" />
+					</tocitem>
+					<tocitem text="Assignments" target="addon.zest.assign">
+						<tocitem text="Assign variable to string" target="addon.zest.ZestAssignString" />
+						<tocitem text="Assign variable via string delimiters" target="addon.zest.ZestAssignStringDelimiters" />
+						<tocitem text="Assign variable via regex delimiters" target="addon.zest.ZestAssignRegexDelimiters" />
+						<tocitem text="Assign variable to a form field" target="addon.zest.ZestAssignFieldValue" />
+						<tocitem text="Assign variable to element content or attribute value" target="addon.zest.ZestAssignFromElement" />
+						<tocitem text="Assign replace in variable" target="addon.zest.ZestAssignReplace" />
+						<tocitem text="Assign variable to a calculation" target="addon.zest.ZestAssignCalc" />
+						<tocitem text="Assign variable to random integer" target="addon.zest.ZestAssignRandomInteger" />
+						<tocitem text="Assign variable to Global Variable" target="addon.zest.ZestAssignGlobalVariable" />
+					</tocitem>
+					<tocitem text="Client" target="addon.zest.client">
+						<tocitem text="Launch" target="addon.zest.ZestClientLaunch" />
+						<tocitem text="Window Open URL" target="addon.zest.ZestClientWindowOpenUrl" />
+						<tocitem text="Window Handle" target="addon.zest.ZestClientWindowHandle" />
+						<tocitem text="Window Resize" target="addon.zest.ZestClientWindowResize" />
+						<tocitem text="Window Close" target="addon.zest.ZestClientWindowClose" />
+						<tocitem text="Switch To Frame" target="addon.zest.ZestClientSwitchToFrame" />
+						<tocitem text="Screenshot" target="addon.zest.ZestClientScreenshot" />
+						<tocitem text="Cookie Assign" target="addon.zest.ZestClientAssignCookie" />
+						<tocitem text="Element Click" target="addon.zest.ZestClientElementClick" />
+						<tocitem text="Element Send Keys" target="addon.zest.ZestClientElementSendKeys" />
+						<tocitem text="Element Clear" target="addon.zest.ZestClientElementClear" />
+						<tocitem text="Element Submit" target="addon.zest.ZestClientElementSubmit" />
+						<tocitem text="Element MouseOver" target="addon.zest.ZestClientElementMouseOver" />
+						<tocitem text="Element Scroll" target="addon.zest.ZestClientElementScroll" />
+						<tocitem text="Element Scroll To" target="addon.zest.ZestClientElementScrollTo" />
+						<tocitem text="Element Assign" target="addon.zest.ZestClientElementAssign" />
+					</tocitem>
+					<tocitem text="Conditions" target="addon.zest.conditions">
+						<tocitem text="Conditional" target="addon.zest.ZestConditional" />
+						<tocitem text="Equals" target="addon.zest.ZestExpressionEquals" />
+						<tocitem text="Regex" target="addon.zest.ZestExpressionRegex" />
+						<tocitem text="Is Integer" target="addon.zest.ZestExpressionIsInteger" />
+						<tocitem text="Length" target="addon.zest.ZestExpressionLength" />
+						<tocitem text="Status Code" target="addon.zest.ZestExpressionStatusCode" />
+						<tocitem text="Response Time" target="addon.zest.ZestExpressionResponseTime" />
+						<tocitem text="URL" target="addon.zest.ZestExpressionURL" />
+						<tocitem text="Client Element Exists" target="addon.zest.ZestExpressionClientElementExists" />
+						<tocitem text="AND" target="addon.zest.ZestExpressionAnd" />
+						<tocitem text="OR" target="addon.zest.ZestExpressionOr" />
+					</tocitem>
+					<tocitem text="Loops" target="addon.zest.loops">
+						<tocitem text="Loop String" target="addon.zest.ZestLoopString" />
+						<tocitem text="Loop File" target="addon.zest.ZestLoopFile" />
+						<tocitem text="Loop Integer" target="addon.zest.ZestLoopInteger" />
+						<tocitem text="Loop Regex" target="addon.zest.ZestLoopRegex" />
+						<tocitem text="Loop Client Elements" target="addon.zest.ZestLoopClientElements" />
+					</tocitem>
+					<tocitem text="Control" target="addon.zest.control">
+						<tocitem text="Return" target="addon.zest.ZestControlReturn" />
+						<tocitem text="Break" target="addon.zest.ZestControlLoopBreak" />
+						<tocitem text="Next" target="addon.zest.ZestControlLoopNext" />
+					</tocitem>
+				</tocitem>
+				<tocitem text="Running and Debugging Scripts" target="addon.zest.running" />
+				<tocitem text="Options" target="addon.zest.options" />
+				<tocitem text="Import, Export and Automation" target="addon.zest.exim" />
+			</tocitem>
 		</tocitem>
 	</tocitem>
 </toc>

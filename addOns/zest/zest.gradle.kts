@@ -80,3 +80,8 @@ dependencies {
 
     testImplementation(project(":testutils"))
 }
+
+tasks.test {
+    // ZestHelpUnitTest checks the help pages.
+    inputs.dir("src/main/javahelp").withPropertyName("javaHelp")
+}

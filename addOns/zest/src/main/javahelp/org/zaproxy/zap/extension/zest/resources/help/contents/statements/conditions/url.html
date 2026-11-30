@@ -1,0 +1,62 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - URL</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - URL</H1>
+
+An expression which is true if the URL of the last request contains a match for any of the include regexes and none of the exclude regexes.
+<br><br>
+Added via the right click 'Add Zest Condition' &gt; 'URL' menu, which creates a new <a href="conditional.html">conditional</a>
+using this expression, via the 'Surround with...' &gt; 'IF :URL' menu on selected statements,
+or via the 'Add Zest Expression' &gt; 'URL' menu on an <a href="and.html">AND</a> or <a href="or.html">OR</a> expression.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Include regexes</td><td><code>includeRegexes</code></td>
+<td>The regular expressions, one per line, at least one of which must match the URL. Each must be a valid regular expression.</td></tr>
+<tr><td>Exclude regexes</td><td><code>excludeRegexes</code></td>
+<td>Optional - regular expressions, one per line, none of which may match the URL. Each must be a valid regular expression.</td></tr>
+<tr><td>Inverse</td><td><code>not</code></td>
+<td>If selected the result is inverted. Default not selected.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The regexes only have to match part of the URL, and are case sensitive.
+Variables are not replaced in the regexes.</li>
+<li>If there are no include regexes the expression is always false (or true if Inverse is selected).</li>
+<li>The last request is the most recent <a href="../request.html">request</a> made by the script, with any variables replaced,
+or the message the script is run against.
+If there is no last request the expression is false (or true if Inverse is selected).</li>
+<li>Inverse is not shown in the script tree.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "includeRegexes": [
+    "example\\.com/api/"
+  ],
+  "excludeRegexes": [
+    "\\.js$"
+  ],
+  "not": false,
+  "elementType": "ZestExpressionURL"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="conditions.html">Conditions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="conditional.html">Conditional</a></li>
+<li><a href="regex.html">Regex</a></li>
+</ul>
+
+</BODY>
+</HTML>

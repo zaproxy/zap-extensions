@@ -1,0 +1,85 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Client Element Assign</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Client Element Assign</H1>
+
+Sets a variable to the text or an attribute value of an element in a browser window.
+<br><br>
+Added via the right click 'Add Zest Client' &gt; 'Element Assign' menu.
+It is not recorded when <a href="../../recording.html">recording</a> a client side script.
+<br><br>
+The menu item is only enabled if the script contains a <a href="launch.html">Launch</a> or <a href="windowhandle.html">Window Handle</a> statement.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Window Handle</td><td><code>windowHandle</code></td>
+<td>The window containing the element, chosen from the window handles set by the <a href="launch.html">Launch</a>
+and <a href="windowhandle.html">Window Handle</a> statements in the script.</td></tr>
+<tr><td>Element Type</td><td><code>type</code></td>
+<td>How the element is found - one of Class Name (<code>className</code>), CSS Selector (<code>cssSelector</code>),
+Id (<code>id</code>), Link Text (<code>linkText</code>), Name (<code>name</code>),
+Partial Link Text (<code>partialLinkText</code>), Tag Name (<code>tagName</code>) or XPath (<code>xpath</code>).
+Default Class Name. The dialog saves the type in lower case, for example <code>cssselector</code> - the case is ignored when the script is run.</td></tr>
+<tr><td>Element</td><td><code>element</code></td>
+<td>The value used to find the element, for example its id or an XPath expression. Can include <a href="../../variables.html">variables</a>.
+If more than one element matches, the first is used.</td></tr>
+<tr><td>Wait For (msec)</td><td><code>waitForMsec</code></td>
+<td>The maximum time to wait for the element to become visible. Default 0, meaning do not wait for this - see Behaviour.</td></tr>
+<tr><td>Attribute</td><td><code>attribute</code></td>
+<td>Optional - the name of the attribute to read, for example <code>href</code> or <code>value</code>.
+If empty the text of the element is used.</td></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The name of the <a href="../../variables.html">variable</a> to set. It must be an existing variable, or start with a letter
+with the other characters being letters, digits, <code>-</code>, <code>:</code> or <code>.</code></td></tr>
+<tr><td>Shadow Path tab</td><td><code>shadowPath</code></td>
+<td>Optional - a list of CSS selectors for the shadow hosts containing the element, outermost first.
+Both open and closed shadow roots are supported. Requires the Element Type CSS Selector.
+Can include variables. Add the selectors outermost first - they cannot be reordered in the dialog.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>If no wait time is set the statement waits up to 10 seconds for the element to be present in the page, but does not wait for it to be visible.</li>
+<li>If a wait time is set the statement waits up to that long (which can be exceeded by a few seconds) for the element to be visible,
+and then tries once more to find it, without waiting, as some pages keep elements hidden until they are interacted with.</li>
+<li>If an Attribute is specified the variable is set to the current value of the element's property with that name if there is one
+(for example the current <code>value</code> of an input field), otherwise to the HTML attribute's value.
+Boolean attributes give <code>true</code>, and a missing attribute gives an empty value.</li>
+<li>If no Attribute is specified the variable is set to the visible text of the element, including the text of the elements it contains.</li>
+<li>The variable is available to all of the following statements in the script.</li>
+<li>The statement fails, stopping the script, if the window handle is not valid or the element cannot be found.
+ZAP captures a screenshot of the browser when this happens - see <a href="../../running.html">Running scripts</a>.</li>
+<li>Client statements are not available in Passive scripts.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "variableName": "orderId",
+  "attribute": "data-order-id",
+  "windowHandle": "client1",
+  "type": "cssSelector",
+  "element": "#orders tr:first-child",
+  "waitForMsec": 5000,
+  "index": 5,
+  "enabled": true,
+  "elementType": "ZestClientElementAssign"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="client.html">Client statements</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="assigncookie.html">Cookie Assign</a></li>
+<li><a href="../assign/fromelement.html">Assign variable to element content or attribute value</a> - for elements in an HTTP response</li>
+</ul>
+
+</BODY>
+</HTML>

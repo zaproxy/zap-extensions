@@ -1,0 +1,53 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Client Window Open URL</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Client Window Open URL</H1>
+
+Opens a URL in a browser window, replacing the page currently shown.
+<br><br>
+Added via the right click 'Add Zest Client' &gt; 'Window Open URL' menu.
+The menu item is only enabled if the script contains a <a href="launch.html">Launch</a> or <a href="windowhandle.html">Window Handle</a> statement.
+It is not recorded when <a href="../../recording.html">recording</a> a client side script.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Window Handle</td><td><code>windowHandle</code></td>
+<td>The window to act on, chosen from the window handles set by the <a href="launch.html">Launch</a>
+and <a href="windowhandle.html">Window Handle</a> statements in the script.</td></tr>
+<tr><td>URL</td><td><code>url</code></td>
+<td>The URL to open. Can include <a href="../../variables.html">variables</a>. Default empty.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The browser navigates to the URL and the statement waits for the page to load, as defined by WebDriver.</li>
+<li>The statement fails, stopping the script, if the window handle is not valid.</li>
+<li>Client statements are not available in Passive scripts.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "windowHandle": "client1",
+  "url": "{{baseUrl}}/login",
+  "index": 2,
+  "enabled": true,
+  "elementType": "ZestClientWindowOpenUrl"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="client.html">Client statements</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="launch.html">Launch</a></li>
+</ul>
+
+</BODY>
+</HTML>

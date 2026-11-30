@@ -1,0 +1,58 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Action - Global Variable - Set</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Action - Global Variable - Set</H1>
+
+Sets a <a href="../../variables.html">global variable</a>.
+Global variables are shared between all scripts in ZAP, including scripts written in other languages,
+so this can be used to pass data from one script to another.
+<br><br>
+Added via the right click 'Add Zest Action' &gt; 'Action - Global Variable - Set' menu.
+If a statement is selected the action is added after it, otherwise it is added at the end of the selected script or container.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Global Variable</td><td><code>globalVariableName</code></td>
+<td>The name of the global variable - must not be empty. Variables are not replaced in the name.</td></tr>
+<tr><td>Value</td><td><code>value</code></td>
+<td>The value to set, which can span multiple lines. Can include <a href="../../variables.html">variables</a>.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The global variable is set to the value, with any variables replaced, replacing any previous value.</li>
+<li>Global variables are not Zest variables - use the <a href="../assign/globalvariable.html">Assign variable to Global Variable</a>
+statement to read one into a Zest variable.</li>
+<li>ZAP limits the length of global variable names (30 characters) and values (1 MB) and the number of global variables.
+If a limit is exceeded the script stops with an error.</li>
+<li>Available in all script types.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "globalVariableName": "auth.token",
+  "value": "{{token}}",
+  "index": 5,
+  "enabled": true,
+  "elementType": "ZestActionGlobalVariableSet"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="actions.html">Actions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="globalvarremove.html">Action - Global Variable - Remove</a></li>
+<li><a href="../assign/globalvariable.html">Assign variable to Global Variable</a></li>
+<li><a href="../../variables.html">Variables</a></li>
+</ul>
+
+</BODY>
+</HTML>

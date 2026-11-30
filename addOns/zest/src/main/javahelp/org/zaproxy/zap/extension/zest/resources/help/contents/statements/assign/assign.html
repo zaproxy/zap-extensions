@@ -1,0 +1,47 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Assignments</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Assignments</H1>
+
+Assignments set <a href="../../variables.html">variables</a> which can then be used by the following statements.
+They are added via the right click 'Add Zest Assignment' menu, and can be used in all <a href="../../scripttypes.html">script types</a>, including Passive scripts.
+<br><br>
+Several of the assignments extract values from the response to the previous request.
+
+<table border="1">
+<tr><th>Assignment</th><th>elementType</th><th>Description</th></tr>
+<tr><td><a href="string.html">Assign variable to string</a></td><td><code>ZestAssignString</code></td>
+<td>Sets a variable to a string, which can include other variables.</td></tr>
+<tr><td><a href="stringdelimiters.html">Assign variable via string delimiters</a></td><td><code>ZestAssignStringDelimiters</code></td>
+<td>Sets a variable to the text in the previous response between the given prefix and postfix strings.</td></tr>
+<tr><td><a href="regexdelimiters.html">Assign variable via regex delimiters</a></td><td><code>ZestAssignRegexDelimiters</code></td>
+<td>Sets a variable to the text in the previous response between the given prefix and postfix regexes.</td></tr>
+<tr><td><a href="fieldvalue.html">Assign variable to a form field</a></td><td><code>ZestAssignFieldValue</code></td>
+<td>Sets a variable to the value of a field in a form in the previous response.</td></tr>
+<tr><td><a href="fromelement.html">Assign variable to element content or attribute value</a></td><td><code>ZestAssignFromElement</code></td>
+<td>Sets a variable to the content or an attribute value of an HTML element in the previous response.</td></tr>
+<tr><td><a href="replace.html">Assign replace in variable</a></td><td><code>ZestAssignReplace</code></td>
+<td>Replaces text in a variable, optionally using a regex.</td></tr>
+<tr><td><a href="calc.html">Assign variable to a calculation</a></td><td><code>ZestAssignCalc</code></td>
+<td>Sets a variable to the result of adding, subtracting, multiplying or dividing two integers.</td></tr>
+<tr><td><a href="randominteger.html">Assign variable to random integer</a></td><td><code>ZestAssignRandomInteger</code></td>
+<td>Sets a variable to a random integer in the given range.</td></tr>
+<tr><td><a href="globalvariable.html">Assign variable to Global Variable</a></td><td><code>ZestAssignGlobalVariable</code></td>
+<td>Sets a variable to the value of a <a href="../../variables.html">global variable</a>.</td></tr>
+</table>
+
+To set a variable to a value from a browser see the
+<a href="../client/elementassign.html">Client Element Assign</a> and <a href="../client/assigncookie.html">Cookie Assign</a> statements.
+
+<H2>See also</H2>
+<ul>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+</ul>
+
+</BODY>
+</HTML>

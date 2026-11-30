@@ -1,0 +1,83 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Action - Script</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Action - Script</H1>
+
+Runs another script or program with the given parameters and assigns the output to a variable.
+This allows Zest scripts to use functionality written in other scripting languages.
+It is also known as the Invoke action (<code>ZestActionInvoke</code>).
+<br><br>
+Added via the right click 'Add Zest Action' &gt; 'Action - Script' menu, which is not available in Passive scripts.
+If a statement is selected the action is added after it, otherwise it is added at the end of the selected script or container.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Script</td><td><code>script</code></td>
+<td>The script to run, chosen from the Stand Alone scripts that have been saved to a file.
+The absolute path of the script file is stored in the script, so the script will need to be changed if it is run on another system.
+In the script source this can be any file, as described below.
+If the script file is not one of the loaded Stand Alone scripts the field is blank, and the action can only be changed by editing the script source.</td></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The <a href="../../variables.html">variable</a> to assign the result to.</td></tr>
+<tr><td>Parameters</td><td><code>parameters</code></td>
+<td>A table of the parameters to pass to the script, each with a Name and a Value, managed with the Add, Modify and Remove buttons.
+Parameter names must start with a letter, the other characters may be letters, numbers or any of <code>.-:</code>
+The values can include variables.
+In the script source each parameter is a <code>[name, value]</code> array.</td></tr>
+</table>
+The <code>charset</code> property, which is not shown in the dialog, sets the character set used to read the script file or
+the program output. If it is not set then the system default is used.
+
+<H2>Behaviour</H2>
+<ul>
+<li>How the file is run depends on its extension:
+<ul>
+<li>Files ending in <code>.zst</code> or <code>.zest</code> are run as Zest scripts.</li>
+<li>Files with an extension supported by one of ZAP's script engines, or any other Java script engine, are run using that engine.
+The parameters are made available to the script as variables.</li>
+<li>Otherwise, if the file is executable it is run as a program, with the parameter passed as a <code>name=value</code> argument.
+Only one parameter is currently supported for programs - if more are specified the action fails.</li>
+</ul></li>
+<li>For scripts, the result of evaluating the script is assigned to the variable - for example the value of the <a href="../control/return.html">Return</a> statement in a Zest script,
+or of the last statement in a JavaScript script.
+If the result is null then the variable is not changed.</li>
+<li>For programs, everything they write to standard output and standard error is assigned to the variable.</li>
+<li>If the file does not exist, is a directory, or cannot be run, or if running it fails, then the action fails.
+The failure is shown in the script output and, if the script is open in the Script Console,
+the last result in the Zest Results tab is marked as failed. The script carries on with the next statement.</li>
+<li>Not allowed in Passive scripts.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "variableName": "token",
+  "script": "/home/user/.ZAP/scripts/scripts/standalone/getToken.js",
+  "parameters": [
+    [
+      "user",
+      "{{username}}"
+    ]
+  ],
+  "index": 3,
+  "enabled": true,
+  "elementType": "ZestActionInvoke"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="actions.html">Actions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="globalvarset.html">Action - Global Variable - Set</a> - another way of sharing data with scripts in other languages</li>
+<li><a href="../../variables.html">Variables</a></li>
+</ul>
+
+</BODY>
+</HTML>

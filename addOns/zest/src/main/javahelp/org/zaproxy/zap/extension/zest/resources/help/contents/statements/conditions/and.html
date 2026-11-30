@@ -1,0 +1,72 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - AND</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - AND</H1>
+
+An expression which is true if all of the expressions it contains are true.
+<br><br>
+Can be added in the following ways - none of them open a dialog:
+<ul>
+<li>The right click 'Add Zest Condition' &gt; 'Empty AND' menu, which creates a new <a href="conditional.html">conditional</a>
+using an AND expression with no child expressions.</li>
+<li>The 'Surround with...' &gt; 'IF :AND' menu on selected statements, which creates a new conditional using an empty AND expression
+with the selected statements in its THEN branch.</li>
+<li>The 'Add Zest Expression' &gt; 'AND' menu on an existing AND or <a href="or.html">OR</a> expression, which adds a nested AND expression.</li>
+<li>The 'Surround with...' &gt; 'AND Expression' menu on expressions selected within an AND or OR expression, which moves them into a new AND expression.</li>
+</ul>
+Expressions are added to it via the right click 'Add Zest Expression' menu on the AND node.
+
+<H2>Fields</H2>
+There is no dialog for this expression.
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>-</td><td><code>children</code></td>
+<td>The expressions it contains, shown as child nodes in the script tree.</td></tr>
+<tr><td>-</td><td><code>not</code></td>
+<td>If <code>true</code> the result is inverted. This cannot be set in the UI. Default <code>false</code>.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The child expressions are evaluated in order, stopping at the first one which is false.</li>
+<li>An AND expression with no child expressions is false.</li>
+</ul>
+
+<H2>Example</H2>
+True if the last response had a 200 status code and its body contains "Welcome":
+<pre>
+{
+  "children": [
+    {
+      "code": 200,
+      "not": false,
+      "elementType": "ZestExpressionStatusCode"
+    },
+    {
+      "regex": "Welcome",
+      "variableName": "response.body",
+      "caseExact": false,
+      "not": false,
+      "elementType": "ZestExpressionRegex"
+    }
+  ],
+  "not": false,
+  "elementType": "ZestExpressionAnd"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="conditions.html">Conditions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="conditional.html">Conditional</a></li>
+<li><a href="or.html">OR</a></li>
+</ul>
+
+</BODY>
+</HTML>

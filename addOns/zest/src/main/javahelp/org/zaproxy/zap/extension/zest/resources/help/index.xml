@@ -4,5 +4,20 @@
          "http://java.sun.com/products/javahelp/index_2_0.dtd">
 
 <index version="2.0">
-	<indexitem text="Zest" target="addon.zest.zest" />
+	<indexitem text="Zest" target="addon.zest.zest">
+		<indexitem text="Actions" target="addon.zest.actions" />
+		<indexitem text="Assignments" target="addon.zest.assign" />
+		<indexitem text="Client statements" target="addon.zest.client" />
+		<indexitem text="Conditions" target="addon.zest.conditions" />
+		<indexitem text="Control statements" target="addon.zest.control" />
+		<indexitem text="Editing scripts" target="addon.zest.editing" />
+		<indexitem text="Import and export" target="addon.zest.exim" />
+		<indexitem text="Loops" target="addon.zest.loops" />
+		<indexitem text="Options" target="addon.zest.options" />
+		<indexitem text="Recording scripts" target="addon.zest.recording" />
+		<indexitem text="Running scripts" target="addon.zest.running" />
+		<indexitem text="Script types" target="addon.zest.scripttypes" />
+		<indexitem text="Statements" target="addon.zest.statements" />
+		<indexitem text="Variables" target="addon.zest.variables" />
+	</indexitem>
 </index>

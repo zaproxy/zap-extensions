@@ -1,0 +1,60 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Cookie Assign</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Cookie Assign</H1>
+
+Sets a variable to the value of a browser cookie, or to all of the cookies.
+<br><br>
+Added via the right click 'Add Zest Client' &gt; 'Cookie Assign' menu.
+The menu item is only enabled if the script contains a <a href="launch.html">Launch</a> or <a href="windowhandle.html">Window Handle</a> statement.
+It is not recorded when <a href="../../recording.html">recording</a> a client side script.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Window Handle</td><td><code>windowHandle</code></td>
+<td>The window to act on, chosen from the window handles set by the <a href="launch.html">Launch</a>
+and <a href="windowhandle.html">Window Handle</a> statements in the script.</td></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The name of the <a href="../../variables.html">variable</a> to set. It must be an existing variable, or start with a letter
+with the other characters being letters, digits, <code>-</code>, <code>:</code> or <code>.</code></td></tr>
+<tr><td>Cookie Name</td><td><code>cookieName</code></td>
+<td>Optional - the name of the cookie. Variables are not replaced in it.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>Only the cookies visible to the page currently shown in the window are available.</li>
+<li>If a cookie name is given the variable is set to that cookie's value, or to an empty string if there is no such cookie.</li>
+<li>If the cookie name is empty the variable is set to all of the cookies, in the format <code>name1=value1; name2=value2; </code></li>
+<li>The statement fails, stopping the script, if the window handle is not valid.</li>
+<li>Client statements are not available in Passive scripts.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "windowHandle": "client1",
+  "variableName": "session",
+  "cookieName": "JSESSIONID",
+  "index": 7,
+  "enabled": true,
+  "elementType": "ZestClientAssignCookie"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="client.html">Client statements</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="elementassign.html">Element Assign</a></li>
+<li><a href="../assign/assign.html">Assignments</a></li>
+</ul>
+
+</BODY>
+</HTML>
