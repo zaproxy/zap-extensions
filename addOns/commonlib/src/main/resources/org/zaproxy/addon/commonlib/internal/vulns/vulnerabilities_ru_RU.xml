@@ -159,7 +159,7 @@ PHP is particularly vulnerable to RFI attacks due to the extensive use of "file 
 Фазы: архитектура и дизайн; Реализация
 Поймите все потенциальные области, в которых ненадежные входные данные могут попасть в ваше программное обеспечение: параметры или аргументы, файлы cookie, все, что считывается из сети, переменные среды, обратный поиск DNS, результаты запросов, заголовки запросов, компоненты URL, электронная почта, файлы, базы данных и любые внешние системы, которые предоставляют данные приложению.  Помните, что такие входные данные могут быть получены косвенно через вызовы API. 
 Многие проблемы с включением файлов возникают из-за того, что программист предполагал, что определенные входные данные нельзя изменить, особенно для файлов cookie и компонентов URL. </solution>
-	<reference>https://owasp.org/www-project-web-security-testing-guide/v42/4-Web_Application_Security_Testing/07-Input_Validation_Testing/11.2-Testing_for_Remote_File_Inclusion</reference>
+	<reference>https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/07-Input_Validation_Testing/11.2-Testing_for_Remote_File_Inclusion/</reference>
 	<reference>https://cwe.mitre.org/data/definitions/98.html</reference>
 </vuln_item_wasc_5>
 
@@ -182,7 +182,7 @@ PHP is particularly vulnerable to RFI attacks due to the extensive use of "file 
 Убедитесь, что все функции форматирования строки передаются статической строкой, которой не может управлять пользователь, и что правильное количество аргументов также всегда отправляется этой функции.  По возможности используйте функции, которые не поддерживают оператор% n в строках формата. 
 Сборка: обратите внимание на предупреждения компиляторов и компоновщиков, так как они могут предупредить вас о неправильном использовании. 
 </solution>
-	<reference>https://owasp.org/www-community/attacks/Format_string_attack</reference>
+	<reference>https://community.owasp.org/attacks/Format_string_attack</reference>
 	<reference>https://cwe.mitre.org/data/definitions/134.html</reference>
 </vuln_item_wasc_6>
 
@@ -231,7 +231,7 @@ Examples include the Safe C String Library (SafeStr) by Messier and Viega, and t
 
 Замените функции неограниченного копирования аналогичными функциями, которые поддерживают аргументы длины, например strcpy на strncpy.  Создайте их, если они недоступны. 
 </solution>
-	<reference>https://owasp.org/www-community/vulnerabilities/Buffer_Overflow</reference>
+	<reference>https://community.owasp.org/vulnerabilities/Buffer_Overflow</reference>
 	<reference>https://cwe.mitre.org/data/definitions/119.html</reference>
 </vuln_item_wasc_7>
 
@@ -269,7 +269,7 @@ Examples include the Safe C String Library (SafeStr) by Messier and Viega, and t
 
 Убедитесь, что вы выполняете проверку ввода на четко определенных интерфейсах в приложении.  Это поможет защитить приложение, даже если компонент будет повторно использован или перемещен в другое место. 
 	</solution>
-	<reference>https://owasp.org/www-community/attacks/xss/</reference>
+	<reference>https://community.owasp.org/attacks/xss/</reference>
 	<reference>https://cwe.mitre.org/data/definitions/79.html</reference>
 </vuln_item_wasc_8>
 
@@ -354,7 +354,7 @@ CSRF в основном использовался для выполнения 
 It is important that the techniques used to limit user access to the system be implemented properly in order to prevent abuses and negative side effects such as denial of service.
 
 Additionally consider migrating to password-less authentication mechanisms like passkeys.</solution>
-	<reference>https://owasp.org/www-community/attacks/Brute_force_attack</reference>
+	<reference>https://community.owasp.org/attacks/Brute_force_attack</reference>
 </vuln_item_wasc_11a>
 
 <vuln_items>wasc_11b</vuln_items>
@@ -365,7 +365,7 @@ Additionally consider migrating to password-less authentication mechanisms like 
 Поскольку HTTP является протоколом без сохранения состояния, для поддержания состояния веб-приложениям необходимо гарантировать, что идентификатор сеанса отправляется браузером с каждым запросом.  Идентификатор сеанса обычно хранится в файле cookie HTTP или URL-адресе.  Используя атаку методом грубой силы, злоумышленник может угадать идентификатор сеанса другого пользователя.  Это может привести к тому, что злоумышленник выдаст себя за пользователя, получит личную информацию и выполнит действия от имени пользователя. 
 	</desc>
 	<solution>Use mechanisms that generate random, transient, and unpredictable session identifiers.</solution>
-	<reference>https://owasp.org/www-community/attacks/Brute_force_attack</reference>
+	<reference>https://community.owasp.org/attacks/Brute_force_attack</reference>
 </vuln_item_wasc_11b>
 
 <vuln_items>wasc_11c</vuln_items>
@@ -378,7 +378,7 @@ Additionally consider migrating to password-less authentication mechanisms like 
 Атака методом грубой силы пытается найти несвязанный файл, пытаясь получить доступ к большому количеству файлов.  Список возможных имен файлов может быть взят из списка известных потенциальных файлов или на основе вариантов видимых файлов на веб-сайте.  Более подробную информацию о каталогах и файлах методом перебора можно найти в соответствующей уязвимости и предсказуемом расположении ресурсов. 
 	</desc>
 	<solution>Never rely on "security by obscurity" mechanisms to restrict access to sensitive files and directories on a web server. Implement appropriate access control measures if hosting sensitive information is required.</solution>
-	<reference>https://owasp.org/www-community/attacks/Forced_browsing</reference>
+	<reference>https://community.owasp.org/attacks/Forced_browsing</reference>
 </vuln_item_wasc_11c>
 
 <vuln_items>wasc_11d</vuln_items>
@@ -409,7 +409,7 @@ Phase: Operation
 Regularly monitor and review your security measures and adapt to evolving threats and attack patterns.
 
 </solution>
-	<reference>https://owasp.org/www-community/attacks/Brute_force_attack</reference>
+	<reference>https://community.owasp.org/attacks/Brute_force_attack</reference>
 </vuln_item_wasc_11d>
 
 <vuln_items>wasc_12</vuln_items>
@@ -428,7 +428,7 @@ Regularly monitor and review your security measures and adapt to evolving threat
 Эта атака использует доверительные отношения, установленные между пользователем и веб-сайтом.  Этот метод использовался для создания поддельных веб-страниц, включая формы входа, искажения, ложные пресс-релизы и т. д.
 	</desc>
 	<solution>Implement appropriate Content Security Policy (CSP) and never trust user input.</solution>
-	<reference>https://owasp.org/www-community/attacks/Content_Spoofing</reference>
+	<reference>https://community.owasp.org/attacks/Content_Spoofing</reference>
 </vuln_item_wasc_12>
 
 <vuln_items>wasc_13</vuln_items>
@@ -452,7 +452,7 @@ Regularly monitor and review your security measures and adapt to evolving threat
     * All sensitive data should be encrypted before storage. Ensure up-to-date and strong standard algorithms, protocols, and keys are in place; use proper key management.
 </solution>
 <reference>https://portswigger.net/web-security/information-disclosure</reference>
-<reference>https://owasp.org/www-project-top-ten/2017/A3_2017-Sensitive_Data_Exposure</reference>
+<reference>https://owasp.github.io/www-project-top-ten/2017/A3_2017-Sensitive_Data_Exposure</reference>
 <reference>https://cwe.mitre.org/data/definitions/200.html</reference>
 </vuln_item_wasc_13>
 
@@ -470,7 +470,7 @@ Regularly monitor and review your security measures and adapt to evolving threat
     * Ensure that administrative functions are not accessible to unauthorized users. Implement strong authentication and authorization mechanisms.
     * Follow the best practices and security guidelines for your specific server.
    </solution>
-	<reference>https://owasp.org/www-project-mobile-top-10/2023-risks/m8-security-misconfiguration</reference>
+	<reference>https://owasp.github.io/www-project-mobile-top-10/2023-risks/m8-security-misconfiguration</reference>
 </vuln_item_wasc_14>
 
 <vuln_items>wasc_15</vuln_items>
@@ -492,7 +492,7 @@ Regularly monitor and review your security measures and adapt to evolving threat
 	<alert>Индексирование каталогов </alert>
 	<desc>Автоматический список / индексирование каталогов - это функция веб-сервера, которая перечисляет все файлы в запрошенном каталоге, если обычный базовый файл (index.html / home.html / default.htm / default.asp / default.aspx / index.php) нет.  When a user requests the main page of a web site, they normally type in a URL such as: https://www.example.com/directory1/ - using the domain name and excluding a specific file. Веб-сервер обрабатывает этот запрос и ищет в корневом каталоге документов имя файла по умолчанию и отправляет эту страницу клиенту.  Если эта страница отсутствует, веб-сервер динамически выдаст список каталогов и отправит результат клиенту.  По сути, это эквивалентно выполнению команды «ls» (Unix) или «dir» (Windows) в этом каталоге и отображению результатов в форме HTML.  С точки зрения атаки и противодействия важно понимать, что непреднамеренное перечисление каталогов может быть возможным из-за уязвимостей программного обеспечения (обсуждаемых в разделе примеров ниже) в сочетании с конкретным веб-запросом. </desc>
 	<solution>Рекомендации включают ограничение доступа к важным каталогам или файлам путем принятия требования о необходимости знать как для документа, так и для корня сервера, а также отключение таких функций, как автоматические списки каталогов, которые могут раскрывать личные файлы и предоставлять информацию, которая может быть использована злоумышленником при формулировании или проведение нападения. </solution>
-	<reference>https://owasp.org/www-community/attacks/Path_Traversal</reference>
+	<reference>https://community.owasp.org/attacks/Path_Traversal</reference>
 	<reference>https://cwe.mitre.org/data/definitions/548.html</reference>
 </vuln_item_wasc_16>
 
@@ -501,7 +501,7 @@ Regularly monitor and review your security measures and adapt to evolving threat
 	<alert>Неправильные разрешения файловой системы </alert>
 	<desc>Неправильные разрешения файловой системы представляют собой угрозу конфиденциальности, целостности и доступности веб-приложения.  Проблема возникает, когда для файлов, папок и символических ссылок установлены неправильные разрешения файловой системы.  Если установлены неправильные разрешения, злоумышленник может получить доступ к файлам или каталогам с ограниченным доступом и изменить или удалить их содержимое.  Например, если учетная запись анонимного пользователя имеет разрешение на запись в файл, злоумышленник может изменить содержимое файла, влияя на веб-приложение нежелательными способами.  Злоумышленник также может использовать неправильные символические ссылки для повышения своих привилегий и / или доступа к неавторизованным файлам; например, символическая ссылка, указывающая на каталог за пределами корневого веб-каталога. </desc>
 	<solution>Очень тщательно управляйте настройкой, управлением и обработкой разрешений.  Явно управляйте зонами доверия в программном обеспечении. </solution>
-	<reference>https://owasp.org/www-community/Broken_Access_Control</reference>
+	<reference>https://community.owasp.org/Broken_Access_Control</reference>
 	<reference>https://cwe.mitre.org/data/definitions/280.html</reference>
 </vuln_item_wasc_17>
 
@@ -513,7 +513,7 @@ Regularly monitor and review your security measures and adapt to evolving threat
 Многие веб-сайты предназначены для аутентификации и отслеживания пользователя при первом установлении связи.  Для этого пользователи должны подтвердить свою личность на веб-сайте, обычно путем предоставления комбинации имени пользователя и пароля (учетных данных).  Вместо того, чтобы передавать эти конфиденциальные учетные данные туда и обратно с каждой транзакцией, веб-сайты будут генерировать уникальный «идентификатор сеанса», чтобы идентифицировать сеанс пользователя как аутентифицированный.  Последующее общение между пользователем и веб-сайтом помечается идентификатором сеанса как «доказательство» аутентифицированного сеанса.  Если злоумышленник может предсказать или угадать идентификатор сеанса другого пользователя, возможна мошенническая деятельность. </desc>
 	<solution>Use mechanisms that generate random, transient, and unpredictable session identifiers.</solution>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html</reference>
-	<reference>https://owasp.org/www-community/attacks/Session_Prediction</reference>
+	<reference>https://community.owasp.org/attacks/Session_Prediction</reference>
 </vuln_item_wasc_18>
 
 <vuln_items>wasc_19</vuln_items>
@@ -548,7 +548,7 @@ Regularly monitor and review your security measures and adapt to evolving threat
 Обратите внимание, что правильное кодирование вывода, экранирование и цитирование являются наиболее эффективным решением для предотвращения внедрения SQL, хотя проверка ввода может обеспечить некоторую глубинную защиту.  Это потому, что он эффективно ограничивает то, что будет отображаться на выходе.  Проверка ввода не всегда предотвращает внедрение SQL, особенно если вам необходимо поддерживать текстовые поля произвольной формы, которые могут содержать произвольные символы.  Например, имя «О'Рейли», скорее всего, пройдет этап проверки, поскольку это обычная фамилия на английском языке.  Однако его нельзя напрямую вставить в базу данных, потому что он содержит символ апострофа «'», который нужно было бы экранировать или обработать иным образом.  В этом случае удаление апострофа может снизить риск SQL-инъекции, но приведет к неправильному поведению, поскольку будет записано неправильное имя. 
 
 По возможности, безопаснее всего полностью запретить метасимволы вместо их экранирования.  Это обеспечит некоторую глубокую защиту.  После ввода данных в базу данных более поздние процессы могут игнорировать экранирование метасимволов перед использованием, и вы можете не контролировать эти процессы. </solution>
-	<reference>https://owasp.org/www-community/attacks/SQL_Injection</reference>
+	<reference>https://community.owasp.org/attacks/SQL_Injection</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html</reference>
 </vuln_item_wasc_19>
 
@@ -591,7 +591,7 @@ Regularly monitor and review your security measures and adapt to evolving threat
 Рассмотрите возможность повторной канонизации, пока ваш ввод больше не изменится.  Это позволит избежать двойного декодирования и подобных сценариев, но может непреднамеренно изменить входные данные, которым разрешено содержать правильно закодированный опасный контент. 
 
 При обмене данными между компонентами убедитесь, что оба компонента используют одинаковую кодировку символов.  Убедитесь, что на каждом интерфейсе применяется правильная кодировка.  Явно установите кодировку, которую вы используете, когда протокол позволяет вам это сделать. </solution>
-	<reference>https://owasp.org/www-community/vulnerabilities/Improper_Data_Validation</reference>
+	<reference>https://community.owasp.org/vulnerabilities/Improper_Data_Validation</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html</reference>
 	<reference>https://cwe.mitre.org/data/definitions/89.html</reference>
 </vuln_item_wasc_20>
@@ -623,7 +623,7 @@ Regularly monitor and review your security measures and adapt to evolving threat
 - Monitoring and Logging: Regularly monitor and log user activities to identify and respond to unusual patterns indicative of automation.
 
 A combination of these measures is often more effective in preventing automated attacks.</solution>
-	<reference>https://owasp.org/www-project-automated-threats-to-web-applications/</reference>
+	<reference>https://owasp.org/projects/automated-threats-to-web-applications</reference>
 	<reference>https://cwe.mitre.org/data/definitions/116.html</reference>
 	<reference>https://cwe.mitre.org/data/definitions/799.html</reference>
 </vuln_item_wasc_21>
@@ -659,7 +659,7 @@ A combination of these measures is often more effective in preventing automated 
 Используйте проверку входных данных в качестве меры глубокой защиты, чтобы снизить вероятность ошибок кодирования выходных данных (см. CWE-20). 
 
 При обмене данными между компонентами убедитесь, что оба компонента используют одинаковую кодировку символов.  Убедитесь, что на каждом интерфейсе применяется правильная кодировка.  Явно установите кодировку, которую вы используете, когда протокол позволяет вам это сделать. </solution>
-	<reference>https://owasp.org/www-project-proactive-controls/v3/en/c4-encode-escape-data</reference>
+	<reference>https://top10proactive.owasp.org/archive/2018/c4-encode-escape-data/</reference>
 </vuln_item_wasc_22>
 
 <vuln_items>wasc_23</vuln_items>
@@ -667,7 +667,7 @@ A combination of these measures is often more effective in preventing automated 
 	<alert>XML-инъекция </alert>
 	<desc>XML-инъекция - это метод атаки, используемый для манипулирования или компрометации логики XML-приложения или службы.  Внедрение непреднамеренного XML-содержимого и / или структур в XML-сообщение может изменить логику намерений приложения.  Кроме того, внедрение XML может вызвать вставку вредоносного содержимого в итоговое сообщение / документ. </desc>
 	<solution>Never trust user input. Validate and sanitize the user input before incorporating it into the XML document. Consider blocking or escaping XML meta characters e.g. "&lt;" and "&gt;" could be represented with the corresponding entities: "&amp;lt;" and "&amp;gt;".</solution>
-	<reference>https://owasp.org/www-community/vulnerabilities/XML_External_Entity_(XXE)_Processing</reference>
+	<reference>https://community.owasp.org/vulnerabilities/XML_External_Entity_(XXE)_Processing</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/XML_Security_Cheat_Sheet.html</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html</reference>
 </vuln_item_wasc_23>
@@ -679,7 +679,7 @@ A combination of these measures is often more effective in preventing automated 
 	<solution>Избегайте использования CRLF в качестве специальной последовательности. 
 
 Соответственно фильтруйте или цитируйте последовательности CRLF во вводе, управляемом пользователем. </solution>
-	<reference>https://owasp.org/www-community/vulnerabilities/CRLF_Injection</reference>
+	<reference>https://community.owasp.org/vulnerabilities/CRLF_Injection</reference>
 	<reference>https://cwe.mitre.org/data/definitions/93.html</reference>
 	<reference>https://portswigger.net/web-security/request-smuggling</reference>
 </vuln_item_wasc_24>
@@ -696,7 +696,7 @@ A combination of these measures is often more effective in preventing automated 
 
 Атаки с разделением HTTP-ответа имеют место, когда серверный сценарий встраивает пользовательские данные в заголовки HTTP-ответа.  Обычно это происходит, когда сценарий встраивает данные пользователя в URL-адрес перенаправления ответа на перенаправление (код состояния HTTP 3xx) или когда сценарий встраивает данные пользователя в значение или имя файла cookie, когда ответ устанавливает файл cookie. </desc>
 	<solution>Создавайте заголовки HTTP очень тщательно, избегая использования непроверенных входных данных. </solution>
-	<reference>https://owasp.org/www-community/attacks/HTTP_Response_Splitting</reference>
+	<reference>https://community.owasp.org/attacks/HTTP_Response_Splitting</reference>
 	<reference>https://cwe.mitre.org/data/definitions/113.html</reference>
 </vuln_item_wasc_25>
 
@@ -739,7 +739,7 @@ Turn all pages to non-cacheable.</solution>
 			* Headers with CRLF characters before the value “chunked”
 			* Values with invalid characters
 	</solution>
-	<reference>https://owasp.org/www-community/attacks/HTTP_Response_Splitting</reference>
+	<reference>https://community.owasp.org/attacks/HTTP_Response_Splitting</reference>
 	<reference>https://capec.mitre.org/data/definitions/273.html</reference>
 </vuln_item_wasc_27>
 
@@ -760,7 +760,7 @@ URL-адреса ограничены набором символов US-ASCII �
 Не полагайтесь исключительно на проверку списка запретов для обнаружения вредоносных входных данных или кодирования выходных данных.  Существует слишком много вариантов кодирования символа; вы скорее всего пропустите некоторые варианты. 
 
 Перед проверкой входные данные должны быть декодированы и канонизированы в текущее внутреннее представление приложения.  Убедитесь, что ваше приложение не декодирует один и тот же ввод дважды.  Такие ошибки можно использовать для обхода схем разрешенных списков путем введения опасных входных данных после их проверки. </solution>
-	<reference>https://owasp.org/www-community/attacks/Embedding_Null_Code</reference>
+	<reference>https://community.owasp.org/attacks/Embedding_Null_Code</reference>
 	<reference>https://cwe.mitre.org/data/definitions/158.html</reference>
 </vuln_item_wasc_28>
 
@@ -773,7 +773,7 @@ URL-адреса ограничены набором символов US-ASCII �
 
 Когда веб-приложению не удается должным образом очистить вводимые пользователем данные, злоумышленник может изменить конструкцию оператора LDAP.  Когда злоумышленник может изменить инструкцию LDAP, процесс будет запущен с теми же разрешениями, что и компонент, выполнивший команду.  (например, сервер базы данных, сервер веб-приложений, веб-сервер и т. д.).  Это может вызвать серьезные проблемы с безопасностью, когда разрешения предоставляют права запрашивать, изменять или удалять что-либо внутри дерева LDAP.  Те же передовые методы эксплуатации, которые доступны в SQL Injection, могут быть аналогичным образом применены и в LDAP Injection. </desc>
 	<solution>Предположим, что весь ввод злонамерен.  Используйте соответствующую комбинацию черных списков и белых списков, чтобы нейтрализовать синтаксис LDAP от ввода, управляемого пользователем. </solution>
-	<reference>https://owasp.org/www-community/attacks/LDAP_Injection</reference>
+	<reference>https://community.owasp.org/attacks/LDAP_Injection</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/LDAP_Injection_Prevention_Cheat_Sheet.html</reference>
 	<reference>https://cwe.mitre.org/data/definitions/90.html</reference>
 </vuln_item_wasc_29>
@@ -836,7 +836,7 @@ URL-адреса ограничены набором символов US-ASCII �
 Обратите внимание, что правильное кодирование вывода, экранирование и цитирование являются наиболее эффективным решением для предотвращения внедрения команд ОС, хотя проверка ввода может обеспечить некоторую глубинную защиту.  Это потому, что он эффективно ограничивает то, что будет отображаться на выходе.  Проверка ввода не всегда предотвращает внедрение команд ОС, особенно если требуется поддерживать текстовые поля произвольной формы, которые могут содержать произвольные символы.  Например, при вызове почтовой программы вам может потребоваться разрешить поле темы содержать опасные в противном случае вводы, такие как ";" и символы ">", которые необходимо экранировать или обрабатывать иным образом.  В этом случае удаление символа может снизить риск внедрения команды ОС, но приведет к некорректному поведению, поскольку поле темы не будет записано так, как задумал пользователь.  Это может показаться незначительным неудобством, но это может быть более важным, когда программа полагается на хорошо структурированные строки темы для передачи сообщений другим компонентам. 
 
 Даже если вы допустили ошибку при проверке (например, забыли одно из 100 полей ввода), соответствующая кодировка все равно может защитить вас от атак на основе инъекций.  Пока это не выполняется изолированно, проверка входных данных по-прежнему является полезным методом, поскольку она может значительно уменьшить поверхность атаки, позволить вам обнаруживать некоторые атаки и обеспечить другие преимущества безопасности, которые не учитываются при правильном кодировании. </solution>
-	<reference>https://owasp.org/www-community/attacks/Command_Injection</reference>
+	<reference>https://community.owasp.org/attacks/Command_Injection</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html</reference>
 	<reference>https://cwe.mitre.org/data/definitions/78.html</reference>
 </vuln_item_wasc_31>
@@ -890,7 +890,7 @@ WS-Addressing is a newer standard published by the W3C to provide routing functi
 
 Это может быть невыполнимым решением, и оно только ограничивает влияние на операционную систему; остальная часть вашего приложения все еще может быть скомпрометирована. 
 </solution>
-	<reference>https://owasp.org/www-community/attacks/Path_Traversal</reference>
+	<reference>https://community.owasp.org/attacks/Path_Traversal</reference>
 	<reference>https://cwe.mitre.org/data/definitions/22.html</reference>
 </vuln_item_wasc_33>
 
@@ -903,7 +903,7 @@ WS-Addressing is a newer standard published by the W3C to provide routing functi
 	<solution>Примените соответствующие разрешения управления доступом для каждого доступа ко всем ограниченным URL-адресам, скриптам или файлам. 
 
 Рассмотрите возможность использования фреймворков на основе MVC, таких как Struts. </solution>
-	<reference>https://owasp.org/www-community/attacks/Forced_browsing</reference>
+	<reference>https://community.owasp.org/attacks/Forced_browsing</reference>
 	<reference>https://cwe.mitre.org/data/definitions/425.html</reference>
 </vuln_item_wasc_34>
 
@@ -931,7 +931,7 @@ If an attacker submits a Server-side Include statement, he may have the ability 
 - Включите только те директивы SSI, которые необходимы для этой страницы, и отключите все остальные. 
 - Сущность HTML кодирует предоставленные пользователем данные перед их передачей на страницу с разрешениями на выполнение SSI. 
 - Используйте SUExec, чтобы страница выполнялась как владелец файла, а не как пользователь веб-сервера. </solution>
-	<reference>https://owasp.org/www-community/attacks/Server-Side_Includes_(SSI)_Injection</reference>
+	<reference>https://community.owasp.org/attacks/Server-Side_Includes_(SSI)_Injection</reference>
 </vuln_item_wasc_36>
 
 <vuln_items>wasc_37</vuln_items>
@@ -947,8 +947,8 @@ If an attacker submits a Server-side Include statement, he may have the ability 
 	<solution>Аннулировать все существующие идентификаторы сеанса до авторизации нового сеанса пользователя
 
 Для таких платформ, как ASP, которые не генерируют новые значения для файлов cookie с идентификатором сеанса, используйте дополнительный файл cookie.  В этом подходе установите вторичный файл cookie в браузере пользователя на случайное значение и задайте такое же значение переменной сеанса.  Если переменная сеанса и значение cookie никогда не совпадают, сделайте сеанс недействительным и заставьте пользователя снова войти в систему. </solution>
-	<reference>https://owasp.org/www-community/attacks/Session_fixation</reference>
-	<reference>https://owasp.org/www-community/controls/Session_Fixation_Protection</reference>
+	<reference>https://community.owasp.org/attacks/Session_fixation</reference>
+	<reference>https://community.owasp.org/controls/Session_Fixation_Protection</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html</reference>
 	<reference>https://cwe.mitre.org/data/definitions/384.html</reference>
 </vuln_item_wasc_37>
@@ -985,8 +985,8 @@ For example, ID 1 could map to "/login.asp" and ID 2 could map to "https://www.e
 	<solution>Используйте параметризованные запросы XPath (например, с помощью XQuery).  Это поможет обеспечить разделение между плоскостью данных и плоскостью управления. 
 
 Правильно проверяйте вводимые пользователем данные.  Отклоняйте данные, где это необходимо, фильтруйте, где это необходимо, и избегайте, когда это необходимо.  Убедитесь, что ввод, который будет использоваться в запросах XPath, безопасен в этом контексте. </solution>
-	<reference>https://owasp.org/www-community/attacks/XPATH_Injection</reference>
-	<reference>https://owasp.org/www-community/attacks/Blind_XPath_Injection</reference>
+	<reference>https://community.owasp.org/attacks/XPATH_Injection</reference>
+	<reference>https://community.owasp.org/attacks/Blind_XPath_Injection</reference>
 	<reference>https://cwe.mitre.org/data/definitions/643.html</reference>
 </vuln_item_wasc_39>
 
@@ -1011,7 +1011,7 @@ Do not rely on implicit assumptions about how users or different application par
 Identify all references to other code that interacts with each component and evaluate the possible side-effects if a malicious actor manipulates these dependencies in unexpected ways.
 
 Maintain clear code, design documents, and data flow diagrams for all transactions and workflows, noting any assumptions made at each stage and what the expected behavior is.</solution>
-	<reference>https://owasp.org/www-community/vulnerabilities/Business_logic_vulnerability</reference>
+	<reference>https://community.owasp.org/vulnerabilities/Business_logic_vulnerability</reference>
 	<reference>https://cwe.mitre.org/data/definitions/840.html</reference>
 </vuln_item_wasc_40>
 
@@ -1051,7 +1051,7 @@ Maintain clear code, design documents, and data flow diagrams for all transactio
 	<desc>Этот метод использует преимущества XML для динамического создания документов во время обработки.  Сообщение XML может либо предоставлять данные явно, либо указывать на URI, в котором данные существуют.  В методе атаки внешние объекты могут заменить значение объекта вредоносными данными, альтернативными ссылками или могут поставить под угрозу безопасность данных, к которым сервер / приложение XML имеет доступ. 
 	Злоумышленники также могут использовать внешние объекты, чтобы сервер веб-служб загружал вредоносный код или контент на сервер для использования во вторичных или последующих атаках. </desc>
 	<solution>XML External Entities vulnerabilities arise because the application's XML parsing library supports potentially dangerous XML features. To prevent XML External Entities vulnerabilities disable the resolution of external entities and the support for XInclude.</solution>
-	<reference>https://owasp.org/www-community/vulnerabilities/XML_External_Entity_(XXE)_Processing</reference>
+	<reference>https://community.owasp.org/vulnerabilities/XML_External_Entity_(XXE)_Processing</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html</reference>
 	<reference>https://cwe.mitre.org/data/definitions/611.html</reference>
 </vuln_item_wasc_43>
@@ -1097,8 +1097,8 @@ There is no one-size-fits-all solution, and a combination of these measures may 
 	<solution>Используйте параметризованные запросы.  Это поможет обеспечить разделение между плоскостью данных и плоскостью управления. 
 
 Правильно проверяйте вводимые пользователем данные.  Отклоняйте данные, где это необходимо, фильтруйте, где это необходимо, и избегайте, когда это необходимо.  Убедитесь, что ввод, который будет использоваться в запросах XQL, безопасен в этом контексте. </solution>
-	<reference>https://owasp.org/www-community/Injection_Theory</reference>
-	<reference>https://owasp.org/www-community/Injection_Flaws</reference>
+	<reference>https://community.owasp.org/Injection_Theory</reference>
+	<reference>https://community.owasp.org/Injection_Flaws</reference>
 	<reference>https://cwe.mitre.org/data/definitions/652.html</reference>
 </vuln_item_wasc_46>
 
@@ -1114,7 +1114,7 @@ There is no one-size-fits-all solution, and a combination of these measures may 
 Веб-приложение должно аннулировать сеанс после истечения заранее определенного времени простоя (тайм-аут) и предоставлять пользователю средства для аннулирования своего собственного сеанса, т. Е. Выхода из системы; это помогает максимально сократить срок жизни идентификатора сеанса и необходимо в общей вычислительной среде, где более одного человека имеют неограниченный физический доступ к компьютеру.  Функция выхода из системы должна быть хорошо видна пользователю, явно аннулировать сеанс пользователя и запрещать повторное использование токена сеанса. </desc>
 	<solution>Установите дату истечения срока действия сеансов / учетных данных. </solution>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html</reference>
-	<reference>https://owasp.org/www-community/Session_Timeout</reference>
+	<reference>https://community.owasp.org/Session_Timeout</reference>
 	<reference>https://cwe.mitre.org/data/definitions/613.html</reference>
 </vuln_item_wasc_47>
 
