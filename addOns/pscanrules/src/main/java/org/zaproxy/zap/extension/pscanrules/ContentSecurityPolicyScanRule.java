@@ -28,7 +28,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -493,37 +492,37 @@ public class ContentSecurityPolicyScanRule extends PluginPassiveScanner
         if (checkPolicy(pol::allowsExternalScript)) {
             allowedSources.add("script-src");
         }
-        if (checkPolicy(pol::allowsExternalStyle)) {
+        if (checkPolicy((AllowsExternalStyleCheck) pol::allowsExternalStyle)) {
             allowedSources.add("style-src");
         }
-        if (checkPolicy(pol::allowsImage)) {
+        if (checkPolicy((AllowsResourceCheck) pol::allowsImage)) {
             allowedSources.add("img-src");
         }
-        if (checkPolicy((source, origin) -> pol.allowsConnection(source, origin))) {
+        if (checkPolicy((AllowsResourceCheck) pol::allowsConnection)) {
             allowedSources.add("connect-src");
         }
-        if (checkPolicy(pol::allowsFrame)) {
+        if (checkPolicy((AllowsResourceCheck) pol::allowsFrame)) {
             allowedSources.add("frame-src");
         }
         if (checkPolicy(pol::allowsFrameAncestor)) {
             allowedSources.add(FRAME_ANCESTORS);
         }
-        if (checkPolicy(pol::allowsFont)) {
+        if (checkPolicy((AllowsResourceCheck) pol::allowsFont)) {
             allowedSources.add("font-src");
         }
-        if (checkPolicy(pol::allowsMedia)) {
+        if (checkPolicy((AllowsResourceCheck) pol::allowsMedia)) {
             allowedSources.add("media-src");
         }
-        if (checkPolicy(pol::allowsObject)) {
+        if (checkPolicy((AllowsResourceCheck) pol::allowsObject)) {
             allowedSources.add("object-src");
         }
-        if (checkPolicy(pol::allowsApplicationManifest)) {
+        if (checkPolicy((AllowsResourceCheck) pol::allowsApplicationManifest)) {
             allowedSources.add("manifest-src");
         }
-        if (checkPolicy(pol::allowsWorker)) {
+        if (checkPolicy((AllowsResourceCheck) pol::allowsWorker)) {
             allowedSources.add("worker-src");
         }
-        if (checkPolicy(pol::allowsFormAction)) {
+        if (checkPolicy((AllowsFormActionCheck) pol::allowsFormAction)) {
             allowedSources.add("form-action");
         }
         if (pol.isBaseUriUnrestricted()) {
@@ -581,8 +580,7 @@ public class ContentSecurityPolicyScanRule extends PluginPassiveScanner
                 || function.apply(Optional.empty(), HTTPS_URI, Optional.empty());
     }
 
-    private static boolean checkPolicy(
-            BiPredicate<Optional<URLWithScheme>, Optional<URLWithScheme>> predicate) {
+    private static boolean checkPolicy(AllowsResourceCheck predicate) {
         return predicate.test(HTTP_URI, Optional.empty())
                 || predicate.test(HTTPS_URI, Optional.empty());
     }
@@ -961,5 +959,9 @@ public class ContentSecurityPolicyScanRule extends PluginPassiveScanner
                 Optional<Boolean> redirected,
                 Optional<URLWithScheme> redirectedTo,
                 Optional<URLWithScheme> origin);
+    }
+
+    private interface AllowsResourceCheck {
+        boolean test(Optional<URLWithScheme> source, Optional<URLWithScheme> origin);
     }
 }
