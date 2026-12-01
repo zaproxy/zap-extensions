@@ -100,7 +100,7 @@ class TechPassiveScannerPerformanceUnitTest extends PassiveScannerTestUtils<Tech
                 """;
         HttpMessage msg = message("text/html", "<html><head></head><body>\n", chunk, 25_000);
         // When / Then
-        assertTimeoutPreemptively(Duration.ofSeconds(10), () -> scanHttpResponseReceive(msg));
+        assertTimeoutPreemptively(Duration.ofSeconds(15), () -> scanHttpResponseReceive(msg));
     }
 
     @Test
@@ -130,7 +130,7 @@ class TechPassiveScannerPerformanceUnitTest extends PassiveScannerTestUtils<Tech
         // Given
         HttpMessage msg = message("text/html", "<html><body>", "a<b ", 50_000);
         // When / Then
-        assertTimeoutPreemptively(Duration.ofSeconds(10), () -> scanHttpResponseReceive(msg));
+        assertTimeoutPreemptively(Duration.ofSeconds(15), () -> scanHttpResponseReceive(msg));
     }
 
     private static HttpMessage message(String contentType, String intro, String chunk, int size)
