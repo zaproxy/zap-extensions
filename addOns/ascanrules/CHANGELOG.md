@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Update dependency.
 - Updated alert reference links aligning with recent website changes.
 
+### Fixed
+- Cross Site Scripting (Reflected) scan rule no longer reports `javascript:` scheme injection into the `link` `href` and `object` `data` attributes, as browsers do not execute it there.
+
 ## [84] - 2026-10-08
 ### Changed
 - Update references and CVE links to avoid redirects.
