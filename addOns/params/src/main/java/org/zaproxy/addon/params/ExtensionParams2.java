@@ -19,6 +19,7 @@
  */
 package org.zaproxy.addon.params;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Enumeration;
@@ -118,7 +119,7 @@ public class ExtensionParams2 extends ExtensionAdaptor {
             return;
         }
         try {
-            paramsTableJdo = new ParamsTableJdo(db);
+            paramsTableJdo = new ParamsTableJdo(db, this::flushUnsavedChanges);
         } catch (Exception e) {
             LOGGER.warn("Could not initialize Params session database: {}", e.getMessage(), e);
         }
@@ -285,7 +286,7 @@ public class ExtensionParams2 extends ExtensionAdaptor {
             params = msg.getRequestHeader().getCookieParams();
             iter = params.iterator();
             while (iter.hasNext()) {
-                persist(sps.addParam(site, iter.next(), msg));
+                persist(sps.addParam(site, iter.next(), msg), false);
             }
         } catch (IllegalArgumentException e) {
             LOGGER.warn("Failed to obtain the cookies: {}", e.getMessage(), e);
@@ -295,7 +296,7 @@ public class ExtensionParams2 extends ExtensionAdaptor {
         params = msg.getUrlParams();
         iter = params.iterator();
         while (iter.hasNext()) {
-            persist(sps.addParam(site, iter.next(), msg));
+            persist(sps.addParam(site, iter.next(), msg), false);
         }
 
         // Form Parameters
@@ -312,7 +313,7 @@ public class ExtensionParams2 extends ExtensionAdaptor {
             if (extAntiCSRF != null && extAntiCSRF.isAntiCsrfToken(param.getName())) {
                 param.addFlag(HtmlParameter.Flags.anticsrf.name());
             }
-            persist(sps.addParam(site, param, msg));
+            persist(sps.addParam(site, param, msg), false);
         }
 
         VariantMultipartFormParameters params2 = new VariantMultipartFormParameters();
@@ -327,7 +328,8 @@ public class ExtensionParams2 extends ExtensionAdaptor {
                                         HtmlParameter.Type.multipart,
                                         nvp.getName(),
                                         nvp.getValue()),
-                                msg));
+                                msg),
+                        false);
             }
         }
 
@@ -352,35 +354,61 @@ public class ExtensionParams2 extends ExtensionAdaptor {
         return sb.toString();
     }
 
-    private void persist(HtmlParameterStats param) {
+    /**
+     * Persists the given parameter. New values are inserted as individual rows, the parent row is
+     * only written when the parameter is new, its flags changed, or the usage count drifted enough
+     * (or when {@code force}d), to avoid rewriting the row on every observation.
+     */
+    private void persist(HtmlParameterStats param, boolean force) {
         var pmf = ParamsTableJdo.getPmf();
         if (pmf == null) {
             return;
         }
         try {
-            if (param.getId() < 0) {
-                RecordParam rp =
-                        ParamsDao.insert(
-                                pmf,
-                                param.getSite(),
-                                param.getType().name(),
-                                param.getName(),
-                                param.getTimesUsed(),
-                                setToString(param.getFlags()),
-                                setToString(param.getValues()));
-                param.setId(rp.paramId());
-            } else {
-                ParamsDao.update(
-                        pmf,
-                        param.getId(),
-                        param.getTimesUsed(),
-                        setToString(param.getFlags()),
-                        setToString(param.getValues()));
+            List<String> newValues = param.drainPendingValues();
+            boolean isNew = param.getId() < 0;
+            if (isNew || (force ? param.hasUnsavedChanges() : param.needsUpdate())) {
+                int used;
+                String flags;
+                synchronized (param) {
+                    used = param.getTimesUsed();
+                    flags = setToString(param.getFlags());
+                    param.markPersisted();
+                }
+                if (isNew) {
+                    RecordParam rp =
+                            ParamsDao.insert(
+                                    pmf,
+                                    param.getSite(),
+                                    param.getType().name(),
+                                    param.getName(),
+                                    used,
+                                    flags);
+                    param.setId(rp.paramId());
+                } else {
+                    ParamsDao.update(pmf, param.getId(), used, flags);
+                }
             }
+            ParamsDao.insertValues(pmf, param.getId(), newValues);
         } catch (Exception e) {
             if (!ErrorUtils.handleDiskSpaceException(e)) {
                 LOGGER.error(e.getMessage(), e);
             }
+        }
+    }
+
+    /** Writes any batched changes (e.g. usage counts), called before the database is closed. */
+    private void flushUnsavedChanges() {
+        try {
+            for (SiteParameters sps : new ArrayList<>(siteParamsMap.values())) {
+                for (HtmlParameterStats param : sps.getParams()) {
+                    if (param.hasUnsavedChanges()) {
+                        persist(param, true);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            LOGGER.warn("Failed to flush parameter changes: {}", e.getMessage(), e);
         }
     }
 
@@ -401,7 +429,7 @@ public class ExtensionParams2 extends ExtensionAdaptor {
             TreeSet<HtmlParameter> params = msg.getResponseHeader().getCookieParams();
             Iterator<HtmlParameter> iter = params.iterator();
             while (iter.hasNext()) {
-                persist(sps.addParam(site, iter.next(), msg));
+                persist(sps.addParam(site, iter.next(), msg), false);
             }
         } catch (IllegalArgumentException e) {
             LOGGER.warn("Failed to obtain the cookies: {}", e.getMessage(), e);
@@ -419,7 +447,7 @@ public class ExtensionParams2 extends ExtensionAdaptor {
             HtmlParameter headerParam =
                     new HtmlParameter(
                             HtmlParameter.Type.header, hdrField.getName(), hdrField.getValue());
-            ThreadUtils.invokeLater(() -> persist(sps.addParam(site, headerParam, msg)));
+            ThreadUtils.invokeLater(() -> persist(sps.addParam(site, headerParam, msg), false));
         }
 
         // TODO Only do if response URL different to request?

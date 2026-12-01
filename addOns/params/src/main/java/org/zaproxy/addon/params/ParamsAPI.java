@@ -90,6 +90,7 @@ public class ParamsAPI extends ApiImplementor {
             map.put("name", param.getName());
             map.put("type", param.getType().name());
             map.put("timesUsed", String.valueOf(param.getTimesUsed()));
+            map.put("valuesCapped", String.valueOf(param.isValuesCapped()));
             stats.addItem(new ApiResponseSet<>("Stats", map));
 
             ApiResponseList flags = new ApiResponseList("Flags");
@@ -101,7 +102,7 @@ public class ParamsAPI extends ApiImplementor {
             }
 
             ApiResponseList vals = new ApiResponseList("Values");
-            for (String value : param.getValues()) {
+            for (String value : param.getValuesList()) {
                 vals.addItem(new ApiResponseElement("Value", value));
             }
             if (param.getValues().size() > 0) {
