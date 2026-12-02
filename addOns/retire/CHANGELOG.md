@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
 ### Changed
+- Updated with upstream retire.js pattern changes.
 - Updated alert reference links aligning with recent OWASP website changes.
 
 ## [0.69.0] - 2026-11-16
