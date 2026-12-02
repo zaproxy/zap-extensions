@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 ### Changed
 - Updated alert reference links aligning with recent OWASP website changes.
+- Update dependency.
 
 ## [49] - 2026-04-14
 ### Changed
