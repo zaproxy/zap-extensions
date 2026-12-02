@@ -66,10 +66,6 @@ class BatchPanel extends JPanel {
             DisplayUtils.getScaledIcon(
                     BatchPanel.class.getResource(
                             ExtensionAutomation.RESOURCES_DIR + "control-double.png"));
-    private static final ImageIcon RUN_SELECTED_ICON =
-            DisplayUtils.getScaledIcon(
-                    BatchPanel.class.getResource(
-                            ExtensionAutomation.RESOURCES_DIR + "run-selected.png"));
     private static final ImageIcon NEW_SESSION_ICON =
             DisplayUtils.getScaledIcon(BatchPanel.class.getResource("/resource/icon/16/021.png"));
     private static final ImageIcon STOP_ICON =
@@ -132,6 +128,24 @@ class BatchPanel extends JPanel {
         }
     }
 
+    private static ImageIcon getRunSelectedIcon() {
+        return DisplayUtils.getScaledIcon(
+                BatchPanel.class.getResource(
+                        ExtensionAutomation.RESOURCES_DIR
+                                + (DisplayUtils.isDarkLookAndFeel()
+                                        ? "run-selected-dark.png"
+                                        : "run-selected.png")));
+    }
+
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        // Called on L&F changes (and during construction, before the button exists).
+        if (runSelectedButton != null) {
+            runSelectedButton.setIcon(getRunSelectedIcon());
+        }
+    }
+
     private JToolBar getToolbar() {
         JToolBar toolbar = new JToolBar();
         toolbar.setFloatable(false);
@@ -141,7 +155,7 @@ class BatchPanel extends JPanel {
         runAllButton.addActionListener(e -> run(model.getFiles()));
         toolbar.add(runAllButton);
 
-        runSelectedButton = new JButton(RUN_SELECTED_ICON);
+        runSelectedButton = new JButton(getRunSelectedIcon());
         runSelectedButton.setToolTipText(
                 Constant.messages.getString("automation.batch.run.selected"));
         runSelectedButton.addActionListener(e -> run(getSelectedFiles()));
