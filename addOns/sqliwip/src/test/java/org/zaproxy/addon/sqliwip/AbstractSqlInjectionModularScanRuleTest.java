@@ -21,14 +21,7 @@ package org.zaproxy.addon.sqliwip;
 
 import org.zaproxy.zap.testutils.ActiveScannerTestUtils;
 
-/**
- * Base class for the {@link SqlInjectionModularScanRule} tests (the rule itself and each of its
- * detection strategies), wiring up the rule under test and the message bundle.
- *
- * <p>No raised message-count ceiling here: with an empty {@code strategies} list (see the rule's
- * class javadoc), the rule sends nothing beyond {@link ActiveScannerTestUtils}'s generic guideline,
- * and a technique-specific override only becomes meaningful once a technique exists to justify it.
- */
+/** Base class for the {@link SqlInjectionModularScanRule} tests. */
 public abstract class AbstractSqlInjectionModularScanRuleTest
         extends ActiveScannerTestUtils<SqlInjectionModularScanRule> {
 

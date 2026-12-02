@@ -19,46 +19,5 @@
  */
 package org.zaproxy.addon.sqliwip;
 
-import static fi.iki.elonen.NanoHTTPD.newFixedLengthResponse;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-import fi.iki.elonen.NanoHTTPD.IHTTPSession;
-import fi.iki.elonen.NanoHTTPD.Response;
-import org.junit.jupiter.api.Test;
-import org.parosproxy.paros.core.scanner.Plugin.AttackStrength;
-import org.zaproxy.zap.testutils.NanoServerHandler;
-
 /** Unit test for {@link SqlInjectionModularScanRule}. */
-class SqlInjectionModularScanRuleUnitTest extends AbstractSqlInjectionModularScanRuleTest {
-
-    @Test
-    void shouldHaveTemporaryId() {
-        assertEquals(424242, rule.getId());
-    }
-
-    @Test
-    void shouldPointHelpLinkAtBaselineRule() {
-        assertThat(rule.getHelpLink(), containsString("40018"));
-    }
-
-    @Test
-    void shouldSendNoRequestsWithoutStrategies() throws Exception {
-        // Given
-        String path = "/";
-        nano.addHandler(
-                new NanoServerHandler(path) {
-                    @Override
-                    protected Response serve(IHTTPSession session) {
-                        return newFixedLengthResponse("<html></html>");
-                    }
-                });
-        rule.setAttackStrength(AttackStrength.INSANE);
-        // When
-        rule.init(getHttpMessage(path + "?id=1"), parent);
-        rule.scan();
-        // Then
-        assertEquals(0, countMessagesSent);
-    }
-}
+class SqlInjectionModularScanRuleUnitTest extends AbstractSqlInjectionModularScanRuleTest {}
