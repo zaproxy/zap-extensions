@@ -3,7 +3,7 @@ All notable changes to this add-on will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## Unreleased
+## [80] - 2026-12-02
 ### Changed
 - The Content Security Policy scan rule now:
     - also reports a missing or wildcard `base-uri` directive.
@@ -739,6 +739,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 
 
+[80]: https://github.com/zaproxy/zap-extensions/releases/pscanrules-v80
 [79]: https://github.com/zaproxy/zap-extensions/releases/pscanrules-v79
 [78]: https://github.com/zaproxy/zap-extensions/releases/pscanrules-v78
 [77]: https://github.com/zaproxy/zap-extensions/releases/pscanrules-v77
