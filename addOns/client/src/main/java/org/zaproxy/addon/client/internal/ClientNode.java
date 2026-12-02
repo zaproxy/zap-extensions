@@ -21,39 +21,75 @@ package org.zaproxy.addon.client.internal;
 
 import java.util.ArrayList;
 import java.util.List;
-import javax.swing.tree.DefaultMutableTreeNode;
 import org.parosproxy.paros.model.Session;
 
-@SuppressWarnings("serial")
-public class ClientNode extends DefaultMutableTreeNode {
+public class ClientNode {
 
-    private static final long serialVersionUID = 1L;
+    private final ClientSideDetails userObject;
+    private ClientNode parent;
+    private final List<ClientNode> children = new ArrayList<>();
     private boolean storage;
     private Session session;
 
     public ClientNode(ClientSideDetails userObject, Session session) {
-        super(userObject);
+        this.userObject = userObject;
         this.session = session;
     }
 
     public ClientNode(ClientSideDetails userObject, boolean storage) {
-        super(userObject);
+        this.userObject = userObject;
         this.storage = storage;
     }
 
-    @Override
     public ClientSideDetails getUserObject() {
-        return (ClientSideDetails) super.getUserObject();
+        return userObject;
     }
 
-    @Override
     public ClientNode getParent() {
-        return (ClientNode) super.getParent();
+        return parent;
     }
 
-    @Override
     public ClientNode getChildAt(int index) {
-        return (ClientNode) super.getChildAt(index);
+        return children.get(index);
+    }
+
+    public int getChildCount() {
+        return children.size();
+    }
+
+    public boolean isRoot() {
+        return parent == null;
+    }
+
+    public int getLevel() {
+        int level = 0;
+        for (ClientNode n = parent; n != null; n = n.parent) {
+            level++;
+        }
+        return level;
+    }
+
+    /** Returns a snapshot of the children. */
+    public List<ClientNode> getChildren() {
+        return List.copyOf(children);
+    }
+
+    void insert(ClientNode child, int index) {
+        child.removeFromParent();
+        child.parent = this;
+        children.add(index, child);
+    }
+
+    void removeFromParent() {
+        if (parent != null) {
+            parent.children.remove(this);
+            parent = null;
+        }
+    }
+
+    void removeAllChildren() {
+        children.forEach(c -> c.parent = null);
+        children.clear();
     }
 
     public ClientNode getChild(String name, boolean isStorage) {

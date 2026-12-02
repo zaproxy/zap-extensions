@@ -138,7 +138,7 @@ public class MissingUrlsThread extends Thread {
             }
         }
         if (node.getChildCount() > 0) {
-            node.children().asIterator().forEachRemaining(n -> traverseMap((ClientNode) n));
+            node.getChildren().forEach(this::traverseMap);
         }
     }
 
