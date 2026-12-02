@@ -24,13 +24,8 @@ import java.io.IOException;
 /**
  * One SQL injection detection technique (error-based, boolean-based, time-based, ...).
  *
- * <p>Each implementation owns exactly one technique end to end: building its own payloads, sending
- * its own requests via the given {@link ScanContext}, deciding whether the response is evidence of
- * injection, and raising its own alert (via {@code context.newAlert()...raise()}) if so. The
- * orchestrator ({@link SqlInjectionModularScanRule}) knows nothing about how any individual
- * strategy works -- it just runs each one in turn until one reports a finding. This is the seam
- * that keeps the rule from re-collapsing into one monolithic method the way the existing generic
- * SQL injection rule (id 40018) did.
+ * <p>An implementation builds its payloads, sends them via the given {@link ScanContext}, decides
+ * whether the responses are evidence of injection and raises its own alert if so.
  */
 public interface DetectionStrategy {
 
