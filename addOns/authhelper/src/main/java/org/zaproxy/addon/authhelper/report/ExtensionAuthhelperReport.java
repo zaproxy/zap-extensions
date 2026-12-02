@@ -376,6 +376,13 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
                                     && (successStat == null
                                             || failureStat.compareTo(successStat) > 0);
 
+                    Long verificationFailedStat =
+                            sumStat(
+                                    inMemoryStats,
+                                    authHosts,
+                                    AuthUtils.AUTH_VERIFICATION_FAILED_STATS);
+                    boolean verificationFailed = verificationFailedStat != null;
+
                     if (authBBA || authClient) {
 
                         AutomationProgress afProg =
@@ -400,6 +407,7 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
                                         && (!authBBA || passedCount != null)
                                         && !hasAfErrors
                                         && !hasMoreFailures
+                                        && !verificationFailed
                                         && loggedIn;
                         addSummaryItem(ard, "auth", overallStatus);
                         if (!overallStatus) {
@@ -420,6 +428,9 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
                             }
                             if (hasAfErrors) {
                                 ard.addFailureDetail(FailureDetail.AF_PLAN_ERRORS);
+                            }
+                            if (verificationFailed) {
+                                ard.addFailureDetail(FailureDetail.VERIF_FAILED);
                             }
                             if (!loggedIn) {
                                 ard.addFailureDetail(FailureDetail.LOGGED_IN);
@@ -446,13 +457,33 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
                             addSummaryItem(ard, "password", noPwdCount == null);
                         }
                     } else {
-                        addSummaryItem(
-                                ard,
-                                "auth",
+                        boolean overallStatus =
                                 sessionPassed
                                         && verificationUrlIdentified
                                         && successStat != null
-                                        && !hasMoreFailures);
+                                        && !hasMoreFailures
+                                        && !verificationFailed;
+                        addSummaryItem(ard, "auth", overallStatus);
+                        if (!overallStatus) {
+                            if (!sessionPassed) {
+                                ard.addFailureDetail(FailureDetail.SESSION_MGMT);
+                            }
+                            if (!verificationUrlIdentified) {
+                                ard.addFailureDetail(FailureDetail.VERIF_IDENT);
+                            }
+                            if (successStat == null) {
+                                ard.addFailureDetail(FailureDetail.NO_SUCCESSFUL_LOGINS);
+                            }
+                            if (hasMoreFailures) {
+                                ard.addFailureDetail(FailureDetail.LOGIN_FAILURES);
+                            }
+                            if (verificationFailed) {
+                                ard.addFailureDetail(FailureDetail.VERIF_FAILED);
+                            }
+                            if (!ard.hasFailureDetails()) {
+                                ard.addFailureDetail(FailureDetail.OVERALL);
+                            }
+                        }
                     }
 
                 } catch (Exception e) {

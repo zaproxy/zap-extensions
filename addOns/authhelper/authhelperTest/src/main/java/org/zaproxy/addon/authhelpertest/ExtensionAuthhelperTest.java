@@ -24,6 +24,7 @@ import java.util.function.Supplier;
 import org.parosproxy.paros.control.Control;
 import org.parosproxy.paros.extension.ExtensionAdaptor;
 import org.zaproxy.addon.authhelpertest.multistep.MultiStepAuthDir;
+import org.zaproxy.addon.authhelpertest.verifyfails.VerifyFailsDir;
 import org.zaproxy.addon.dev.ExtensionDev;
 import org.zaproxy.addon.dev.TestProxyServer;
 
@@ -38,6 +39,7 @@ public class ExtensionAuthhelperTest extends ExtensionAdaptor {
 
     static final String AUTH_PARENT_PATH = "auth";
     static final String MULTI_STEP_AUTH_NAME = "multi-step-auth";
+    static final String VERIFY_FAILS_NAME = "verify-fails";
 
     private final Supplier<Optional<TestProxyServer>> serverSupplier;
     private TestProxyServer server;
@@ -70,6 +72,8 @@ public class ExtensionAuthhelperTest extends ExtensionAdaptor {
                                 s.addDirectory(
                                         AUTH_PARENT_PATH,
                                         new MultiStepAuthDir(s, MULTI_STEP_AUTH_NAME));
+                                s.addDirectory(
+                                        AUTH_PARENT_PATH, new VerifyFailsDir(s, VERIFY_FAILS_NAME));
                                 server = s;
                             });
         }
@@ -79,6 +83,7 @@ public class ExtensionAuthhelperTest extends ExtensionAdaptor {
     public synchronized void unload() {
         if (server != null) {
             server.removeDirectory(AUTH_PARENT_PATH + "/" + MULTI_STEP_AUTH_NAME);
+            server.removeDirectory(AUTH_PARENT_PATH + "/" + VERIFY_FAILS_NAME);
             server = null;
         }
     }
