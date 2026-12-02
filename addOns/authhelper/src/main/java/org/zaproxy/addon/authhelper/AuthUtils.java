@@ -138,6 +138,11 @@ public class AuthUtils {
     public static final String AUTH_BROWSER_HTTP_AUTH_UNKNOWN_STATS =
             "stats.auth.browser.http.unknown";
 
+    public static final String AUTH_VERIFICATION_FAILED_STATS = "stats.auth.verification.failed";
+
+    /** The last authentication failure set when the verification of the authentication failed. */
+    public static final String VERIFICATION_FAILED = "Authentication verification failed";
+
     public static final String[] HEADERS = {HttpHeader.AUTHORIZATION, "X-CSRF-Token"};
     public static final String[] JSON_IDS = {"accesstoken", "token"};
     private static final List<String> USERNAME_FIELD_INDICATORS =
@@ -1423,6 +1428,49 @@ public class AuthUtils {
         }
 
         return contextList;
+    }
+
+    /**
+     * Handles the result of the verification performed after authenticating, notifying the output
+     * and, if it failed, setting the last authentication failure of the user and counting the
+     * failure for the report.
+     *
+     * @param authenticated {@code true} if the verification succeeded.
+     * @param msg the authentication message.
+     * @param user the user being authenticated.
+     * @param failure the last authentication failure to set if the verification failed.
+     * @return {@code authenticated}, for convenience.
+     */
+    static boolean handleVerification(
+            boolean authenticated, HttpMessage msg, User user, String failure) {
+        if (authenticated) {
+            AuthenticationHelper.notifyOutputAuthSuccessful(msg);
+            user.getAuthenticationState().setLastAuthFailure("");
+        } else {
+            user.getAuthenticationState().setLastAuthFailure(failure);
+            incStatsCounter(getVerificationStatsUri(msg, user), AUTH_VERIFICATION_FAILED_STATS);
+            AuthenticationHelper.notifyOutputAuthFailure(msg);
+        }
+        return authenticated;
+    }
+
+    /**
+     * Gets the URI to count the failed verification on, the context's host, which the report reads,
+     * as the message might be on another host (for example an identity provider).
+     */
+    private static URI getVerificationStatsUri(HttpMessage msg, User user) {
+        Context context = user.getContext();
+        if (context != null) {
+            List<String> regexes = context.getIncludeInContextRegexs();
+            if (regexes != null && !regexes.isEmpty()) {
+                try {
+                    return new URI(regexes.get(0).replace(".*", ""), false);
+                } catch (URIException e) {
+                    // Use the message's URI.
+                }
+            }
+        }
+        return msg.getRequestHeader().getURI();
     }
 
     static User getUser(Context context, String userName) {

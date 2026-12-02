@@ -4,11 +4,15 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Added
+- Report failed authentication verification, including the verification request, in the diagnostics and the Authentication Report.
+
 ### Changed
 - Log when authenticating in existing browsers in Browser and Client Script Based Authentication.
 
 ### Fixed
 - Detect authentication, session management, and verification requests from the Client Spider (Issue 9523).
+- Report the pass count failure detail in the Authentication Report for browser based authentication, instead of for the other methods.
 
 ## [0.44.0] - 2026-11-03
 ### Added

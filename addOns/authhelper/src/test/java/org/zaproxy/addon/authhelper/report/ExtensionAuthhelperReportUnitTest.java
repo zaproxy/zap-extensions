@@ -25,7 +25,9 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.BDDMockito.given;
@@ -513,6 +515,82 @@ class ExtensionAuthhelperReportUnitTest extends TestUtils {
     }
 
     @Test
+    void shouldReportPassCountFailureForBrowserBasedWithoutPassedStat() {
+        // Given
+        String site = "https://www.example.com";
+        ExtensionAuthhelperReport.AuthReportDataHandler dataHandler =
+                new ExtensionAuthhelperReport.AuthReportDataHandler();
+        ReportData reportData = new ReportData("auth-report-test");
+        Context context = mock(Context.class);
+        given(context.getAuthenticationMethod())
+                .willReturn(
+                        new BrowserBasedAuthenticationMethodType().createAuthenticationMethod(0));
+        given(context.getIncludeInContextRegexs()).willReturn(List.of(site + ".*"));
+        reportData.setContexts(List.of(context));
+
+        ExtensionLoader extensionLoader =
+                mock(ExtensionLoader.class, withSettings().strictness(Strictness.LENIENT));
+        ExtensionStats extStats =
+                mock(ExtensionStats.class, withSettings().strictness(Strictness.LENIENT));
+        given(extensionLoader.getExtension(ExtensionStats.class)).willReturn(extStats);
+
+        InMemoryStats stats = new InMemoryStats();
+        given(extStats.getInMemoryStats()).willReturn(stats);
+
+        stats.counterInc(site, AuthenticationHelper.AUTH_SUCCESS_STATS);
+        stats.counterInc(site, AuthenticationMethod.AUTH_STATE_LOGGED_IN_STATS, 1);
+
+        Control.initSingletonForTesting(Model.getSingleton(), extensionLoader);
+
+        // When
+        dataHandler.handle(reportData);
+
+        // Then
+        AuthReportData ard = (AuthReportData) reportData.getReportObject("authdata");
+        assertThat(ard.getFailureDetails(), hasItem(FailureDetail.PASS_COUNT));
+    }
+
+    @Test
+    void shouldNotReportLoginFailuresForOnlyFailedVerifications() {
+        // Given
+        String site = "https://www.example.com";
+        ExtensionAuthhelperReport.AuthReportDataHandler dataHandler =
+                new ExtensionAuthhelperReport.AuthReportDataHandler();
+        ReportData reportData = new ReportData("auth-report-test");
+        Context context = mock(Context.class);
+        given(context.getAuthenticationMethod())
+                .willReturn(
+                        new BrowserBasedAuthenticationMethodType().createAuthenticationMethod(0));
+        given(context.getIncludeInContextRegexs()).willReturn(List.of(site + ".*"));
+        reportData.setContexts(List.of(context));
+
+        ExtensionLoader extensionLoader =
+                mock(ExtensionLoader.class, withSettings().strictness(Strictness.LENIENT));
+        ExtensionStats extStats =
+                mock(ExtensionStats.class, withSettings().strictness(Strictness.LENIENT));
+        given(extensionLoader.getExtension(ExtensionStats.class)).willReturn(extStats);
+
+        InMemoryStats stats = new InMemoryStats();
+        given(extStats.getInMemoryStats()).willReturn(stats);
+
+        stats.counterInc(site, AuthUtils.AUTH_BROWSER_PASSED_STATS);
+        stats.counterInc(site, AuthenticationHelper.AUTH_SUCCESS_STATS);
+        stats.counterInc(site, AuthenticationHelper.AUTH_FAILURE_STATS);
+        stats.counterInc(site, AuthUtils.AUTH_VERIFICATION_FAILED_STATS);
+        stats.counterInc(site, AuthenticationMethod.AUTH_STATE_LOGGED_IN_STATS, 1);
+
+        Control.initSingletonForTesting(Model.getSingleton(), extensionLoader);
+
+        // When
+        dataHandler.handle(reportData);
+
+        // Then
+        AuthReportData ard = (AuthReportData) reportData.getReportObject("authdata");
+        assertThat(ard.getFailureDetails(), hasItem(FailureDetail.VERIF_FAILED));
+        assertThat(ard.getFailureDetails(), not(hasItem(FailureDetail.LOGIN_FAILURES)));
+    }
+
+    @Test
     void shouldReportPassingCase() {
         // Given
         String site = "https://www.example.com";
@@ -758,7 +836,6 @@ class ExtensionAuthhelperReportUnitTest extends TestUtils {
                 contains(
                         FailureDetail.SESSION_MGMT,
                         FailureDetail.VERIF_IDENT,
-                        FailureDetail.PASS_COUNT,
                         FailureDetail.LOGIN_FAILURES,
                         FailureDetail.AF_PLAN_ERRORS,
                         FailureDetail.LOGGED_IN));
@@ -940,6 +1017,25 @@ class ExtensionAuthhelperReportUnitTest extends TestUtils {
         // Then
         assertThat(ard.getSummaryItems().get(0).key(), is(equalTo("auth.summary.auth")));
         assertThat(ard.getSummaryItems().get(0).passed(), is(equalTo(false)));
+    }
+
+    @Test
+    void shouldReportFailingOAuth2CaseWithFailedVerification() {
+        // Given
+        String site = "http://localhost:8000";
+        String tokenHost = "http://localhost:8180";
+        InMemoryStats stats = new InMemoryStats();
+        stats.counterInc(tokenHost, AuthenticationHelper.AUTH_SUCCESS_STATS, 2);
+        stats.counterInc(site, AuthenticationMethod.AUTH_STATE_LOGGED_IN_STATS, 1);
+        stats.counterInc(site, AuthUtils.AUTH_VERIFICATION_FAILED_STATS);
+
+        // When
+        AuthReportData ard = handleOAuth2Report(site, tokenHost, stats);
+
+        // Then
+        assertThat(ard.getSummaryItems().get(0).key(), is(equalTo("auth.summary.auth")));
+        assertThat(ard.getSummaryItems().get(0).passed(), is(equalTo(false)));
+        assertThat(ard.getFailureDetails(), contains(FailureDetail.VERIF_FAILED));
     }
 
     @Test
@@ -1349,7 +1445,6 @@ class ExtensionAuthhelperReportUnitTest extends TestUtils {
                 contains(
                         FailureDetail.SESSION_MGMT,
                         FailureDetail.VERIF_IDENT,
-                        FailureDetail.PASS_COUNT,
                         FailureDetail.NO_SUCCESSFUL_LOGINS,
                         FailureDetail.LOGIN_FAILURES,
                         FailureDetail.LOGGED_IN));
