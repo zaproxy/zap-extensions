@@ -11,7 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Depends on newer version of the Automation Framework add-on.
 
 ### Fixed
-- WSDL attribute references are now resolved robustly, with proper XSD compliance for prohibited attributes, correct value precedence, and graceful handling of unresolvable references.
+- Resolve attribute references (`ref`) when importing WSDLs, skipping prohibited attributes and handling unresolvable references gracefully.
+
+### Fixed
+- Resolve attribute references (`ref`) when importing WSDLs, skipping prohibited attributes and handling unresolvable references gracefully.
 
 ## [32] - 2026-08-12
 ### Added
