@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 ### Changed
 
-- Parameter values are now stored one per row in a new table (up to 100 distinct values per parameter, each up to 8192 characters) and the usage count is written in batches, instead of rewriting a large row on every observation, which caused session database growth and fragmentation (zaproxy/zaproxy#8062). Existing values are migrated on a best-effort basis.
+- Parameter values are now stored one per row in a new table (up to 100 distinct values per parameter, each up to 8192 characters) instead of rewriting a large row on every observation, which caused session database growth and fragmentation (zaproxy/zaproxy#8062). Existing values are migrated on a best-effort basis.
 
 ### Added
 

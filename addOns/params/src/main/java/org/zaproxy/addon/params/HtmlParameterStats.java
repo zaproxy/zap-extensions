@@ -29,9 +29,6 @@ import org.parosproxy.paros.network.HtmlParameter;
 import org.zaproxy.addon.params.internal.db.ParamsDao;
 
 public class HtmlParameterStats implements Comparable<HtmlParameterStats> {
-    /** The number of uses after which the persisted usage count is refreshed. */
-    private static final int USED_FLUSH_INTERVAL = 100;
-
     private long id = -1;
     private String site;
     private String name;
@@ -42,9 +39,6 @@ public class HtmlParameterStats implements Comparable<HtmlParameterStats> {
 
     /** New values not yet written to the database. */
     private final List<String> pendingValues = new ArrayList<>();
-
-    private int persistedUsed;
-    private boolean flagsDirty;
 
     public HtmlParameterStats(
             String site, String name, HtmlParameter.Type type, String value, Set<String> flags) {
@@ -71,7 +65,6 @@ public class HtmlParameterStats implements Comparable<HtmlParameterStats> {
         this.timesUsed = timesUsed;
         this.values = Collections.synchronizedSet(new LinkedHashSet<>(values));
         this.flags = flags;
-        this.persistedUsed = timesUsed;
     }
 
     public long getId() {
@@ -157,22 +150,6 @@ public class HtmlParameterStats implements Comparable<HtmlParameterStats> {
         return drained;
     }
 
-    /** Tells whether the parent database row needs to be updated (flags changed, usage drift). */
-    public synchronized boolean needsUpdate() {
-        return flagsDirty || timesUsed - persistedUsed >= USED_FLUSH_INTERVAL;
-    }
-
-    /** Tells whether there are changes that were not written to the database. */
-    public synchronized boolean hasUnsavedChanges() {
-        return flagsDirty || timesUsed != persistedUsed || !pendingValues.isEmpty();
-    }
-
-    /** Records that the current usage count and flags were written to the database. */
-    public synchronized void markPersisted() {
-        persistedUsed = timesUsed;
-        flagsDirty = false;
-    }
-
     public String getValuesSummary() {
         StringBuilder sb = new StringBuilder();
         for (String value : values) {
@@ -191,9 +168,8 @@ public class HtmlParameterStats implements Comparable<HtmlParameterStats> {
         return flags;
     }
 
-    public synchronized void addFlag(String flag) {
+    public void addFlag(String flag) {
         this.flags.add(flag);
-        flagsDirty = true;
     }
 
     public String getAllFlags() {
@@ -224,8 +200,7 @@ public class HtmlParameterStats implements Comparable<HtmlParameterStats> {
         return result;
     }
 
-    public synchronized void removeFlag(String flag) {
+    public void removeFlag(String flag) {
         this.flags.remove(flag);
-        flagsDirty = true;
     }
 }

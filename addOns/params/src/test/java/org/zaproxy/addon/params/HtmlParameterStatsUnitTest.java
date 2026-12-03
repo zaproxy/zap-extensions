@@ -61,39 +61,4 @@ class HtmlParameterStatsUnitTest {
         assertThat(stats.drainPendingValues(), contains("v0", "v1"));
         assertThat(stats.drainPendingValues(), is(empty()));
     }
-
-    @Test
-    void shouldNotNeedUpdateAfterFewUses() {
-        // Given
-        HtmlParameterStats stats = newStats();
-        stats.markPersisted();
-        // When
-        stats.incTimesUsed();
-        // Then
-        assertThat(stats.needsUpdate(), is(false));
-    }
-
-    @Test
-    void shouldNeedUpdateAfterManyUses() {
-        // Given
-        HtmlParameterStats stats = newStats();
-        stats.markPersisted();
-        // When
-        for (int i = 0; i < 100; i++) {
-            stats.incTimesUsed();
-        }
-        // Then
-        assertThat(stats.needsUpdate(), is(true));
-    }
-
-    @Test
-    void shouldNeedUpdateAfterFlagChange() {
-        // Given
-        HtmlParameterStats stats = newStats();
-        stats.markPersisted();
-        // When
-        stats.addFlag("session");
-        // Then
-        assertThat(stats.needsUpdate(), is(true));
-    }
 }

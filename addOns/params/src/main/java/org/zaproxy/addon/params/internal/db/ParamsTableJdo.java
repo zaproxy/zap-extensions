@@ -36,11 +36,9 @@ public class ParamsTableJdo implements DatabaseListener {
     private static PersistenceManagerFactory pmf;
 
     private final Database db;
-    private final Runnable beforeClose;
 
-    public ParamsTableJdo(Database db, Runnable beforeClose) throws DatabaseException {
+    public ParamsTableJdo(Database db) throws DatabaseException {
         this.db = db;
-        this.beforeClose = beforeClose;
         db.addDatabaseListener(this);
         databaseOpen(db.getDatabaseServer());
     }
@@ -74,7 +72,6 @@ public class ParamsTableJdo implements DatabaseListener {
     @Override
     public void closing(DatabaseServer db) {
         if (pmf != null) {
-            beforeClose.run();
             pmf.close();
             pmf = null;
         }
