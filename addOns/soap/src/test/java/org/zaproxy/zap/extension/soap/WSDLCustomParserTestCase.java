@@ -495,6 +495,16 @@ class WSDLCustomParserTestCase extends TestUtils {
         assertThat(params, not(hasKey("xpath:/Request/multiProhibitedAttrOuter/@prohibitedAttr2")));
     }
 
+    @Test
+    void shouldRemoveInheritedAttributeProhibitedByRestriction() throws Exception {
+        // Given / When – a restriction prohibits an attribute declared by its base type
+        Map<String, String> params = parseWsdlParams(DEGRADED_PARAMETERS_WSDL);
+        // Then – the inherited attribute is kept, the prohibited one is removed
+        assertThat(
+                params, hasEntry("xpath:/Request/restrictedAttrOuter/@keptAttr", MOCK_FILL_VALUE));
+        assertThat(params, not(hasKey("xpath:/Request/restrictedAttrOuter/@removedAttr")));
+    }
+
     private Map<String, String> parseWsdlParams() throws Exception {
         return parseWsdlParams(FILL_PARAMETERS_WSDL);
     }
