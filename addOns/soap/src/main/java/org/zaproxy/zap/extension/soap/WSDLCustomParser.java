@@ -46,6 +46,7 @@ import com.predic8.wsdl.WSDLParser;
 import com.predic8.wsdl.WSDLParserContext;
 import com.predic8.wstool.creator.RequestCreator;
 import com.predic8.wstool.creator.SOARequestCreator;
+import com.predic8.xml.util.ExternalResolver;
 import com.predic8.xml.util.ResourceDownloadException;
 import com.predic8.xml.util.ResourceResolver;
 import groovy.xml.MarkupBuilder;
@@ -149,6 +150,20 @@ public class WSDLCustomParser {
     }
 
     /*
+     * Method called from external classes to import a WSDL file specifying content and the URI it
+     * was obtained from, which is used to resolve relative references.
+     */
+    public boolean extContentWSDLImport(
+            final String content, final URI contentUri, final boolean sendMessages) {
+        try {
+            return parseWSDLContent(content, getBaseDir(contentUri), sendMessages, 0);
+        } catch (URIException e) {
+            LOGGER.warn("Unable to determine the base location of the WSDL: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /*
      * Method called from external classes to import a WSDL file from a local file.
      */
     public void extFileWSDLImport(final File file, final String threadName, int maxMessages) {
@@ -168,7 +183,7 @@ public class WSDLCustomParser {
             return false;
         } else {
             // WSDL parsing.
-            WSDLParser parser = createWSDLParser();
+            WSDLParser parser = createWSDLParser(false);
             try {
                 InputStream contentI =
                         new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8));
@@ -218,11 +233,20 @@ public class WSDLCustomParser {
     }
 
     private static boolean isValidForCurrentMode(URI uri) {
-        return switch (Control.getSingleton().getMode()) {
-            case safe -> false;
-            case protect -> Model.getSingleton().getSession().isInScope(uri.toString());
-            default -> true;
-        };
+        boolean valid =
+                switch (Control.getSingleton().getMode()) {
+                    case safe -> false;
+                    case protect -> Model.getSingleton().getSession().isInScope(uri.toString());
+                    default -> true;
+                };
+        if (!valid) {
+            LOGGER.warn("Request to {} is not allowed in the current ZAP Mode.", uri);
+        }
+        return valid;
+    }
+
+    private static String getBaseDir(URI uri) throws URIException {
+        return new URI(uri, new URI(".", false)).toString();
     }
 
     /*
@@ -238,7 +262,7 @@ public class WSDLCustomParser {
             }
 
             // WSDL file parsing.
-            WSDLParser parser = new WSDLParser();
+            WSDLParser parser = createWSDLParser(true);
             final String path = file.getAbsolutePath();
             Definitions wsdl = parser.parse(path);
             parseWSDL(wsdl, true, maxMessages);
@@ -289,6 +313,12 @@ public class WSDLCustomParser {
             AtomicReference<URI> effectiveUri = new AtomicReference<>();
             try {
                 if (!send(sender, httpRequest, effectiveUri)) {
+                    if (View.isInitialised()) {
+                        View.getSingleton()
+                                .showWarningDialog(
+                                        Constant.messages.getString(
+                                                "soap.topmenu.import.importWSDL.mode.fail", url));
+                    }
                     return;
                 }
             } catch (IOException e) {
@@ -300,9 +330,7 @@ public class WSDLCustomParser {
             if (content.trim().isEmpty()) {
                 LOGGER.debug("Response from WSDL file request has no body content, url: {}", url);
             } else {
-                String baseDir =
-                        java.net.URI.create(effectiveUri.get().toString()).resolve(".").toString();
-                parseWSDLContent(content, baseDir, true, maxMessages);
+                parseWSDLContent(content, getBaseDir(effectiveUri.get()), true, maxMessages);
             }
         } catch (Exception e) {
             LOGGER.error("There was an error while parsing WSDL from URL. ", e);
@@ -319,7 +347,7 @@ public class WSDLCustomParser {
             return false;
         } else {
             // WSDL parsing.
-            WSDLParser parser = createWSDLParser();
+            WSDLParser parser = createWSDLParser(false);
             try {
                 InputStream contentI =
                         new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8));
@@ -759,7 +787,6 @@ public class WSDLCustomParser {
             }
         } catch (IOException e) {
             LOGGER.error("Unable to communicate with SOAP server. Server may be not available.", e);
-            return;
         }
         persistMessage(httpRequest);
         if (sb != null)
@@ -810,10 +837,16 @@ public class WSDLCustomParser {
         return lastConfig;
     }
 
-    private static WSDLParser createWSDLParser() {
+    /*
+     * Creates a parser which retrieves HTTP(S) resources with ZAP, subject to the current Mode.
+     * Other resources (e.g. local files) are only resolved, by the library, if allowLocal is true.
+     */
+    private static WSDLParser createWSDLParser(boolean allowLocal) {
         WSDLParser parser = new WSDLParser();
         parser.setResourceResolver(
                 new ResourceResolver() {
+                    private final ExternalResolver localResolver = new ExternalResolver();
+
                     public Object resolve(Object input, String baseDir) {
                         if (input instanceof InputStream ipt) {
                             try {
@@ -832,6 +865,8 @@ public class WSDLCustomParser {
                             location = incl.getSchemaLocation();
                         } else if (input instanceof String loc) {
                             location = loc;
+                        } else if (allowLocal) {
+                            return localResolver.resolve(input, baseDir);
                         } else {
                             throw new IllegalArgumentException(
                                     "Unsupported WSDL resource: " + input);
@@ -841,25 +876,24 @@ public class WSDLCustomParser {
                             return null;
                         }
 
-                        java.net.URI resourceUri = java.net.URI.create(location);
-                        if (!resourceUri.isAbsolute()) {
-                            if (baseDir == null || baseDir.isBlank()) {
-                                throw new IllegalArgumentException(
-                                        "Unable to resolve relative WSDL resource: " + location);
-                            }
-                            resourceUri = java.net.URI.create(baseDir).resolve(resourceUri);
-                        }
-
-                        String scheme = resourceUri.getScheme();
-                        if (!HttpHeader.HTTP.equalsIgnoreCase(scheme)
-                                && !HttpHeader.HTTPS.equalsIgnoreCase(scheme)) {
-                            throw new IllegalArgumentException(
-                                    "Unsupported WSDL resource URI: " + resourceUri);
-                        }
-
                         try {
-                            HttpMessage message =
-                                    new HttpMessage(new URI(resourceUri.toString(), true));
+                            URI resourceUri = null;
+                            if (isHttp(location)) {
+                                resourceUri = new URI(location, false);
+                            } else if (isHttp(baseDir)) {
+                                resourceUri =
+                                        new URI(new URI(baseDir, false), new URI(location, false));
+                            }
+
+                            if (resourceUri == null) {
+                                if (allowLocal) {
+                                    return localResolver.resolve(input, baseDir);
+                                }
+                                throw new IllegalArgumentException(
+                                        "Unable to resolve WSDL resource: " + location);
+                            }
+
+                            HttpMessage message = new HttpMessage(resourceUri);
                             HttpSender sender = new HttpSender(HttpSender.MANUAL_REQUEST_INITIATOR);
 
                             if (!send(sender, message)) {
@@ -867,12 +901,28 @@ public class WSDLCustomParser {
                                         "WSDL resource blocked by current mode: " + resourceUri);
                             }
 
+                            int status = message.getResponseHeader().getStatusCode();
+                            if (status != 200) {
+                                throw new IllegalStateException(
+                                        "Failed to retrieve WSDL resource: "
+                                                + resourceUri
+                                                + " (Status code: "
+                                                + status
+                                                + ")");
+                            }
+
                             return fixUtf(
                                     new ByteArrayInputStream(message.getResponseBody().getBytes()));
                         } catch (IOException e) {
                             throw new IllegalStateException(
-                                    "Failed to retrieve WSDL resource: " + resourceUri, e);
+                                    "Failed to retrieve WSDL resource: " + location, e);
                         }
+                    }
+
+                    private boolean isHttp(String value) {
+                        return value != null
+                                && (value.regionMatches(true, 0, "http:", 0, 5)
+                                        || value.regionMatches(true, 0, "https:", 0, 6));
                     }
                 });
         return parser;

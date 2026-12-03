@@ -5,7 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
 ### Changed
-- When importing a WSDL from a URL, referenced resources are only retrieved over HTTP or HTTPS and requests are subject to the current ZAP Mode. When importing from a local file, local file references remain supported (Issue 9438).
+- WSDL imports now enforce the current ZAP Mode, including for referenced resources, which are retrieved with ZAP's HTTP sender. When importing from a URL, referenced resources are only retrieved over HTTP or HTTPS. When importing from a local file, local file references remain supported and HTTP or HTTPS references are subject to the Mode (Issue 9438).
 
 ## [32] - 2026-08-12
 ### Added
