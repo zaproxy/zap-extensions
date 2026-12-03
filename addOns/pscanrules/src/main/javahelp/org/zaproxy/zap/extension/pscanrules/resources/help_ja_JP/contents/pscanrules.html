@@ -174,6 +174,12 @@ HTMLレスポンスの "script" タグの "src" 属性を調べて、コンテ�
 <h2 id="id-10055">CSP (Content Security Policy)</h2>
 Content Security Policy (CSP) パッシブスキャンルールは、CSPヘッダーとMETA定義を解析および分析して、潜在的な誤設定や弱点を検出します。このルールは、HtmlUnitの<a href="https://github.com/HtmlUnit/htmlunit-csp">htmlunit-csp</a>ライブラリを活用してCSPの解析と評価を行います。
 <p>
+At a Low threshold it also reports (as informational) a policy which allows WebAssembly compilation via <code>'wasm-unsafe-eval'</code> without allowing <code>'unsafe-eval'</code>.
+<p>
+Browsers handle commas in the content of a CSP META definition differently:
+Chromium based browsers (and, it is believed, Safari) split it on commas into separate policies, while Firefox treats it as a single policy.
+The rule follows the Chromium behavior, analyzing each comma separated member as a policy of its own, and notes in the alerts' other info when a META definition contained commas.
+<p>
 If a response has multiple Content-Security-Policy headers or CSP META definitions, they are analyzed together using browser-style intersection: a resource is allowed only if every policy allows it.
 <p>
 最新のコード: <a href="https://github.com/zaproxy/zap-extensions/blob/main/addOns/pscanrules/src/main/java/org/zaproxy/zap/extension/pscanrules/ContentSecurityPolicyScanRule.java">ContentSecurityPolicyScanRule.java</a>
@@ -496,13 +502,13 @@ MEDIUMしきい値では、このルールは10年を超える潜在的なタイ
 アラートID: <a href="https://www.zaproxy.org/docs/alerts/10030/">10030</a>
 
 <h2 id="id-10031">ユーザーが制御可能なHTML要素属性 (XSSの可能性)</h2>
-このチェックは、クエリ文字列パラメータとPOSTデータのユーザー入力を調べて、特定のHTML属性値が制御される可能性がある場所を特定します。これは、XSS (クロスサイトスクリプティング) のホットスポット検出を提供し、悪用可能性を判断するにはセキュリティアナリストによるさらなるレビューが必要です。
+このチェックは、クエリ文字列パラメータとPOSTデータのユーザー入力を調べて、特定のHTML属性値が制御される可能性がある場所を特定します。 This provides hot-spot detection for XSS (cross-site scripting) that will require further review by a security analyst to determine exploitability.
 <p>
 最新のコード: <a href="https://github.com/zaproxy/zap-extensions/blob/main/addOns/pscanrules/src/main/java/org/zaproxy/zap/extension/pscanrules/UserControlledHTMLAttributesScanRule.java">UserControlledHTMLAttributesScanRule.java</a><br>
 アラートID: <a href="https://www.zaproxy.org/docs/alerts/10031/">10031</a>
 
 <h2 id="id-10043">ユーザーが制御可能なJavaScriptイベント (XSS)</h2>
-このチェックは、クエリ文字列パラメータとPOSTデータのユーザー入力を調べて、特定のHTML属性値が制御される可能性がある場所を特定します。 This provides hot-spot detection for XSS (cross-site scripting) that will require further review by a security analyst to determine exploitability.            
+このチェックは、クエリ文字列パラメータとPOSTデータのユーザー入力を調べて、特定のHTML属性値が制御される可能性がある場所を特定します。これは、XSS (クロスサイトスクリプティング) のホットスポット検出を提供し、悪用可能性を判断するにはセキュリティアナリストによるさらなるレビューが必要です。            
 <p>
 最新のコード: <a href="https://github.com/zaproxy/zap-extensions/blob/main/addOns/pscanrules/src/main/java/org/zaproxy/zap/extension/pscanrules/UserControlledJavascriptEventScanRule.java">UserControlledJavascriptEventScanRule.java</a><br>
 アラートID: <a href="https://www.zaproxy.org/docs/alerts/10043/">10043</a>
