@@ -40,7 +40,7 @@ class ExtensionClientTestUnitTest {
         // Given
         ExtensionClientTest extension = new ExtensionClientTest(() -> Optional.of(server));
         // When
-        extension.optionsLoaded();
+        extension.postInit();
         // Then
         assertThat(server.removeDirectory("client/slow-load"), is(true));
     }
@@ -50,7 +50,7 @@ class ExtensionClientTestUnitTest {
         // Given
         ExtensionClientTest extension = new ExtensionClientTest(() -> Optional.of(server));
         // When
-        extension.optionsLoaded();
+        extension.postInit();
         // Then
         assertThat(server.removeDirectory("client/never-loads"), is(true));
     }
@@ -59,7 +59,7 @@ class ExtensionClientTestUnitTest {
     void shouldUnplugSlowLoad() {
         // Given
         ExtensionClientTest extension = new ExtensionClientTest(() -> Optional.of(server));
-        extension.optionsLoaded();
+        extension.postInit();
         // When
         extension.unload();
         // Then
@@ -72,7 +72,7 @@ class ExtensionClientTestUnitTest {
         // Given
         ExtensionClientTest extension = new ExtensionClientTest(Optional::empty);
         // When / Then
-        extension.optionsLoaded();
+        extension.postInit();
         extension.unload();
     }
 }

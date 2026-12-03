@@ -59,9 +59,10 @@ public class ExtensionAuthhelperTest extends ExtensionAdaptor {
                 .flatMap(ExtensionDev::getTestServer);
     }
 
-    // The dev add-on creates its server when it is hooked, so plug in once all have been hooked.
+    // The dev add-on creates its server when it is hooked, which can be after this extension is
+    // hooked, so plug in once all of the extensions have been initialised.
     @Override
-    public synchronized void optionsLoaded() {
+    public synchronized void postInit() {
         if (server == null) {
             serverSupplier
                     .get()
