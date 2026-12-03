@@ -22,10 +22,8 @@ package org.zaproxy.addon.params.internal.db;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import javax.jdo.PersistenceManager;
 import javax.jdo.PersistenceManagerFactory;
 import javax.jdo.Query;
@@ -109,37 +107,26 @@ public final class ParamsDao {
     }
 
     /**
-     * Inserts the given values for the given parameter, ignoring values already stored and any that
-     * would exceed {@link #MAX_VALUES}. Callers are expected to pass values no longer than {@link
-     * #MAX_VALUE_LENGTH}.
-     *
-     * @return the number of values actually inserted.
+     * Inserts the given values for the given parameter. The caller is expected to pass only new
+     * values (no longer than {@link #MAX_VALUE_LENGTH}) and to respect {@link #MAX_VALUES}, a
+     * duplicate is rejected by the unique constraint.
      */
-    public static int insertValues(
+    public static void insertValues(
             PersistenceManagerFactory pmf, long paramId, Collection<String> values) {
         if (values.isEmpty()) {
-            return 0;
+            return;
         }
         PersistenceManager pm = pmf.getPersistenceManager();
         Transaction tx = pm.currentTransaction();
         try {
             tx.begin();
-            Set<String> existing = new HashSet<>(queryValues(pm, paramId, MAX_VALUES));
-            int inserted = 0;
             for (String value : values) {
-                if (existing.size() >= MAX_VALUES) {
-                    break;
-                }
-                if (existing.add(value)) {
-                    ParamsValueRow row = new ParamsValueRow();
-                    row.setParamId(paramId);
-                    row.setValue(value);
-                    pm.makePersistent(row);
-                    inserted++;
-                }
+                ParamsValueRow row = new ParamsValueRow();
+                row.setParamId(paramId);
+                row.setValue(value);
+                pm.makePersistent(row);
             }
             tx.commit();
-            return inserted;
         } finally {
             if (tx.isActive()) {
                 tx.rollback();

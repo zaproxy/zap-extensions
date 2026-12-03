@@ -24,15 +24,16 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.UUID;
 import javax.jdo.Constants;
+import javax.jdo.JDOException;
 import javax.jdo.JDOHelper;
 import javax.jdo.PersistenceManagerFactory;
 import org.datanucleus.PropertyNames;
@@ -93,24 +94,21 @@ class ParamsDaoUnitTest {
         migrateAndOpen();
         long id = newParam();
         // When
-        int inserted = ParamsDao.insertValues(pmf, id, List.of("b", "a", "c"));
+        ParamsDao.insertValues(pmf, id, List.of("b", "a", "c"));
         // Then
-        assertThat(inserted, is(3));
         assertThat(ParamsDao.getValues(pmf, id, 100), contains("b", "a", "c"));
         assertThat(ParamsDao.getAll(pmf).get(0).values(), contains("b", "a", "c"));
     }
 
     @Test
-    void shouldIgnoreDuplicateValues() {
+    void shouldRejectDuplicateValues() {
         // Given
         migrateAndOpen();
         long id = newParam();
         ParamsDao.insertValues(pmf, id, List.of("a", "b"));
-        // When
-        int inserted = ParamsDao.insertValues(pmf, id, List.of("b", "c", "c"));
-        // Then
-        assertThat(inserted, is(1));
-        assertThat(ParamsDao.getValues(pmf, id, 100), contains("a", "b", "c"));
+        // When / Then
+        assertThrows(JDOException.class, () -> ParamsDao.insertValues(pmf, id, List.of("c", "b")));
+        assertThat(ParamsDao.getValues(pmf, id, 100), contains("a", "b"));
     }
 
     @Test
@@ -125,24 +123,6 @@ class ParamsDaoUnitTest {
         // Then
         assertThat(ParamsDao.getValues(pmf, id1, 100), contains("a"));
         assertThat(ParamsDao.getValues(pmf, id2, 100), contains("a"));
-    }
-
-    @Test
-    void shouldCapValues() {
-        // Given
-        migrateAndOpen();
-        long id = newParam();
-        List<String> values = new ArrayList<>();
-        for (int i = 0; i < ParamsDao.MAX_VALUES + 20; i++) {
-            values.add("v" + i);
-        }
-        // When
-        int inserted = ParamsDao.insertValues(pmf, id, values);
-        int insertedLater = ParamsDao.insertValues(pmf, id, List.of("more"));
-        // Then
-        assertThat(inserted, is(ParamsDao.MAX_VALUES));
-        assertThat(insertedLater, is(0));
-        assertThat(ParamsDao.getValues(pmf, id, 1000), hasSize(ParamsDao.MAX_VALUES));
     }
 
     @Test
