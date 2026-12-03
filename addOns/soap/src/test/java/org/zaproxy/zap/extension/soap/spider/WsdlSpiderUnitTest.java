@@ -21,7 +21,9 @@ package org.zaproxy.zap.extension.soap.spider;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -55,16 +57,18 @@ class WsdlSpiderUnitTest {
         Sample.setRequestHeaderContent(message);
         Sample.setResponseHeaderContent(message);
         Sample.setResponseBodyContent(message);
-        given(wsdlCustomParser.canBeWSDLparsed(anyString())).willReturn(true);
+        given(wsdlCustomParser.extContentWSDLImport(anyString(), any(URI.class), eq(true)))
+                .willReturn(true);
         given(ctx.getHttpMessage()).willReturn(message);
         // When
         boolean result = spider.parseResource(ctx);
         // Then
         assertTrue(result);
-        String content = message.getResponseBody().toString();
-        verify(wsdlCustomParser).canBeWSDLparsed(content);
-        content = content.trim();
-        verify(wsdlCustomParser).extContentWSDLImport(content, true);
+        verify(wsdlCustomParser)
+                .extContentWSDLImport(
+                        message.getResponseBody().toString().trim(),
+                        message.getRequestHeader().getURI(),
+                        true);
     }
 
     @Test
