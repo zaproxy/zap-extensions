@@ -4278,6 +4278,26 @@
     "saas": true,
     "website": "https://www.evolvemediallc.com"
   },
+  "evoSeller": {
+    "cats": [
+      32,
+      53
+    ],
+    "description": "evoSeller is a CRM for e-commerce and service businesses with WhatsApp messaging, marketing automation, campaigns and AI agents.",
+    "icon": "evoSeller.svg",
+    "js": {
+      "evoSeller.version": "^([\\d.]+)$\\;version:\\1"
+    },
+    "pricing": [
+      "mid",
+      "recurring"
+    ],
+    "saas": true,
+    "scriptSrc": [
+      "//(?:api|app)\\.evoseller\\.com/(?:tracker|popups|loja)\\.js"
+    ],
+    "website": "https://evoseller.com"
+  },
   "Evvnt": {
     "cats": [
       72,
@@ -4413,6 +4433,32 @@
       "track\\.exactvisitor\\.com"
     ],
     "website": "https://exactvisitor.com"
+  },
+  "ExaSpark": {
+    "cats": [
+      51,
+      112
+    ],
+    "description": "ExaSpark is an AI app builder that builds, publishes and hosts websites and Android apps from a text prompt.",
+    "dom": {
+      "a#spk-badge[data-spk-badge][href^='https://exaspark.ai/']": {
+        "exists": ""
+      }
+    },
+    "icon": "ExaSpark.svg",
+    "meta": {
+      "generator": "^ExaSpark$"
+    },
+    "pricing": [
+      "freemium",
+      "low",
+      "recurring"
+    ],
+    "saas": true,
+    "url": [
+      "^https?://[a-z0-9-]+\\.exaspark\\.app/"
+    ],
+    "website": "https://exaspark.ai"
   },
   "Excel Impact": {
     "cats": [

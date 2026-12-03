@@ -894,6 +894,17 @@
     ],
     "website": "https://www.gosameday.com"
   },
+  "Samhub": {
+    "cats": [
+      36
+    ],
+    "description": "Samhub is a Swedish data/advertising platform whose collection runs on dep-x.com and brainnordic.com hosts.",
+    "icon": "Samhub.png",
+    "website": "https://samhub.io",
+    "xhr": [
+      "(?:\\.dep-x\\.com|\\.brainnordic\\.com)"
+    ]
+  },
   "Samsung Food": {
     "cats": [
       76
@@ -1516,6 +1527,19 @@
       "www\\.ScheduleAnyone\\.com"
     ],
     "website": "https://www.scheduleanyone.com"
+  },
+  "Schedulicity": {
+    "cats": [
+      72
+    ],
+    "dom": [
+      "a[href*='schedulicity.com/scheduling/']"
+    ],
+    "icon": "Schedulicity.png",
+    "scripts": [
+      "api\\.schedulicity\\.com"
+    ],
+    "website": "https://www.schedulicity.com"
   },
   "Schema App": {
     "cats": [
@@ -3674,6 +3698,26 @@
     ],
     "website": "https://sevenrooms.com"
   },
+  "Sevio": {
+    "cats": [
+      36
+    ],
+    "description": "Sevio is an ad platform; sites load its loader from cdn.adx.ws, declare sevioads placements and request adx.ws endpoints.",
+    "dom": [
+      "ins.sevioads"
+    ],
+    "icon": "Sevio.png",
+    "js": {
+      "sevioads": ""
+    },
+    "scriptSrc": [
+      "cdn\\.adx\\.ws/"
+    ],
+    "website": "https://sevio.com",
+    "xhr": [
+      "\\.adx\\.ws"
+    ]
+  },
   "Sezzle": {
     "cats": [
       41,
@@ -4667,6 +4711,34 @@
     ],
     "saas": true,
     "website": "https://www.shopfactory.com"
+  },
+  "ShopFast": {
+    "cats": [
+      6
+    ],
+    "description": "ShopFast is a hosted ecommerce platform for selling digital products, with customisable storefronts on shopfa.st subdomains or custom domains.",
+    "dom": [
+      "a.sf-powered[href^='https://shopfa.st/']",
+      "img[src^='https://media.shopfa.st/']",
+      "script#sf-skeletons[type='application/json']"
+    ],
+    "icon": "ShopFast.svg",
+    "meta": {
+      "sf:page-type": ""
+    },
+    "pricing": [
+      "freemium",
+      "low",
+      "recurring"
+    ],
+    "saas": true,
+    "scriptSrc": [
+      "/_sf/runtime\\.[\\da-f]{12}\\.js"
+    ],
+    "url": [
+      "^https?://[^/]+\\.shopfa\\.st/"
+    ],
+    "website": "https://shopfa.st"
   },
   "Shopflo": {
     "cats": [
@@ -8054,6 +8126,26 @@
     "icon": "Slack.svg",
     "saas": true,
     "website": "https://slack.com"
+  },
+  "SLAED CMS": {
+    "cats": [
+      1
+    ],
+    "description": "SLAED CMS is a free and open-source content management system written in PHP.",
+    "icon": "SLAED CMS.svg",
+    "implies": [
+      "PHP"
+    ],
+    "meta": {
+      "generator": "^(?:SLAED CMS(?: ([\\d.]+))?|Open SLAED)\\;version:\\1",
+      "sl-token": ""
+    },
+    "oss": true,
+    "text": [
+      "Powered by Open SLAED",
+      "Powered by SLAED CMS"
+    ],
+    "website": "https://slaed.net"
   },
   "Slapform": {
     "cats": [
@@ -12939,6 +13031,49 @@
     "oss": true,
     "website": "https://stenciljs.com"
   },
+  "Stencil (hellostencil.com)": {
+    "cats": [
+      51
+    ],
+    "description": "Stencil is an AI app builder that creates, hosts and publishes web apps from a plain-language description.",
+    "icon": "hellostencil.png",
+    "meta": {
+      "generator": "^Stencil \\(hellostencil\\.com\\)$"
+    },
+    "pricing": [
+      "low",
+      "freemium",
+      "recurring"
+    ],
+    "saas": true,
+    "website": "https://hellostencil.com"
+  },
+  "SterkCommerce": {
+    "cats": [
+      6,
+      1
+    ],
+    "cookies": {
+      "sterk_search_bucket": ""
+    },
+    "description": "SterkCommerce is a headless e-commerce platform and CMS (Next.js storefront with Magento or custom backends) by Sterk Commerce.",
+    "headers": {
+      "X-Powered-By": "^SterkCommerce$"
+    },
+    "icon": "SterkCommerce.png",
+    "implies": [
+      "Next.js",
+      "React"
+    ],
+    "js": {
+      "SterkCommerce.name": "^SterkCommerce$",
+      "SterkCommerce.version": "^(.+)$\\;version:\\1"
+    },
+    "meta": {
+      "generator": "^SterkCommerce(?: Cloud)?(?: ([\\d.]+))?$\\;version:\\1"
+    },
+    "website": "https://sterkcommerce.com"
+  },
   "Stetic Analytics": {
     "cats": [
       10
@@ -14573,6 +14708,26 @@
     },
     "website": "https://superformjs.webflow.io/"
   },
+  "SuperHosting.BG": {
+    "cats": [
+      88
+    ],
+    "description": "SuperHosting.BG is a Bulgarian web hosting provider, part of the team.blue group.",
+    "dns": {
+      "NS": [
+        "superhosting\\.bg",
+        "superdnsserver\\.net",
+        "bgdns\\.net"
+      ],
+      "SOA": [
+        "superhosting\\.bg",
+        "superdnsserver\\.net",
+        "bgdns\\.net"
+      ]
+    },
+    "icon": "SuperHosting.BG.png",
+    "website": "https://www.superhosting.bg"
+  },
   "SuperHote": {
     "cats": [
       72
@@ -15274,6 +15429,19 @@
       "swiper(?:\\.min)?\\.js"
     ],
     "website": "https://swiperjs.com"
+  },
+  "Swizzonic": {
+    "cats": [
+      88
+    ],
+    "description": "Swizzonic is a Swiss registrar/hosting provider; hosted domains use swizzonic.ch nameservers.",
+    "dns": {
+      "NS": [
+        "\\.swizzonic\\.ch"
+      ]
+    },
+    "icon": "Swizzonic.png",
+    "website": "https://swizzonic.ch"
   },
   "Swoogo": {
     "cats": [
