@@ -27,9 +27,9 @@ import org.parosproxy.paros.extension.ExtensionAdaptor;
 import org.parosproxy.paros.extension.ExtensionHook;
 import org.zaproxy.addon.graphql.GraphQlFingerprinter;
 import org.zaproxy.addon.graphql.GraphQlFingerprinter.DiscoveredGraphQlEngine;
-import org.zaproxy.zap.extension.wappalyzer.Application;
-import org.zaproxy.zap.extension.wappalyzer.ApplicationMatch;
-import org.zaproxy.zap.extension.wappalyzer.ExtensionWappalyzer;
+import org.zaproxy.addon.techdetect.Application;
+import org.zaproxy.addon.techdetect.ApplicationMatch;
+import org.zaproxy.addon.techdetect.ExtensionWappalyzer;
 
 public class ExtensionTechDetectionGraphQl extends ExtensionAdaptor {
 
