@@ -50,9 +50,15 @@ public class TechApi extends ApiImplementor {
 
     public TechApi(ExtensionWappalyzer ext) {
         this.extension = ext;
-        this.addApiView(new ApiView(VIEW_LIST_SITES));
-        this.addApiView(new ApiView(VIEW_LIST_ALL));
-        this.addApiView(new ApiView(VIEW_LIST_SITE, new String[] {PARAM_SITE}));
+        this.addApiView(newView(VIEW_LIST_SITES));
+        this.addApiView(newView(VIEW_LIST_ALL));
+        this.addApiView(newView(VIEW_LIST_SITE, PARAM_SITE));
+    }
+
+    private static ApiView newView(String name, String... params) {
+        ApiView view = new ApiView(name, params);
+        view.setDescriptionTag("techdetect.api.view." + name);
+        return view;
     }
 
     @Override

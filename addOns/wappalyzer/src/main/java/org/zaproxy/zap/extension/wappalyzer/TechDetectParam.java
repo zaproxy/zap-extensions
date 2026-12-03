@@ -32,9 +32,6 @@ public class TechDetectParam extends VersionedAbstractParam {
      */
     private static final int PARAM_CURRENT_VERSION = 2;
 
-    /** The previous base configuration key, kept only to migrate old configurations. */
-    private static final String OLD_PARAM_BASE_KEY = "wappalyzer";
-
     /** The base configuration key for all "techdetect" configurations. */
     private static final String PARAM_BASE_KEY = "techdetect";
 
@@ -112,9 +109,10 @@ public class TechDetectParam extends VersionedAbstractParam {
         switch (fileVersion) {
             case NO_CONFIG_VERSION:
             case 1:
-                migrateConfig(OLD_PARAM_BASE_KEY + ".enabled", PARAM_STATE);
-                migrateConfig(OLD_PARAM_BASE_KEY + ".mode", PARAM_MODE);
-                migrateConfig(OLD_PARAM_BASE_KEY + ".alerts", PARAM_ALERTS);
+                String oldBaseKey = "wappalyzer";
+                migrateConfig(oldBaseKey + ".enabled", PARAM_STATE);
+                migrateConfig(oldBaseKey + ".mode", PARAM_MODE);
+                migrateConfig(oldBaseKey + ".alerts", PARAM_ALERTS);
                 break;
             default:
         }

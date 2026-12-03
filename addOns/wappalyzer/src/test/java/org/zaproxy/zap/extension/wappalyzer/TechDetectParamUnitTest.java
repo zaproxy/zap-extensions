@@ -75,6 +75,20 @@ class TechDetectParamUnitTest {
     }
 
     @Test
+    void shouldLoadValuesFromConfig() {
+        // Given
+        configuration.setProperty("techdetect.enabled", false);
+        configuration.setProperty("techdetect.mode", Mode.EXHAUSTIVE.name());
+        configuration.setProperty("techdetect.alerts", false);
+        // When
+        param.load(configuration);
+        // Then
+        assertThat(param.isEnabled(), is(equalTo(false)));
+        assertThat(param.getMode(), is(equalTo(Mode.EXHAUSTIVE)));
+        assertThat(param.isRaiseAlerts(), is(equalTo(false)));
+    }
+
+    @Test
     void shouldMigrateOldConfigKeysToNewOnes() {
         // Given
         configuration.setProperty("wappalyzer.enabled", false);
@@ -93,19 +107,5 @@ class TechDetectParamUnitTest {
         assertThat(
                 configuration.getProperty("techdetect.mode"), is(equalTo(Mode.EXHAUSTIVE.name())));
         assertThat(configuration.getProperty("techdetect.alerts"), is(equalTo(false)));
-    }
-
-    @Test
-    void shouldNotMigrateWhenOnlyNewConfigKeysPresent() {
-        // Given
-        configuration.setProperty("techdetect.enabled", false);
-        configuration.setProperty("techdetect.mode", Mode.EXHAUSTIVE.name());
-        configuration.setProperty("techdetect.alerts", false);
-        // When
-        param.load(configuration);
-        // Then
-        assertThat(param.isEnabled(), is(equalTo(false)));
-        assertThat(param.getMode(), is(equalTo(Mode.EXHAUSTIVE)));
-        assertThat(param.isRaiseAlerts(), is(equalTo(false)));
     }
 }
