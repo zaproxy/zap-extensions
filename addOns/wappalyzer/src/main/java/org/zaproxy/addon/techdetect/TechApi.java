@@ -41,14 +41,14 @@ public class TechApi extends ApiImplementor {
 
     private static final String PARAM_SITE = "site";
 
-    private ExtensionWappalyzer extension = null;
+    private ExtensionTechdetect extension = null;
 
     /** Provided only for API client generator usage. */
     public TechApi() {
         this(null);
     }
 
-    public TechApi(ExtensionWappalyzer ext) {
+    public TechApi(ExtensionTechdetect ext) {
         this.extension = ext;
         this.addApiView(newView(VIEW_LIST_SITES));
         this.addApiView(newView(VIEW_LIST_ALL));

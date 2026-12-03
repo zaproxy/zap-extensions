@@ -111,7 +111,7 @@ public class TechsJsonParser {
 
     private String getStringResource(String resourceName) {
         StringBuilder sb = new StringBuilder();
-        try (InputStream in = ExtensionWappalyzer.class.getResourceAsStream(resourceName)) {
+        try (InputStream in = ExtensionTechdetect.class.getResourceAsStream(resourceName)) {
             int numRead = 0;
             byte[] buf = new byte[1024];
             while ((numRead = in.read(buf)) != -1) {
@@ -176,8 +176,8 @@ public class TechsJsonParser {
 
                     if (createIcons) {
                         URL iconUrl =
-                                ExtensionWappalyzer.class.getResource(
-                                        ExtensionWappalyzer.RESOURCE
+                                ExtensionTechdetect.class.getResource(
+                                        ExtensionTechdetect.RESOURCE
                                                 + "/icons/"
                                                 + appName
                                                 + ".png");
@@ -185,8 +185,8 @@ public class TechsJsonParser {
                             app.setIcon(createPngIcon(iconUrl));
                         } else {
                             iconUrl =
-                                    ExtensionWappalyzer.class.getResource(
-                                            ExtensionWappalyzer.RESOURCE
+                                    ExtensionTechdetect.class.getResource(
+                                            ExtensionTechdetect.RESOURCE
                                                     + "/icons/"
                                                     + appName
                                                     + ".svg");

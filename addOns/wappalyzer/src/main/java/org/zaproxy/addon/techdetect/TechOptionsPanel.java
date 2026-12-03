@@ -33,7 +33,7 @@ import javax.swing.border.EmptyBorder;
 import org.parosproxy.paros.Constant;
 import org.parosproxy.paros.model.OptionsParam;
 import org.parosproxy.paros.view.AbstractParamPanel;
-import org.zaproxy.addon.techdetect.ExtensionWappalyzer.Mode;
+import org.zaproxy.addon.techdetect.ExtensionTechdetect.Mode;
 
 @SuppressWarnings("serial")
 public class TechOptionsPanel extends AbstractParamPanel {

@@ -122,7 +122,7 @@ public class ZapItScan {
                 Control.getSingleton()
                         .getExtensionLoader()
                         .getExtensionByClassName(
-                                "org.zaproxy.addon.techdetect.ExtensionWappalyzer");
+                                "org.zaproxy.addon.techdetect.ExtensionTechdetect");
 
         if (techExt != null) {
             if (techExt.isEnabled()) {

@@ -69,7 +69,7 @@ public class TechPanel extends AbstractPanel {
 
     public static final String PANEL_NAME = "wapptechpanel";
 
-    private ExtensionWappalyzer extension = null;
+    private ExtensionTechdetect extension = null;
     private JPanel panelCommand = null;
     private JToolBar panelToolbar = null;
     private JScrollPane jScrollPane = null;
@@ -107,7 +107,7 @@ public class TechPanel extends AbstractPanel {
                 }
             };
 
-    public TechPanel(ExtensionWappalyzer extension) {
+    public TechPanel(ExtensionTechdetect extension) {
         super();
         this.extension = extension;
         this.setLayout(new CardLayout());
@@ -117,7 +117,7 @@ public class TechPanel extends AbstractPanel {
                 new ImageIcon(
                         getClass()
                                 .getResource(
-                                        ExtensionWappalyzer.RESOURCE
+                                        ExtensionTechdetect.RESOURCE
                                                 + "/fingerprint-recognition.png")));
         this.setDefaultAccelerator(
                 this.extension
@@ -353,13 +353,13 @@ public class TechPanel extends AbstractPanel {
             enableButton.setIcon(
                     DisplayUtils.getScaledIcon(
                             TechPanel.class.getResource(
-                                    ExtensionWappalyzer.RESOURCE + "/off.png")));
+                                    ExtensionTechdetect.RESOURCE + "/off.png")));
             enableButton.setToolTipText(
                     Constant.messages.getString(
                             "techdetect.toolbar.toggle.state.disabled.tooltip"));
             enableButton.setSelectedIcon(
                     DisplayUtils.getScaledIcon(
-                            TechPanel.class.getResource(ExtensionWappalyzer.RESOURCE + "/on.png")));
+                            TechPanel.class.getResource(ExtensionTechdetect.RESOURCE + "/on.png")));
             enableButton.setSelectedToolTipText(
                     Constant.messages.getString("techdetect.toolbar.toggle.state.enabled.tooltip"));
             enableButton.addItemListener(
@@ -440,7 +440,7 @@ public class TechPanel extends AbstractPanel {
         if (selected.isRoot()) {
             return;
         }
-        siteSelected(ExtensionWappalyzer.normalizeSite((selected).getHistoryReference().getURI()));
+        siteSelected(ExtensionTechdetect.normalizeSite((selected).getHistoryReference().getURI()));
     }
 
     private LinkWithSitesTreeSelectionListener getLinkWithSitesTreeSelectionListener() {

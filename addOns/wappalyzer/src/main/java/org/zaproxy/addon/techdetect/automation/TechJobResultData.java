@@ -27,7 +27,7 @@ import java.util.Set;
 import org.parosproxy.paros.control.Control;
 import org.zaproxy.addon.automation.JobResultData;
 import org.zaproxy.addon.techdetect.ApplicationMatch;
-import org.zaproxy.addon.techdetect.ExtensionWappalyzer;
+import org.zaproxy.addon.techdetect.ExtensionTechdetect;
 import org.zaproxy.addon.techdetect.TechTableModel;
 
 public class TechJobResultData extends JobResultData {
@@ -39,8 +39,8 @@ public class TechJobResultData extends JobResultData {
     public TechJobResultData(String jobName) {
         super(jobName);
 
-        ExtensionWappalyzer ext =
-                Control.getSingleton().getExtensionLoader().getExtension(ExtensionWappalyzer.class);
+        ExtensionTechdetect ext =
+                Control.getSingleton().getExtensionLoader().getExtension(ExtensionTechdetect.class);
 
         for (String site : ext.getSites()) {
             List<TechnologyData> techList = new ArrayList<>();

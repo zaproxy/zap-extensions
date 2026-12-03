@@ -51,7 +51,7 @@ import org.parosproxy.paros.network.HttpHeader;
 import org.parosproxy.paros.network.HttpMalformedHeaderException;
 import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpResponseHeader;
-import org.zaproxy.addon.techdetect.ExtensionWappalyzer.Mode;
+import org.zaproxy.addon.techdetect.ExtensionTechdetect.Mode;
 import org.zaproxy.zap.extension.stats.InMemoryStats;
 import org.zaproxy.zap.testutils.PassiveScannerTestUtils;
 import org.zaproxy.zap.utils.Stats;
@@ -68,7 +68,7 @@ class TechPassiveScannerUnitTest extends PassiveScannerTestUtils<TechPassiveScan
 
     @Override
     protected void setUpMessages() {
-        mockMessages(new ExtensionWappalyzer());
+        mockMessages(new ExtensionTechdetect());
     }
 
     @Override

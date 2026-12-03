@@ -34,9 +34,9 @@ public class PopupMenuEvidence extends ExtensionPopupMenu {
 
     private static final long serialVersionUID = 1L;
 
-    private ExtensionWappalyzer extension;
+    private ExtensionTechdetect extension;
 
-    public PopupMenuEvidence(ExtensionWappalyzer extension) {
+    public PopupMenuEvidence(ExtensionTechdetect extension) {
         super(Constant.messages.getString("techdetect.search.popup"));
         this.extension = extension;
     }

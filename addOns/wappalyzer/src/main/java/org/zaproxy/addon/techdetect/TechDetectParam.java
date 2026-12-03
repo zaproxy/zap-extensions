@@ -19,7 +19,7 @@
  */
 package org.zaproxy.addon.techdetect;
 
-import org.zaproxy.addon.techdetect.ExtensionWappalyzer.Mode;
+import org.zaproxy.addon.techdetect.ExtensionTechdetect.Mode;
 import org.zaproxy.zap.common.VersionedAbstractParam;
 
 public class TechDetectParam extends VersionedAbstractParam {

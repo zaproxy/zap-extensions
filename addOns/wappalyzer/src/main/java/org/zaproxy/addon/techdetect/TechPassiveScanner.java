@@ -50,7 +50,7 @@ import org.parosproxy.paros.network.HtmlParameter;
 import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.addon.commonlib.ResourceIdentificationUtils;
 import org.zaproxy.addon.techdetect.AppPattern.Result;
-import org.zaproxy.addon.techdetect.ExtensionWappalyzer.Mode;
+import org.zaproxy.addon.techdetect.ExtensionTechdetect.Mode;
 import org.zaproxy.zap.extension.alert.ExtensionAlert;
 import org.zaproxy.zap.extension.pscan.PassiveScanner;
 import org.zaproxy.zap.extension.pscan.PluginPassiveScanner;
@@ -198,7 +198,7 @@ public class TechPassiveScanner implements PassiveScanner, OptionsChangedListene
                             site,
                             msg.getRequestHeader().getURI());
                     addApplicationsToSite(
-                            ExtensionWappalyzer.normalizeSite(msg.getRequestHeader().getURI()),
+                            ExtensionTechdetect.normalizeSite(msg.getRequestHeader().getURI()),
                             appMatch);
                     raiseAlert(msg, appMatch);
                     tracker.get(site).add(app.getName());

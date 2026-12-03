@@ -26,7 +26,7 @@ import org.parosproxy.paros.extension.Extension;
 import org.parosproxy.paros.extension.ExtensionAdaptor;
 import org.parosproxy.paros.extension.ExtensionHook;
 import org.zaproxy.addon.automation.ExtensionAutomation;
-import org.zaproxy.addon.techdetect.ExtensionWappalyzer;
+import org.zaproxy.addon.techdetect.ExtensionTechdetect;
 
 public class ExtensionTechDetectAutomation extends ExtensionAdaptor {
 
@@ -35,7 +35,7 @@ public class ExtensionTechDetectAutomation extends ExtensionAdaptor {
     private TechJob job;
 
     private static final List<Class<? extends Extension>> DEPENDENCIES =
-            List.of(ExtensionWappalyzer.class, ExtensionAutomation.class);
+            List.of(ExtensionTechdetect.class, ExtensionAutomation.class);
 
     public ExtensionTechDetectAutomation() {
         super(NAME);

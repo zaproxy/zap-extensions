@@ -59,7 +59,7 @@ class TechPassiveScannerPerformanceUnitTest extends PassiveScannerTestUtils<Tech
 
     @Override
     protected void setUpMessages() {
-        mockMessages(new ExtensionWappalyzer());
+        mockMessages(new ExtensionTechdetect());
     }
 
     @Override
@@ -74,13 +74,13 @@ class TechPassiveScannerPerformanceUnitTest extends PassiveScannerTestUtils<Tech
         if (apps == null) {
             List<String> files = new ArrayList<>();
             for (char c : "_abcdefghijklmnopqrstuvwxyz".toCharArray()) {
-                files.add(ExtensionWappalyzer.RESOURCE + "/technologies/" + c + ".json");
+                files.add(ExtensionTechdetect.RESOURCE + "/technologies/" + c + ".json");
             }
             apps =
                     new ArrayList<>(
                             new TechsJsonParser()
                                     .parse(
-                                            ExtensionWappalyzer.RESOURCE + "/categories.json",
+                                            ExtensionTechdetect.RESOURCE + "/categories.json",
                                             files,
                                             false)
                                     .getApplications());

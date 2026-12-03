@@ -46,7 +46,7 @@ class AppsJsonParseUnitTest {
         List<String> fileList = new ArrayList<>();
 
         for (char fileNameChar : techFileNames) {
-            fileList.add(ExtensionWappalyzer.RESOURCE + "/technologies/" + fileNameChar + ".json");
+            fileList.add(ExtensionTechdetect.RESOURCE + "/technologies/" + fileNameChar + ".json");
         }
         return fileList;
     }

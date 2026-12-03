@@ -57,10 +57,10 @@ import org.zaproxy.zap.extension.search.ExtensionSearch;
 import org.zaproxy.zap.utils.ThreadUtils;
 import org.zaproxy.zap.view.ScanPanel;
 
-public class ExtensionWappalyzer extends ExtensionAdaptor
+public class ExtensionTechdetect extends ExtensionAdaptor
         implements SessionChangedListener, ApplicationHolder, ExampleAlertProvider {
 
-    public static final String NAME = "ExtensionWappalyzer";
+    public static final String NAME = "ExtensionTechdetect";
 
     public static final String RESOURCE = "/org/zaproxy/addon/techdetect/resources";
 
@@ -78,7 +78,7 @@ public class ExtensionWappalyzer extends ExtensionAdaptor
     private boolean enabled;
     private TechDetectParam techDetectParam;
 
-    private static final Logger LOGGER = LogManager.getLogger(ExtensionWappalyzer.class);
+    private static final Logger LOGGER = LogManager.getLogger(ExtensionTechdetect.class);
 
     /** The dependencies of the extension. */
     private static final List<Class<? extends Extension>> EXTENSION_DEPENDENCIES =
@@ -110,7 +110,7 @@ public class ExtensionWappalyzer extends ExtensionAdaptor
      * revisits) Issues Handle load session - store tech in db? Sites pull down not populated if no
      * tech found - is this actually a problem?
      */
-    public ExtensionWappalyzer() {
+    public ExtensionTechdetect() {
         super(NAME);
         this.setOrder(201);
         this.setI18nPrefix("techdetect");
@@ -134,8 +134,8 @@ public class ExtensionWappalyzer extends ExtensionAdaptor
         List<String> technologyFiles = new ArrayList<>();
         try (ZipFile zip = new ZipFile(getAddOn().getFile())) {
             zip.stream()
-                    .filter(ExtensionWappalyzer::isTechnology)
-                    .map(ExtensionWappalyzer::techToResourcePath)
+                    .filter(ExtensionTechdetect::isTechnology)
+                    .map(ExtensionTechdetect::techToResourcePath)
                     .forEach(technologyFiles::add);
         } catch (IOException e) {
             LOGGER.warn("Failed to enumerate Tech Detection technologies:", e);
