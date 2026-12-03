@@ -27,18 +27,18 @@ import org.parosproxy.paros.extension.ExtensionAdaptor;
 import org.parosproxy.paros.extension.ExtensionHook;
 import org.zaproxy.addon.graphql.GraphQlFingerprinter;
 import org.zaproxy.addon.graphql.GraphQlFingerprinter.DiscoveredGraphQlEngine;
-import org.zaproxy.zap.extension.wappalyzer.Application;
-import org.zaproxy.zap.extension.wappalyzer.ApplicationMatch;
-import org.zaproxy.zap.extension.wappalyzer.ExtensionWappalyzer;
+import org.zaproxy.addon.techdetect.Application;
+import org.zaproxy.addon.techdetect.ApplicationMatch;
+import org.zaproxy.addon.techdetect.ExtensionTechdetect;
 
 public class ExtensionTechDetectionGraphQl extends ExtensionAdaptor {
 
     public static final String NAME = "ExtensionTechDetectionGraphQl";
 
     private static final List<Class<? extends Extension>> DEPENDENCIES =
-            List.of(ExtensionWappalyzer.class);
+            List.of(ExtensionTechdetect.class);
 
-    private static ExtensionWappalyzer extTech;
+    private static ExtensionTechdetect extTech;
 
     public ExtensionTechDetectionGraphQl() {
         super(NAME);
@@ -89,12 +89,12 @@ public class ExtensionTechDetectionGraphQl extends ExtensionAdaptor {
         getExtTech().addApplicationsToSite(engine.getUri(), getAppForEngine(engine));
     }
 
-    private static ExtensionWappalyzer getExtTech() {
+    private static ExtensionTechdetect getExtTech() {
         if (extTech == null) {
             extTech =
                     Control.getSingleton()
                             .getExtensionLoader()
-                            .getExtension(ExtensionWappalyzer.class);
+                            .getExtension(ExtensionTechdetect.class);
         }
         return extTech;
     }

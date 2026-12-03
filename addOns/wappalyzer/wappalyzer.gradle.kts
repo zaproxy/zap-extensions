@@ -10,9 +10,9 @@ zapAddOn {
         author.set("ZAP Dev Team")
         url.set("https://www.zaproxy.org/docs/desktop/addons/technology-detection/")
         extensions {
-            register("org.zaproxy.zap.extension.wappalyzer.automation.ExtensionWappalyzerAutomation") {
+            register("org.zaproxy.addon.techdetect.automation.ExtensionTechDetectAutomation") {
                 classnames {
-                    allowed.set(listOf("org.zaproxy.zap.extension.wappalyzer.automation"))
+                    allowed.set(listOf("org.zaproxy.addon.techdetect.automation"))
                 }
                 dependencies {
                     addOns {
@@ -36,8 +36,8 @@ zapAddOn {
     }
 
     apiClientGen {
-        api.set("org.zaproxy.zap.extension.wappalyzer.TechApi")
-        messages.set(file("src/main/resources/org/zaproxy/zap/extension/wappalyzer/resources/Messages.properties"))
+        api.set("org.zaproxy.addon.techdetect.TechApi")
+        messages.set(file("src/main/resources/org/zaproxy/addon/techdetect/resources/Messages.properties"))
     }
 }
 
