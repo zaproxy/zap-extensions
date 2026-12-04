@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - No longer write the unused `localzapurl` item to the browser local storage on launch.
 
 ### Fixed
+- Clear the Client Map when the session changes in daemon/command line mode, it was only cleared when the GUI was shown.
 - Wait for the browser to load the ZAP callback page when configuring the browser extension on launch, instead of failing if the page is not usable yet, for example in Firefox when the page load strategy is `none`.
 
 
