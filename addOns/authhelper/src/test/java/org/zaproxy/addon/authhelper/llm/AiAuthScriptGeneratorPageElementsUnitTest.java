@@ -39,6 +39,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.openqa.selenium.WebDriver;
+import org.zaproxy.addon.authhelper.AuthenticationDiagnostics;
 import org.zaproxy.addon.authhelper.llm.AiAssistedAuthenticationMethodType.AiAssistedAuthenticationMethod;
 import org.zaproxy.addon.llm.services.LlmCommunicationService;
 import org.zaproxy.zap.testutils.NanoServerHandler;
@@ -75,7 +76,12 @@ class AiAuthScriptGeneratorPageElementsUnitTest extends TestUtils {
         AiAssistedAuthenticationMethod config =
                 new AiAssistedAuthenticationMethodType().createAuthenticationMethod(0);
         config.setLoginPageUrl("http://localhost/login");
-        generator = new AiAuthScriptGenerator(config, mock(LlmCommunicationService.class), null);
+        generator =
+                new AiAuthScriptGenerator(
+                        config,
+                        mock(LlmCommunicationService.class),
+                        null,
+                        mock(AuthenticationDiagnostics.class));
 
         startServer();
 

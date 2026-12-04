@@ -26,6 +26,7 @@ import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JScrollPane;
@@ -34,6 +35,8 @@ import net.sf.json.JSON;
 import net.sf.json.JSONObject;
 import org.apache.commons.configuration.Configuration;
 import org.apache.commons.configuration.ConfigurationException;
+import org.apache.commons.httpclient.URI;
+import org.apache.commons.httpclient.URIException;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -43,10 +46,12 @@ import org.parosproxy.paros.db.DatabaseException;
 import org.parosproxy.paros.db.RecordContext;
 import org.parosproxy.paros.extension.ExtensionHook;
 import org.parosproxy.paros.model.Session;
+import org.parosproxy.paros.network.HttpMalformedHeaderException;
 import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.addon.authhelper.AiAssistedAuthTesterSupport;
 import org.zaproxy.addon.authhelper.AuthMethodOptionsPanelUtils;
 import org.zaproxy.addon.authhelper.AuthUtils;
+import org.zaproxy.addon.authhelper.AuthenticationDiagnostics;
 import org.zaproxy.addon.authhelper.ClientScriptBasedAuthenticationMethodType;
 import org.zaproxy.addon.authhelper.ClientScriptBasedAuthenticationMethodType.ClientScriptBasedAuthenticationMethod;
 import org.zaproxy.addon.llm.ExtensionLlm;
@@ -55,7 +60,9 @@ import org.zaproxy.addon.llm.ui.LlmChatTabPanel;
 import org.zaproxy.zap.authentication.AbstractAuthenticationMethodOptionsPanel;
 import org.zaproxy.zap.authentication.AbstractCredentialsOptionsPanel;
 import org.zaproxy.zap.authentication.AuthenticationCredentials;
+import org.zaproxy.zap.authentication.AuthenticationHelper;
 import org.zaproxy.zap.authentication.AuthenticationMethod;
+import org.zaproxy.zap.authentication.AuthenticationMethod.AuthCheckingStrategy;
 import org.zaproxy.zap.authentication.AuthenticationMethodType;
 import org.zaproxy.zap.authentication.GenericAuthenticationCredentials;
 import org.zaproxy.zap.authentication.UsernamePasswordAuthenticationCredentials;
@@ -98,11 +105,14 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
     private static final String CONTEXT_CONFIG_AUTH_AI_BROWSERID =
             CONTEXT_CONFIG_AUTH_AI + ".browserid";
     private static final String CONTEXT_CONFIG_AUTH_AI_HINT = CONTEXT_CONFIG_AUTH_AI + ".hint";
+    private static final String CONTEXT_CONFIG_AUTH_AI_DIAGNOSTICS =
+            CONTEXT_CONFIG_AUTH_AI + ".diagnostics";
 
     private static final String PARAM_LOGIN_PAGE_URL = "loginPageUrl";
     private static final String PARAM_BROWSER_ID = "browserId";
     private static final String PARAM_LOGIN_PAGE_WAIT = "loginPageWait";
     private static final String PARAM_HINT = "hint";
+    private static final String PARAM_DIAGNOSTICS = "diagnostics";
 
     public static final String DEFAULT_BROWSER_ID = Browser.FIREFOX_HEADLESS.getId();
     private static final int DEFAULT_PAGE_WAIT = 5;
@@ -117,6 +127,7 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
         private String browserId = DEFAULT_BROWSER_ID;
         private int loginPageWait = DEFAULT_PAGE_WAIT;
         private String hint = "";
+        private boolean diagnostics;
 
         public AiAssistedAuthenticationMethod() {}
 
@@ -125,6 +136,7 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
             this.browserId = method.browserId;
             this.loginPageWait = method.loginPageWait;
             this.hint = method.hint;
+            this.diagnostics = method.diagnostics;
         }
 
         @Override
@@ -185,6 +197,15 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
             this.hint = hint != null ? hint : "";
         }
 
+        public boolean isDiagnostics() {
+            return diagnostics;
+        }
+
+        @Override
+        public void setDiagnostics(boolean diagnostics) {
+            this.diagnostics = diagnostics;
+        }
+
         @Override
         public String checkPrerequisites() {
             if (!AuthUtils.getExtension(ExtensionLlm.class).isConfigured()) {
@@ -233,55 +254,129 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
                                     "authhelper.auth.method.ai.chat.tab.title"));
 
             WebDriver wd = null;
-            try {
-                wd = extSel.getProxiedBrowser(browserId);
-                AiAuthScriptGenerator generator = new AiAuthScriptGenerator(this, llm, chatTab);
-                AiAuthResult result =
-                        generator.run(wd, upCreds.getUsername(), upCreds.getPassword());
-                if (result.success()) {
-                    LOGGER.info("AI authentication succeeded: {}", result.reasoning());
-                    if (switchToClientScriptAuth(
-                            user, generator.getSuccessfulActions(), upCreds, chatTab)) {
-                        AuthUtils.incStatsCounter(loginPageUrl, AuthUtils.AUTH_AI_SUCCEEDED_STATS);
-                    } else {
-                        LOGGER.warn(
-                                "AI authentication succeeded but failed to switch the context to"
-                                        + " Client Script Authentication");
-                        AuthUtils.incStatsCounter(loginPageUrl, AuthUtils.AUTH_AI_FAILED_STATS);
-                    }
-                } else {
-                    LOGGER.warn(
-                            "AI authentication did not succeed: state={}, reason={}",
-                            result.finalState(),
-                            result.reasoning());
-                    AuthUtils.incStatsCounter(loginPageUrl, AuthUtils.AUTH_AI_FAILED_STATS);
-                }
-            } catch (Exception e) {
-                LOGGER.error("AI authentication threw an exception", e);
-            } finally {
-                if (wd != null) {
-                    try {
-                        wd.quit();
-                    } catch (Exception e) {
-                        LOGGER.debug("Error closing WebDriver", e);
+            ClientScriptBasedAuthenticationMethod clientMethod = null;
+            try (AuthenticationDiagnostics diags =
+                    new AuthenticationDiagnostics(
+                            diagnostics, getName(), user.getContext().getName(), user.getName())) {
+                try {
+                    wd = extSel.getProxiedBrowser(browserId);
+                    clientMethod = authenticate(wd, user, upCreds, llm, chatTab, diags);
+                } catch (Exception e) {
+                    LOGGER.error("AI authentication threw an exception", e);
+                    diags.recordErrorStep(wd);
+                } finally {
+                    if (wd != null) {
+                        try {
+                            wd.quit();
+                        } catch (Exception e) {
+                            LOGGER.debug("Error closing WebDriver", e);
+                        }
                     }
                 }
             }
-            return sessionManagementMethod.createEmptyWebSession();
+            if (clientMethod == null) {
+                AuthUtils.incStatsCounter(loginPageUrl, AuthUtils.AUTH_AI_FAILED_STATS);
+                notifyAuthFailure();
+                return sessionManagementMethod.createEmptyWebSession();
+            }
+            return authenticateWithScript(clientMethod, sessionManagementMethod, user);
         }
 
-        private boolean switchToClientScriptAuth(
+        /**
+         * Logs in with the generated script straight away, which checks that it works and gets the
+         * session, as the script is what will be used from now on.
+         *
+         * <p>If the verification is still to be auto-detected the login cannot be verified, so it
+         * is accepted if the script found the authentication message.
+         */
+        WebSession authenticateWithScript(
+                ClientScriptBasedAuthenticationMethod clientMethod,
+                SessionManagementMethod sessionManagementMethod,
+                User user) {
+            WebSession session;
+            try {
+                session =
+                        clientMethod.authenticate(
+                                sessionManagementMethod, user.getAuthenticationCredentials(), user);
+            } catch (Exception e) {
+                LOGGER.error("The generated authentication script threw an exception", e);
+                AuthUtils.incStatsCounter(loginPageUrl, AuthUtils.AUTH_AI_FAILED_STATS);
+                notifyAuthFailure();
+                return sessionManagementMethod.createEmptyWebSession();
+            }
+            if (session == null || !isScriptLoginAccepted(clientMethod)) {
+                LOGGER.warn("The generated authentication script did not reproduce the login");
+                AuthUtils.incStatsCounter(loginPageUrl, AuthUtils.AUTH_AI_FAILED_STATS);
+                return sessionManagementMethod.createEmptyWebSession();
+            }
+            AuthUtils.incStatsCounter(loginPageUrl, AuthUtils.AUTH_AI_SUCCEEDED_STATS);
+            return session;
+        }
+
+        private static boolean isScriptLoginAccepted(
+                ClientScriptBasedAuthenticationMethod clientMethod) {
+            return clientMethod.isLastLoginVerified()
+                    || (clientMethod.isLastLoginAuthMsgFound()
+                            && AuthCheckingStrategy.AUTO_DETECT.equals(
+                                    clientMethod.getAuthCheckingStrategy()));
+        }
+
+        private void notifyAuthFailure() {
+            try {
+                AuthenticationHelper.notifyOutputAuthFailure(
+                        new HttpMessage(new URI(loginPageUrl, true)));
+            } catch (URIException | HttpMalformedHeaderException e) {
+                LOGGER.debug("Failed to create the login page message", e);
+            }
+        }
+
+        /**
+         * Logs in with the AI and, if successful, switches the context to Client Script
+         * Authentication with the generated script.
+         *
+         * @return the new authentication method, or {@code null} if the login or the switch failed
+         */
+        private ClientScriptBasedAuthenticationMethod authenticate(
+                WebDriver wd,
+                User user,
+                UsernamePasswordAuthenticationCredentials upCreds,
+                LlmCommunicationService llm,
+                LlmChatTabPanel chatTab,
+                AuthenticationDiagnostics diags) {
+            AiAuthScriptGenerator generator = new AiAuthScriptGenerator(this, llm, chatTab, diags);
+            AiAuthResult result = generator.run(wd, upCreds.getUsername(), upCreds.getPassword());
+            if (result.success()) {
+                LOGGER.info("AI authentication succeeded: {}", result.reasoning());
+                ClientScriptBasedAuthenticationMethod clientMethod =
+                        switchToClientScriptAuth(
+                                user, generator.getSuccessfulActions(), upCreds, chatTab, diags);
+                if (clientMethod == null) {
+                    LOGGER.warn(
+                            "AI authentication succeeded but failed to switch the context to"
+                                    + " Client Script Authentication");
+                }
+                return clientMethod;
+            }
+            LOGGER.warn(
+                    "AI authentication did not succeed: state={}, reason={}",
+                    result.finalState(),
+                    result.reasoning());
+            return null;
+        }
+
+        private ClientScriptBasedAuthenticationMethod switchToClientScriptAuth(
                 User user,
                 List<AiAuthActionResult> actions,
                 UsernamePasswordAuthenticationCredentials upCreds,
-                LlmChatTabPanel chatTab) {
+                LlmChatTabPanel chatTab,
+                AuthenticationDiagnostics diags) {
             try {
                 ExtensionZest extZest = AuthUtils.getExtension(ExtensionZest.class);
                 ExtensionScript extScript = AuthUtils.getExtension(ExtensionScript.class);
                 if (extZest == null || extScript == null) {
                     LOGGER.warn(
                             "Zest or Script extension not available — skipping script generation");
-                    return false;
+                    return null;
                 }
 
                 String scriptName = deriveScriptName();
@@ -310,12 +405,18 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
 
                 ThreadUtils.invokeAndWait(() -> extZest.add(zsw, false));
                 LOGGER.info("Registered Zest authentication script: {}", scriptName);
+                diags.setScript(zsw.getContents());
+                diags.recordStep(
+                        Constant.messages.getString(
+                                "authhelper.auth.method.diags.steps.ai.script", scriptName));
 
                 ClientScriptBasedAuthenticationMethod clientMethod =
                         new ClientScriptBasedAuthenticationMethodType()
                                 .createAuthenticationMethod(user.getContextId());
                 clientMethod.setScriptWrapper(zsw);
                 clientMethod.setParamValues(new HashMap<>());
+                // Keep recording diagnostics when re-authenticating with the generated script.
+                clientMethod.setDiagnostics(diagnostics);
 
                 // Copy any verification settings already detected on the current method.
                 // The passive scanner may have set these during the browser session; if we
@@ -353,10 +454,10 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
                             Constant.messages.getString(
                                     "authhelper.auth.method.ai.chat.script.created", scriptName));
                 }
-                return true;
+                return clientMethod;
             } catch (Exception e) {
                 LOGGER.warn("Failed to generate Zest authentication script", e);
-                return false;
+                return null;
             }
         }
 
@@ -379,6 +480,7 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
             values.put(PARAM_BROWSER_ID, browserId);
             values.put(PARAM_LOGIN_PAGE_WAIT, loginPageWait);
             values.put(PARAM_HINT, hint);
+            values.put(PARAM_DIAGNOSTICS, diagnostics);
             return new AuthMethodApiResponseRepresentation<>(values);
         }
 
@@ -456,6 +558,10 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
         method.setHint(
                 session.getContextDataString(
                         contextId, RecordContext.TYPE_AUTH_METHOD_FIELD_4, ""));
+        method.setDiagnostics(
+                Boolean.parseBoolean(
+                        session.getContextDataString(
+                                contextId, RecordContext.TYPE_AUTH_METHOD_FIELD_5, "false")));
         return method;
     }
 
@@ -477,6 +583,10 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
                 RecordContext.TYPE_AUTH_METHOD_FIELD_3,
                 Integer.toString(method.loginPageWait));
         session.setContextData(contextId, RecordContext.TYPE_AUTH_METHOD_FIELD_4, method.hint);
+        session.setContextData(
+                contextId,
+                RecordContext.TYPE_AUTH_METHOD_FIELD_5,
+                Boolean.toString(method.diagnostics));
     }
 
     @Override
@@ -491,6 +601,7 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
         config.setProperty(CONTEXT_CONFIG_AUTH_AI_BROWSERID, method.browserId);
         config.setProperty(CONTEXT_CONFIG_AUTH_AI_LOGINPAGEWAIT, method.loginPageWait);
         config.setProperty(CONTEXT_CONFIG_AUTH_AI_HINT, method.hint);
+        config.setProperty(CONTEXT_CONFIG_AUTH_AI_DIAGNOSTICS, method.diagnostics);
     }
 
     @Override
@@ -522,6 +633,11 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
         } catch (Exception e) {
             throw new ConfigurationException(e);
         }
+        try {
+            method.setDiagnostics(config.getBoolean(CONTEXT_CONFIG_AUTH_AI_DIAGNOSTICS, false));
+        } catch (Exception e) {
+            throw new ConfigurationException(e);
+        }
     }
 
     @Override
@@ -538,7 +654,9 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
     public ApiDynamicActionImplementor getSetMethodForContextApiAction() {
         String[] mandatoryParamNames = new String[] {PARAM_LOGIN_PAGE_URL};
         String[] optionalParamNames =
-                new String[] {PARAM_BROWSER_ID, PARAM_LOGIN_PAGE_WAIT, PARAM_HINT};
+                new String[] {
+                    PARAM_BROWSER_ID, PARAM_LOGIN_PAGE_WAIT, PARAM_HINT, PARAM_DIAGNOSTICS
+                };
         return new ApiDynamicActionImplementor(
                 API_METHOD_NAME, mandatoryParamNames, optionalParamNames) {
 
@@ -568,6 +686,10 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
                         method.setHint(hint);
                     }
 
+                    method.setDiagnostics(
+                            Boolean.parseBoolean(
+                                    ApiUtils.getOptionalStringParam(params, PARAM_DIAGNOSTICS)));
+
                 } catch (ApiException e) {
                     throw e;
                 } catch (Exception e) {
@@ -596,6 +718,7 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
         private JComboBox<BrowserUI> browserCombo;
         private ZapNumberSpinner loginUrlWait;
         private JTextArea hintArea;
+        private JCheckBox diagnosticsCheckBox;
 
         public AiAssistedAuthenticationMethodOptionsPanel(Context context) {
             this.setLayout(new GridBagLayout());
@@ -624,6 +747,15 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
             hintLabel.setLabelFor(hintArea);
             add(hintLabel, LayoutHelper.getGBC(0, 4, 2, 1.0d, 0.0d));
             add(hintScroll, LayoutHelper.getGBC(0, 5, 2, 1.0d, 1.0d));
+
+            diagnosticsCheckBox = new JCheckBox();
+            JLabel diagnosticsLabel =
+                    new JLabel(
+                            Constant.messages.getString(
+                                    "authhelper.auth.method.browser.label.diagnostics"));
+            diagnosticsLabel.setLabelFor(diagnosticsCheckBox);
+            add(diagnosticsLabel, LayoutHelper.getGBC(0, 6, 1, 1.0d, 0.0d));
+            add(diagnosticsCheckBox, LayoutHelper.getGBC(1, 6, 1, 1.0d, 0.0d));
         }
 
         @Override
@@ -644,6 +776,7 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
                             ((BrowserUI) browserCombo.getSelectedItem()).getBrowser().getId());
             getMethod().setLoginPageWait(loginUrlWait.getValue());
             getMethod().setHint(hintArea.getText());
+            getMethod().setDiagnostics(diagnosticsCheckBox.isSelected());
         }
 
         @Override
@@ -655,6 +788,7 @@ public class AiAssistedAuthenticationMethodType extends AuthenticationMethodType
                     .setSelectedBrowser(authenticationMethod.getBrowserId());
             loginUrlWait.setValue(authenticationMethod.getLoginPageWait());
             hintArea.setText(authenticationMethod.getHint());
+            diagnosticsCheckBox.setSelected(authenticationMethod.isDiagnostics());
         }
 
         @Override

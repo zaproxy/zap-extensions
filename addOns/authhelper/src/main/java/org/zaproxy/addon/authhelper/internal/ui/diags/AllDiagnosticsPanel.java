@@ -60,6 +60,7 @@ import org.parosproxy.paros.model.HistoryReference;
 import org.parosproxy.paros.model.Model;
 import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.view.View;
+import org.zaproxy.addon.authhelper.AuthenticationDiagnostics;
 import org.zaproxy.addon.authhelper.AuthhelperParam;
 import org.zaproxy.addon.authhelper.ExtensionAuthhelper;
 import org.zaproxy.addon.authhelper.internal.InitiatorHistoryType;
@@ -567,10 +568,15 @@ public class AllDiagnosticsPanel extends AbstractPanel {
 
                 Integer initiatorData = (Integer) messageData.get("initiator");
                 int initiator = initiatorData != null ? initiatorData : 0;
+                // The synthetic LLM exchange messages are not real traffic, keep them out of the
+                // History and the Sites tree.
+                boolean llmExchange = AuthenticationDiagnostics.isLlmExchangeMessage(message);
                 HistoryReference ref =
                         new HistoryReference(
                                 Model.getSingleton().getSession(),
-                                InitiatorHistoryType.getHistoryType(initiator),
+                                llmExchange
+                                        ? HistoryReference.TYPE_AUTHENTICATION
+                                        : InitiatorHistoryType.getHistoryType(initiator),
                                 message);
 
                 ref.setTags(
@@ -581,7 +587,7 @@ public class AllDiagnosticsPanel extends AbstractPanel {
                                         "authhelper.authdiags.message.tag.id",
                                         messageCount.incrementAndGet())));
 
-                if (extensionHistory != null) {
+                if (extensionHistory != null && !llmExchange) {
                     EventQueue.invokeLater(
                             () -> {
                                 extensionHistory.addHistory(ref);

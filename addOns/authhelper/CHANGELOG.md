@@ -8,9 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Report failed authentication verification, including the verification request, in the diagnostics and the Authentication Report.
 - Include the matching context and the logged in/out indicator matches for each message in the diagnostics of the Authentication Report.
 - The `session_status` type of the `diagnostics` job, which records the whole plan and gives the authentication status of the Authentication Report from whether the requests made (or the polls, with poll verification) were authenticated, instead of from the logins.
+- Diagnostics for AI Assisted Authentication, including screenshots of each page and action, and the LLM prompts and replies.
 
 ### Changed
 - Log when authenticating in existing browsers in Browser and Client Script Based Authentication.
+- AI Assisted Authentication now logs in with the generated script straight away, which checks that the script works and provides the session.
 
 ### Fixed
 - Detect authentication, session management, and verification requests from the Client Spider (Issue 9523).

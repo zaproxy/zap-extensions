@@ -28,6 +28,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -112,6 +114,49 @@ class AuthenticationDetectionScanRuleUnitTest
         scanHttpResponseReceive(msg);
         // Then
         assertThat(alertsRaised.size(), equalTo(0));
+    }
+
+    @Test
+    void shouldIgnoreSyntheticLlmExchangeMessageWithCredentialPlaceholders() throws Exception {
+        // Given
+        HttpMessage msg = createLlmExchangeMessage("{{username}}", "{{password}}");
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised.size(), equalTo(0));
+    }
+
+    @Test
+    void shouldAlertOnSyntheticLlmExchangeMessageIfItWasJson() throws Exception {
+        // Given - shows why the synthetic messages must not be JSON
+        HttpMessage msg = createLlmExchangeMessage("{{username}}", "{{password}}");
+        msg.getRequestHeader().setHeader(HttpHeader.CONTENT_TYPE, "application/json");
+        msg.setRequestBody(
+                """
+                {"username":"{{username}}","password":"{{password}}"}""");
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised.size(), equalTo(1));
+    }
+
+    private static HttpMessage createLlmExchangeMessage(String username, String password)
+            throws Exception {
+        return AuthenticationDiagnostics.createLlmExchangeMessage(
+                new LlmExchangeData(
+                        1,
+                        "model",
+                        "system",
+                        "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}",
+                        """
+                        {"state":"IN_PROGRESS","actions":[]}""",
+                        "IN_PROGRESS",
+                        null,
+                        null,
+                        10,
+                        20,
+                        Instant.now(),
+                        Duration.ofMillis(100)));
     }
 
     @Test

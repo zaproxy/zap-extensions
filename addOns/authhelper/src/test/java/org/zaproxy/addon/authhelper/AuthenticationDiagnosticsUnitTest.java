@@ -44,7 +44,10 @@ import static org.mockito.Mockito.withSettings;
 
 import java.io.IOException;
 import java.net.SocketTimeoutException;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.Stream;
 import javax.jdo.PersistenceManager;
 import javax.jdo.PersistenceManagerFactory;
@@ -75,11 +78,13 @@ import org.parosproxy.paros.control.Control;
 import org.parosproxy.paros.model.HistoryReference;
 import org.parosproxy.paros.model.Model;
 import org.parosproxy.paros.model.Session;
+import org.parosproxy.paros.network.HttpHeader;
 import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpResponseHeader;
 import org.parosproxy.paros.network.HttpSender;
 import org.zaproxy.addon.authhelper.AuthDiagnosticsPolicy.Mode;
 import org.zaproxy.addon.authhelper.internal.db.Diagnostic;
+import org.zaproxy.addon.authhelper.internal.db.DiagnosticMessage;
 import org.zaproxy.addon.authhelper.internal.db.DiagnosticStep;
 import org.zaproxy.addon.authhelper.internal.db.TableJdo;
 import org.zaproxy.addon.network.common.ZapSocketTimeoutException;
@@ -102,8 +107,8 @@ class AuthenticationDiagnosticsUnitTest extends TestUtils {
         mockMessages(new ExtensionAuthhelper());
         Model model = mock(Model.class);
         Session session = mock(Session.class);
-        given(model.getSession()).willReturn(session);
-        given(session.getContext(CONTEXT_NAME)).willReturn(mock(Context.class));
+        lenient().when(model.getSession()).thenReturn(session);
+        lenient().when(session.getContext(CONTEXT_NAME)).thenReturn(mock(Context.class));
         Model.setSingletonForTesting(model);
         Control.initSingletonForTesting(model);
 
@@ -593,6 +598,131 @@ class AuthenticationDiagnosticsUnitTest extends TestUtils {
         ArgumentCaptor<Diagnostic> captor = ArgumentCaptor.forClass(Diagnostic.class);
         verify(pm).makePersistent(captor.capture());
         return captor.getValue();
+    }
+
+    private static LlmExchangeData llmExchangeData(String parseError, String callError) {
+        return new LlmExchangeData(
+                3,
+                "model-x",
+                "system prompt",
+                "user prompt",
+                "raw reply",
+                "IN_PROGRESS",
+                parseError,
+                callError,
+                10,
+                20,
+                Instant.ofEpochMilli(1000),
+                Duration.ofMillis(1500));
+    }
+
+    @Test
+    void shouldCreateLlmExchangeMessage() throws Exception {
+        // Given
+        LlmExchangeData data = llmExchangeData(null, null);
+        // When
+        HttpMessage msg = AuthenticationDiagnostics.createLlmExchangeMessage(data);
+        // Then
+        assertThat(msg.getRequestHeader().getMethod(), is(equalTo("POST")));
+        assertThat(
+                msg.getRequestHeader().getURI().toString(),
+                is(equalTo("https://llm.invalid/authhelper/ai-auth/turn/3")));
+        assertThat(
+                msg.getRequestHeader().getHeader(HttpHeader.CONTENT_TYPE),
+                is(equalTo("text/plain; charset=UTF-8")));
+        assertThat(msg.getRequestHeader().getHeader("X-ZAP-LLM-Model"), is(equalTo("model-x")));
+        assertThat(
+                msg.getRequestBody().toString(),
+                is(equalTo("=== SYSTEM ===\nsystem prompt\n=== USER ===\nuser prompt")));
+        assertThat(
+                msg.getRequestHeader().getContentLength(),
+                is(equalTo(msg.getRequestBody().length())));
+        assertThat(msg.getTimeSentMillis(), is(equalTo(1000L)));
+        assertThat(msg.getTimeElapsedMillis(), is(equalTo(1500)));
+        assertThat(msg.getResponseHeader().getStatusCode(), is(equalTo(200)));
+        assertThat(
+                msg.getResponseHeader().getHeader(HttpHeader.CONTENT_TYPE),
+                is(equalTo("text/plain; charset=UTF-8")));
+        assertThat(msg.getResponseHeader().getHeader("X-ZAP-LLM-Input-Tokens"), is(equalTo("10")));
+        assertThat(msg.getResponseHeader().getHeader("X-ZAP-LLM-Output-Tokens"), is(equalTo("20")));
+        assertThat(
+                msg.getResponseHeader().getHeader("X-ZAP-LLM-State"), is(equalTo("IN_PROGRESS")));
+        assertThat(msg.getResponseHeader().getHeader("X-ZAP-LLM-Parse-Error"), is(nullValue()));
+        assertThat(msg.getResponseBody().toString(), is(equalTo("raw reply")));
+        assertThat(AuthenticationDiagnostics.isLlmExchangeMessage(msg), is(equalTo(true)));
+    }
+
+    @Test
+    void shouldCreateLlmExchangeMessageWithParseErrorOnSingleLine() throws Exception {
+        // Given
+        LlmExchangeData data = llmExchangeData("line 1\r\nline 2", null);
+        // When
+        HttpMessage msg = AuthenticationDiagnostics.createLlmExchangeMessage(data);
+        // Then
+        assertThat(
+                msg.getResponseHeader().getHeader("X-ZAP-LLM-Parse-Error"),
+                is(equalTo("line 1 line 2")));
+        assertThat(
+                new HttpResponseHeader(msg.getResponseHeader().toString()).getStatusCode(),
+                is(equalTo(200)));
+    }
+
+    @Test
+    void shouldCreateFailureResponseInLlmExchangeMessageWhenCallFailed() throws Exception {
+        // Given
+        LlmExchangeData data = llmExchangeData(null, "LLM down");
+        // When
+        HttpMessage msg = AuthenticationDiagnostics.createLlmExchangeMessage(data);
+        // Then
+        assertThat(msg.getResponseHeader().getStatusCode(), is(equalTo(999)));
+        assertThat(msg.getResponseBody().toString(), containsString("LLM down"));
+        assertThat(msg.getRequestBody().toString(), containsString("user prompt"));
+    }
+
+    @Test
+    void shouldNotIdentifyNormalMessageAsLlmExchange() {
+        assertThat(
+                AuthenticationDiagnostics.isLlmExchangeMessage(new HttpMessage()),
+                is(equalTo(false)));
+    }
+
+    @Test
+    void shouldRecordLlmExchangeAsAuthenticationMessageOfStep() {
+        // Given
+        AuthenticationDiagnostics diags =
+                new AuthenticationDiagnostics(true, "method", CONTEXT_NAME, "user");
+        List<Object> historyTypes = new ArrayList<>();
+        // When
+        try (MockedConstruction<HistoryReference> history =
+                mockConstruction(
+                        HistoryReference.class,
+                        (mock, context) -> historyTypes.add(context.arguments().get(1)))) {
+            diags.recordLlmExchange(llmExchangeData(null, null));
+            diags.recordStep(webDriver(), "step");
+            diags.close();
+            // Then
+            assertThat(history.constructed(), hasSize(1));
+        }
+        assertThat(historyTypes, contains(HistoryReference.TYPE_AUTHENTICATION));
+        DiagnosticMessage message = persistedDiagnostic().getSteps().get(0).getMessages().get(0);
+        assertThat(
+                message.getInitiator(),
+                is(equalTo(AuthenticationDiagnostics.LLM_EXCHANGE_INITIATOR)));
+    }
+
+    @Test
+    void shouldNotRecordLlmExchangeWhenDisabled() {
+        // Given
+        AuthenticationDiagnostics diags =
+                new AuthenticationDiagnostics(false, "method", CONTEXT_NAME, "user");
+        // When
+        try (MockedConstruction<HistoryReference> history =
+                mockConstruction(HistoryReference.class)) {
+            diags.recordLlmExchange(llmExchangeData(null, null));
+            diags.close();
+            // Then
+            assertThat(history.constructed(), is(empty()));
+        }
     }
 
     @Test
