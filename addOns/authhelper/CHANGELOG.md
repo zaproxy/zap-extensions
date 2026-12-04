@@ -4,7 +4,16 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Added
+- Diagnostics for AI Assisted Authentication, including screenshots of each page and action, and the LLM prompts and replies, which are added to the History tab when the diagnostics are imported.
 
+### Changed
+- AI Assisted Authentication now logs in with the generated script straight away, which checks that the script works and provides the session. If the script does not work the context is switched back to AI Assisted Authentication.
+- AI Assisted Authentication masks the credentials, in any case, shown in the page (URL, title, text, and the fields' labels, placeholders, values and options, including URL-encoded) and in the errors of the actions before sending them to the LLM.
+- AI Assisted Authentication starts a new conversation with the LLM for each authentication.
+
+### Fixed
+- Browser and Client Script Authentication reported a failed verification when the verification was still to be auto-detected, the login is now reported as successful, as it can not be verified yet.
 
 ## [0.45.0] - 2026-12-18
 ### Added

@@ -20,29 +20,53 @@
 package org.zaproxy.addon.authhelper.llm;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.ModelProvider;
+import dev.langchain4j.model.chat.listener.ChatModelRequestContext;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.UnhandledAlertException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.parosproxy.paros.Constant;
+import org.parosproxy.paros.network.HttpMessage;
+import org.zaproxy.addon.authhelper.AuthenticationDiagnostics;
+import org.zaproxy.addon.authhelper.internal.InitiatorHistoryType;
 import org.zaproxy.addon.authhelper.llm.AiAssistedAuthenticationMethodType.AiAssistedAuthenticationMethod;
 import org.zaproxy.addon.llm.services.LlmCommunicationService;
 import org.zaproxy.addon.llm.ui.LlmChatTabPanel;
@@ -52,9 +76,12 @@ class AiAuthScriptGeneratorUnitTest {
 
     private static final String USERNAME = "realUser";
     private static final String PASSWORD = "realS3cret";
+    private static final String PROVIDER_URL = "https://llm.example.com/v1/chat/completions";
 
     private AiAssistedAuthenticationMethod config;
     private LlmCommunicationService llm;
+    private AuthenticationDiagnostics diags;
+    private LlmExchangeCapture capture;
     private AiAuthScriptGenerator generator;
 
     @BeforeAll
@@ -67,7 +94,10 @@ class AiAuthScriptGeneratorUnitTest {
         config = new AiAssistedAuthenticationMethodType().createAuthenticationMethod(0);
         config.setLoginPageUrl("http://localhost/login");
         llm = mock(LlmCommunicationService.class);
-        generator = new AiAuthScriptGenerator(config, llm, null);
+        diags = mock(AuthenticationDiagnostics.class);
+        given(diags.isRecordingMessages()).willReturn(true);
+        capture = new LlmExchangeCapture(PROVIDER_URL, null);
+        generator = new AiAuthScriptGenerator(config, llm, null, diags, capture);
     }
 
     private static AiAuthInputElement element(String type, String value) {
@@ -79,12 +109,23 @@ class AiAuthScriptGeneratorUnitTest {
      * Stubs {@code llm.chat(...)} to return a response whose {@code aiMessage().text()} is json.
      */
     private void stubLlmResponse(String json) throws Exception {
+        ChatResponse response = chatResponse(json);
+        given(llm.chat(any(ChatRequest.class))).willReturn(response);
+    }
+
+    private static ChatResponse chatResponse(String json) {
         ChatResponse response = mock(ChatResponse.class);
         AiMessage aiMessage = mock(AiMessage.class);
         given(response.aiMessage()).willReturn(aiMessage);
         given(aiMessage.text()).willReturn(json);
-        given(llm.chat(any(ChatRequest.class))).willReturn(response);
+        return response;
     }
+
+    private static final String SUCCESS_RESPONSE =
+            """
+            { "state": "SUCCESS", "reasoning": "Logged in", "actions": [],
+              "successIndicator": { "type": "URL_PATTERN", "value": "home" } }
+            """;
 
     @Nested
     class MaskCredentialValues {
@@ -92,8 +133,9 @@ class AiAuthScriptGeneratorUnitTest {
         @Test
         void shouldMaskFilledPasswordTypeField() {
             List<AiAuthInputElement> masked =
-                    generator.maskCredentialValues(
-                            List.of(element("password", PASSWORD)), USERNAME, PASSWORD);
+                    AiAuthScriptGenerator.maskCredentialValues(
+                            List.of(element("password", PASSWORD)),
+                            new CredentialMask(USERNAME, PASSWORD));
 
             assertThat(masked.get(0).value(), is(equalTo(AiAuthTurnPayload.PASSWORD_PLACEHOLDER)));
         }
@@ -103,8 +145,9 @@ class AiAuthScriptGeneratorUnitTest {
             // An empty password field must stay empty, so the LLM can tell it still needs filling
             // in rather than believing it already contains a (masked) value.
             List<AiAuthInputElement> masked =
-                    generator.maskCredentialValues(
-                            List.of(element("password", "")), USERNAME, PASSWORD);
+                    AiAuthScriptGenerator.maskCredentialValues(
+                            List.of(element("password", "")),
+                            new CredentialMask(USERNAME, PASSWORD));
 
             assertThat(masked.get(0).value(), is(equalTo("")));
         }
@@ -112,8 +155,9 @@ class AiAuthScriptGeneratorUnitTest {
         @Test
         void shouldMaskTextFieldValueEqualToRealUsername() {
             List<AiAuthInputElement> masked =
-                    generator.maskCredentialValues(
-                            List.of(element("text", USERNAME)), USERNAME, PASSWORD);
+                    AiAuthScriptGenerator.maskCredentialValues(
+                            List.of(element("text", USERNAME)),
+                            new CredentialMask(USERNAME, PASSWORD));
 
             assertThat(masked.get(0).value(), is(equalTo(AiAuthTurnPayload.USERNAME_PLACEHOLDER)));
         }
@@ -121,17 +165,59 @@ class AiAuthScriptGeneratorUnitTest {
         @Test
         void shouldMaskTextFieldValueEqualToRealPassword() {
             List<AiAuthInputElement> masked =
-                    generator.maskCredentialValues(
-                            List.of(element("text", PASSWORD)), USERNAME, PASSWORD);
+                    AiAuthScriptGenerator.maskCredentialValues(
+                            List.of(element("text", PASSWORD)),
+                            new CredentialMask(USERNAME, PASSWORD));
 
             assertThat(masked.get(0).value(), is(equalTo(AiAuthTurnPayload.PASSWORD_PLACEHOLDER)));
         }
 
         @Test
+        void shouldMaskCredentialsInTextFieldValueInAnyCase() {
+            List<AiAuthInputElement> masked =
+                    AiAuthScriptGenerator.maskCredentialValues(
+                            List.of(element("text", "x" + PASSWORD.toUpperCase() + "y")),
+                            new CredentialMask(USERNAME, PASSWORD));
+
+            assertThat(
+                    masked.get(0).value(),
+                    is(equalTo("x" + AiAuthTurnPayload.PASSWORD_PLACEHOLDER + "y")));
+        }
+
+        @Test
+        void shouldMaskCredentialsInLabelPlaceholderAndOptions() {
+            AiAuthInputElement element =
+                    new AiAuthInputElement(
+                            "select",
+                            null,
+                            USERNAME,
+                            USERNAME,
+                            "Account " + USERNAME,
+                            "e.g. " + USERNAME,
+                            null,
+                            List.of("Other", USERNAME, PASSWORD),
+                            true);
+
+            AiAuthInputElement masked =
+                    AiAuthScriptGenerator.maskCredentialValues(
+                                    List.of(element), new CredentialMask(USERNAME, PASSWORD))
+                            .get(0);
+
+            assertThat(masked.label(), is(equalTo("Account {{username}}")));
+            assertThat(masked.placeholder(), is(equalTo("e.g. {{username}}")));
+            assertThat(masked.options(), contains("Other", "{{username}}", "{{password}}"));
+            // Kept, for the selectors.
+            assertThat(masked.id(), is(equalTo(USERNAME)));
+            assertThat(masked.name(), is(equalTo(USERNAME)));
+            assertThat(masked.value(), is(nullValue()));
+        }
+
+        @Test
         void shouldNotMaskUnrelatedFieldValues() {
             List<AiAuthInputElement> masked =
-                    generator.maskCredentialValues(
-                            List.of(element("text", "Project1")), USERNAME, PASSWORD);
+                    AiAuthScriptGenerator.maskCredentialValues(
+                            List.of(element("text", "Project1")),
+                            new CredentialMask(USERNAME, PASSWORD));
 
             assertThat(masked.get(0).value(), is(equalTo("Project1")));
         }
@@ -139,8 +225,8 @@ class AiAuthScriptGeneratorUnitTest {
         @Test
         void shouldNotMaskNullValues() {
             List<AiAuthInputElement> masked =
-                    generator.maskCredentialValues(
-                            List.of(element("text", null)), USERNAME, PASSWORD);
+                    AiAuthScriptGenerator.maskCredentialValues(
+                            List.of(element("text", null)), new CredentialMask(USERNAME, PASSWORD));
 
             assertThat(masked.get(0).value(), nullValue());
         }
@@ -164,11 +250,50 @@ class AiAuthScriptGeneratorUnitTest {
             AiAuthAction action =
                     new AiAuthAction(AiAuthActionType.CLICK, List.of("#submit"), null);
 
-            AiAuthActionResult result = generator.executeAction(wd, action, USERNAME, PASSWORD);
+            AiAuthActionResult result =
+                    generator.performAction(wd, action, USERNAME, PASSWORD).result();
 
             verify(webElement).click();
             assertThat(result.success(), is(true));
             assertThat(result.usedSelector(), is(equalTo("#submit")));
+        }
+
+        @Test
+        void shouldFailWithFirstLineOfErrorWithCredentialsMasked() {
+            when(wd.findElements(By.cssSelector("#submit"))).thenReturn(List.of(webElement));
+            doThrow(
+                            new RuntimeException(
+                                    "element not interactable: "
+                                            + PASSWORD
+                                            + "\n  (Session info: chrome=1)\nBuild info: x"))
+                    .when(webElement)
+                    .click();
+            AiAuthAction action =
+                    new AiAuthAction(AiAuthActionType.CLICK, List.of("#submit"), null);
+
+            AiAuthActionResult result =
+                    generator.performAction(wd, action, USERNAME, PASSWORD).result();
+
+            assertThat(result.success(), is(false));
+            assertThat(
+                    result.error(),
+                    is(
+                            equalTo(
+                                    "element not interactable: "
+                                            + AiAuthTurnPayload.PASSWORD_PLACEHOLDER)));
+        }
+
+        @Test
+        void shouldFailWithExceptionNameIfErrorHasNoMessage() {
+            when(wd.findElements(By.cssSelector("#submit"))).thenReturn(List.of(webElement));
+            doThrow(new IllegalStateException()).when(webElement).click();
+            AiAuthAction action =
+                    new AiAuthAction(AiAuthActionType.CLICK, List.of("#submit"), null);
+
+            AiAuthActionResult result =
+                    generator.performAction(wd, action, USERNAME, PASSWORD).result();
+
+            assertThat(result.error(), is(equalTo("IllegalStateException")));
         }
 
         @Test
@@ -177,7 +302,8 @@ class AiAuthScriptGeneratorUnitTest {
             AiAuthAction action =
                     new AiAuthAction(AiAuthActionType.CLICK, List.of("#missing"), null);
 
-            AiAuthActionResult result = generator.executeAction(wd, action, USERNAME, PASSWORD);
+            AiAuthActionResult result =
+                    generator.performAction(wd, action, USERNAME, PASSWORD).result();
 
             assertThat(result.success(), is(false));
         }
@@ -191,11 +317,48 @@ class AiAuthScriptGeneratorUnitTest {
                             List.of("#password"),
                             AiAuthTurnPayload.PASSWORD_PLACEHOLDER);
 
-            AiAuthActionResult result = generator.executeAction(wd, action, USERNAME, PASSWORD);
+            AiAuthActionResult result =
+                    generator.performAction(wd, action, USERNAME, PASSWORD).result();
 
             verify(webElement).sendKeys(PASSWORD);
             assertThat(result.success(), is(true));
             assertThat(result.value(), is(equalTo(AiAuthTurnPayload.PASSWORD_PLACEHOLDER)));
+        }
+
+        @Test
+        void shouldSelectOptionWithRealCredential() {
+            when(wd.findElements(By.cssSelector("#account"))).thenReturn(List.of(webElement));
+            when(webElement.getTagName()).thenReturn("select");
+            when(webElement.isEnabled()).thenReturn(true);
+            // Visible, as Select checks.
+            when(webElement.getCssValue(any()))
+                    .thenAnswer(
+                            invocation ->
+                                    switch (invocation.getArgument(0, String.class)) {
+                                        case "visibility" -> "visible";
+                                        case "opacity" -> "1";
+                                        default -> "block";
+                                    });
+            when(webElement.findElements(any())).thenReturn(List.of());
+            AiAuthAction action =
+                    new AiAuthAction(
+                            AiAuthActionType.SELECT,
+                            List.of("#account"),
+                            AiAuthTurnPayload.USERNAME_PLACEHOLDER);
+
+            generator.performAction(wd, action, USERNAME, PASSWORD);
+
+            // The options are looked up with the real username, not the placeholder.
+            verify(webElement, atLeastOnce())
+                    .findElements(argThat(by -> by.toString().contains(USERNAME)));
+            verify(webElement, never())
+                    .findElements(
+                            argThat(
+                                    by ->
+                                            by.toString()
+                                                    .contains(
+                                                            AiAuthTurnPayload
+                                                                    .USERNAME_PLACEHOLDER)));
         }
 
         @Test
@@ -207,7 +370,8 @@ class AiAuthScriptGeneratorUnitTest {
             AiAuthAction action =
                     new AiAuthAction(AiAuthActionType.SELECT, List.of("#domain"), "Project1");
 
-            AiAuthActionResult result = generator.executeAction(wd, action, USERNAME, PASSWORD);
+            AiAuthActionResult result =
+                    generator.performAction(wd, action, USERNAME, PASSWORD).result();
 
             assertThat(result.success(), is(false));
         }
@@ -216,7 +380,8 @@ class AiAuthScriptGeneratorUnitTest {
         void shouldWaitForGivenSeconds() {
             AiAuthAction action = new AiAuthAction(AiAuthActionType.WAIT, null, "0");
 
-            AiAuthActionResult result = generator.executeAction(wd, action, USERNAME, PASSWORD);
+            AiAuthActionResult result =
+                    generator.performAction(wd, action, USERNAME, PASSWORD).result();
 
             assertThat(result.success(), is(true));
         }
@@ -225,7 +390,8 @@ class AiAuthScriptGeneratorUnitTest {
         void shouldFailOnInvalidWaitValue() {
             AiAuthAction action = new AiAuthAction(AiAuthActionType.WAIT, null, "not-a-number");
 
-            AiAuthActionResult result = generator.executeAction(wd, action, USERNAME, PASSWORD);
+            AiAuthActionResult result =
+                    generator.performAction(wd, action, USERNAME, PASSWORD).result();
 
             assertThat(result.success(), is(false));
         }
@@ -238,7 +404,8 @@ class AiAuthScriptGeneratorUnitTest {
                             null,
                             String.valueOf(AiAuthScriptGenerator.MAX_WAIT_SECONDS));
 
-            AiAuthActionResult result = generator.executeAction(wd, action, USERNAME, PASSWORD);
+            AiAuthActionResult result =
+                    generator.performAction(wd, action, USERNAME, PASSWORD).result();
 
             assertThat(result.success(), is(true));
         }
@@ -253,7 +420,8 @@ class AiAuthScriptGeneratorUnitTest {
                             null,
                             String.valueOf(AiAuthScriptGenerator.MAX_WAIT_SECONDS + 1));
 
-            AiAuthActionResult result = generator.executeAction(wd, action, USERNAME, PASSWORD);
+            AiAuthActionResult result =
+                    generator.performAction(wd, action, USERNAME, PASSWORD).result();
 
             assertThat(result.success(), is(false));
         }
@@ -264,7 +432,8 @@ class AiAuthScriptGeneratorUnitTest {
                     new AiAuthAction(
                             AiAuthActionType.WAIT, null, String.valueOf(Integer.MAX_VALUE));
 
-            AiAuthActionResult result = generator.executeAction(wd, action, USERNAME, PASSWORD);
+            AiAuthActionResult result =
+                    generator.performAction(wd, action, USERNAME, PASSWORD).result();
 
             assertThat(result.success(), is(false));
         }
@@ -273,7 +442,8 @@ class AiAuthScriptGeneratorUnitTest {
         void shouldFailWhenWaitIsNegative() {
             AiAuthAction action = new AiAuthAction(AiAuthActionType.WAIT, null, "-1");
 
-            AiAuthActionResult result = generator.executeAction(wd, action, USERNAME, PASSWORD);
+            AiAuthActionResult result =
+                    generator.performAction(wd, action, USERNAME, PASSWORD).result();
 
             assertThat(result.success(), is(false));
         }
@@ -310,7 +480,8 @@ class AiAuthScriptGeneratorUnitTest {
                                     "this is not json"))
                     .willReturn("Unparseable LLM response: this is not json");
             LlmChatTabPanel chatTab = mock(LlmChatTabPanel.class);
-            AiAuthScriptGenerator withChatTab = new AiAuthScriptGenerator(config, llm, chatTab);
+            AiAuthScriptGenerator withChatTab =
+                    new AiAuthScriptGenerator(config, llm, chatTab, diags, capture);
             stubLlmResponse("this is not json");
 
             withChatTab.run(wd, USERNAME, PASSWORD);
@@ -362,6 +533,191 @@ class AiAuthScriptGeneratorUnitTest {
 
             assertThat(result.success(), is(false));
             assertThat(result.finalState(), is(AiAuthState.FAILURE));
+        }
+
+        @Test
+        void shouldRecordTurnStepWithLlmExchange() throws Exception {
+            stubLlmResponse(SUCCESS_RESPONSE);
+
+            generator.run(wd, USERNAME, PASSWORD);
+
+            HttpMessage msg = recordedLlmExchange();
+            assertThat(msg.getRequestHeader().getURI().toString(), is(equalTo(PROVIDER_URL)));
+            assertThat(msg.getRequestHeader().getHeader("X-ZAP-LLM-Turn"), is(equalTo("1")));
+            assertThat(msg.getRequestBody().toString(), startsWith("=== SYSTEM ===\n"));
+            assertThat(msg.getRequestBody().toString(), containsString("http://localhost/login"));
+            assertThat(msg.getResponseHeader().getStatusCode(), is(equalTo(200)));
+            assertThat(msg.getResponseBody().toString(), containsString("Logged in"));
+            assertThat(
+                    msg.getResponseHeader().getHeader("X-ZAP-LLM-State"), is(equalTo("SUCCESS")));
+            assertThat(msg.getResponseHeader().getHeader("X-ZAP-LLM-Parse-Error"), is(nullValue()));
+            verify(diags).recordStep(eq(wd), any(), isNull());
+            verify(diags, never()).recordErrorStep(any());
+        }
+
+        @Test
+        void shouldNotRecordLlmExchangeIfNotRecordingMessages() throws Exception {
+            given(diags.isRecordingMessages()).willReturn(false);
+            stubLlmResponse(SUCCESS_RESPONSE);
+
+            generator.run(wd, USERNAME, PASSWORD);
+
+            verify(diags, never()).recordMessage(any(), anyInt());
+            verify(diags).recordStep(eq(wd), any(), isNull());
+        }
+
+        @Test
+        void shouldRecordStepWithElementAfterEveryAction() throws Exception {
+            WebElement button = mock(WebElement.class);
+            when(wd.findElements(By.cssSelector("#login"))).thenReturn(List.of(button));
+            ChatResponse inProgress =
+                    chatResponse(
+                            """
+                            { "state": "IN_PROGRESS", "reasoning": "Click",
+                              "actions": [
+                                { "type": "CLICK", "selectors": ["#login"] },
+                                { "type": "CLICK", "selectors": ["#missing"] }
+                              ],
+                              "successIndicator": null }
+                            """);
+            ChatResponse success = chatResponse(SUCCESS_RESPONSE);
+            given(llm.chat(any(ChatRequest.class))).willReturn(inProgress, success);
+
+            generator.run(wd, USERNAME, PASSWORD);
+
+            // The 2 turns and the failed action.
+            verify(diags, times(3)).recordStep(eq(wd), any(), isNull());
+            verify(diags).recordStep(eq(wd), any(), eq(button));
+            verify(diags, times(2))
+                    .recordMessage(any(), eq(InitiatorHistoryType.LLM_EXCHANGE_INITIATOR));
+        }
+
+        @Test
+        void shouldContinueIfRecordingStepFails() throws Exception {
+            willThrow(new UnhandledAlertException("Alert shown"))
+                    .given(diags)
+                    .recordStep(any(WebDriver.class), any(), any());
+            stubLlmResponse(SUCCESS_RESPONSE);
+
+            AiAuthResult result = generator.run(wd, USERNAME, PASSWORD);
+
+            assertThat(result.success(), is(true));
+        }
+
+        @Test
+        void shouldRecordErrorStepWithLlmExchangeWhenCallFails() throws Exception {
+            given(llm.chat(any(ChatRequest.class))).willThrow(new RuntimeException("boom"));
+
+            generator.run(wd, USERNAME, PASSWORD);
+
+            HttpMessage msg = recordedLlmExchange();
+            assertThat(msg.getResponseHeader().getStatusCode(), is(equalTo(999)));
+            assertThat(
+                    msg.getResponseBody().toString(),
+                    is(equalTo("java.lang.RuntimeException: boom")));
+            verify(diags).recordErrorStep(wd);
+            verify(diags, never()).recordStep(eq(wd), any(), any());
+        }
+
+        @Test
+        void shouldRecordErrorStepWithLlmExchangeWhenReplyNotParseable() throws Exception {
+            stubLlmResponse("this is not json");
+
+            generator.run(wd, USERNAME, PASSWORD);
+
+            HttpMessage msg = recordedLlmExchange();
+            assertThat(msg.getResponseBody().toString(), is(equalTo("this is not json")));
+            assertThat(
+                    msg.getResponseHeader().getHeader("X-ZAP-LLM-Parse-Error"), is(notNullValue()));
+            assertThat(msg.getResponseHeader().getHeader("X-ZAP-LLM-State"), is(nullValue()));
+            verify(diags).recordErrorStep(wd);
+        }
+
+        @Test
+        void shouldNotSendCredentialsShownInPageToLlm() throws Exception {
+            when(wd.getCurrentUrl()).thenReturn("http://localhost/home?user=" + USERNAME);
+            when(wd.getTitle()).thenReturn("Welcome " + USERNAME);
+            when(wd.executeScript(AiAuthScriptGenerator.PAGE_TEXT_JS))
+                    .thenReturn("Logged in as " + USERNAME);
+            config.setHint("The password is " + PASSWORD);
+            stubLlmResponse(SUCCESS_RESPONSE);
+
+            generator.run(wd, USERNAME, PASSWORD);
+
+            String sent = sentUserPrompt();
+            assertThat(sent, not(containsString(USERNAME)));
+            assertThat(sent, not(containsString(PASSWORD)));
+            assertThat(sent, containsString(AiAuthTurnPayload.USERNAME_PLACEHOLDER));
+            assertThat(sent, containsString(AiAuthTurnPayload.PASSWORD_PLACEHOLDER));
+        }
+
+        @Test
+        void shouldRecordPromptExactlyAsSent() throws Exception {
+            stubLlmResponse(SUCCESS_RESPONSE);
+
+            generator.run(wd, USERNAME, PASSWORD);
+
+            assertThat(
+                    recordedLlmExchange().getRequestBody().toString(),
+                    containsString("=== USER ===\n" + sentUserPrompt()));
+        }
+
+        @Test
+        void shouldRecordMessagesAsCapturedIncludingChatMemory() throws Exception {
+            ChatResponse response = chatResponse(SUCCESS_RESPONSE);
+            given(llm.chat(any(ChatRequest.class)))
+                    .willAnswer(
+                            invocation -> {
+                                ChatRequest request = invocation.getArgument(0);
+                                List<ChatMessage> sent = new ArrayList<>();
+                                sent.add(UserMessage.from("Earlier prompt"));
+                                sent.add(AiMessage.from("Earlier reply"));
+                                sent.addAll(request.messages());
+                                capture.onRequest(
+                                        ChatModelRequestContext.builder()
+                                                .chatRequest(
+                                                        ChatRequest.builder()
+                                                                .messages(sent)
+                                                                .build())
+                                                .modelProvider(ModelProvider.OTHER)
+                                                .attributes(new HashMap<>())
+                                                .build());
+                                return response;
+                            });
+
+            generator.run(wd, USERNAME, PASSWORD);
+
+            assertThat(
+                    recordedLlmExchange().getRequestBody().toString(),
+                    startsWith(
+                            "=== USER ===\nEarlier prompt\n=== AI ===\nEarlier reply\n"
+                                    + "=== SYSTEM ===\n"));
+        }
+
+        @Test
+        void shouldNotFailIfRecordingLlmExchangeFails() throws Exception {
+            stubLlmResponse(SUCCESS_RESPONSE);
+            doThrow(new RuntimeException("diags failure"))
+                    .when(diags)
+                    .recordMessage(any(), anyInt());
+
+            AiAuthResult result = generator.run(wd, USERNAME, PASSWORD);
+
+            assertThat(result.success(), is(true));
+        }
+
+        private String sentUserPrompt() {
+            ArgumentCaptor<ChatRequest> captor = ArgumentCaptor.forClass(ChatRequest.class);
+            verify(llm).chat(captor.capture());
+            return ((UserMessage) captor.getValue().messages().get(1)).singleText();
+        }
+
+        private HttpMessage recordedLlmExchange() {
+            ArgumentCaptor<HttpMessage> captor = ArgumentCaptor.forClass(HttpMessage.class);
+            verify(diags)
+                    .recordMessage(
+                            captor.capture(), eq(InitiatorHistoryType.LLM_EXCHANGE_INITIATOR));
+            return captor.getValue();
         }
     }
 

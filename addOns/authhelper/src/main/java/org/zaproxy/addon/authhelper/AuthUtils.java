@@ -1689,27 +1689,60 @@ public class AuthUtils {
      * browser landed on is checked instead, as the redirect will not include the logged in
      * indicator.
      *
+     * <p>While the verification is still to be auto-detected the login cannot be verified, which is
+     * not a failure: the authentication message was identified, so the login is notified as
+     * successful.
+     *
      * @param method the authentication method
      * @param user the user that logged in
      * @param authMsg the authentication message
      * @param lastPageMsg the last page the browser landed on, might be {@code null}
      * @param diags the diagnostics
-     * @return {@code true} if authenticated, {@code false} otherwise
+     * @return the result of the verification, never {@code null}
      */
-    public static boolean verifyAuthentication(
+    public static Verification verifyAuthentication(
             AuthenticationMethod method,
             User user,
             HttpMessage authMsg,
             HttpMessage lastPageMsg,
             AuthenticationDiagnostics diags) {
-        HttpMessage verifMsg =
-                getVerificationMessage(method.getAuthCheckingStrategy(), authMsg, lastPageMsg);
+        AuthCheckingStrategy strategy = method.getAuthCheckingStrategy();
+        if (AuthCheckingStrategy.AUTO_DETECT.equals(strategy)) {
+            diags.recordStep(
+                    authMsg,
+                    Constant.messages.getString("authhelper.auth.method.diags.steps.unverified"));
+            AuthenticationHelper.notifyOutputAuthSuccessful(authMsg);
+            user.getAuthenticationState().setLastAuthFailure("");
+            return Verification.NOT_VERIFIABLE;
+        }
+        HttpMessage verifMsg = getVerificationMessage(strategy, authMsg, lastPageMsg);
         return handleVerification(
-                diags.recordVerification(
-                        verifMsg, () -> method.isAuthenticated(verifMsg, user, true)),
-                authMsg,
-                user,
-                VERIFICATION_FAILED);
+                        diags.recordVerification(
+                                verifMsg, () -> method.isAuthenticated(verifMsg, user, true)),
+                        authMsg,
+                        user,
+                        VERIFICATION_FAILED)
+                ? Verification.VERIFIED
+                : Verification.FAILED;
+    }
+
+    /** The result of the verification of a login. */
+    public enum Verification {
+        /** The user was found to be authenticated. */
+        VERIFIED,
+        /** The user was found not to be authenticated. */
+        FAILED,
+        /** The login could not be verified, as the verification is still to be auto-detected. */
+        NOT_VERIFIABLE;
+
+        /**
+         * Tells whether the login is accepted, that is, it was not found to have failed.
+         *
+         * @return {@code true} if accepted, {@code false} otherwise.
+         */
+        public boolean isAccepted() {
+            return this != FAILED;
+        }
     }
 
     static HttpMessage getVerificationMessage(

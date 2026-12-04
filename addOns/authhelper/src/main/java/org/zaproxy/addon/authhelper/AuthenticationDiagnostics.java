@@ -80,6 +80,16 @@ public class AuthenticationDiagnostics implements AutoCloseable {
 
     private static final Logger LOGGER = LogManager.getLogger(AuthenticationDiagnostics.class);
 
+    /** The initiator of the messages whose initiator is not known. */
+    public static final int UNKNOWN_INITIATOR = -1;
+
+    /**
+     * The content type of the synthetic messages, plain text rather than JSON, so the authhelper
+     * passive scan rules (which also scan authentication messages) do not parse them, for example
+     * the credential placeholders of LLM prompts, as a login.
+     */
+    public static final String TEXT_PLAIN_CONTENT_TYPE = "text/plain; charset=UTF-8";
+
     private static final List<DiagnosticDataProvider> diagnosticDataProviders =
             Collections.synchronizedList(new ArrayList<>());
 
@@ -210,7 +220,7 @@ return getSelector(arguments[0], document)
 
     private Diagnostic diagnostic;
     private HttpSenderListener listener;
-    private DiagnosticStep currentStep;
+    private volatile DiagnosticStep currentStep;
     private DiagnosticStep errorStep;
     private ScriptKey elementSelectorScriptKey;
     private boolean interrupted;
@@ -346,50 +356,110 @@ return getSelector(arguments[0], document)
      * Sets a synthetic response on the given message describing the given failure, so the reason
      * the request has no real response is recorded along with it.
      */
-    private static void setFailureResponse(HttpMessage msg, IOException cause) {
-        // 999 marks 'no response received', there being no real HTTP status code for a failed
-        // send.
-        String statusCode = "999";
-        String reasonPhrase = "No Response";
+    private static void setFailureResponse(HttpMessage msg, Exception cause) {
         StringBuilder message = new StringBuilder();
         if (cause instanceof ZapSocketTimeoutException timeoutException) {
             message.append("Read timeout (").append(timeoutException.getTimeout()).append("s): ");
         }
         message.append(cause);
+        setFailureResponse(msg, message.toString());
+    }
 
+    /**
+     * Sets a synthetic response on the given message describing why it has no real response.
+     *
+     * @param msg the message.
+     * @param reason the reason, for example the error that prevented the response.
+     */
+    public static void setFailureResponse(HttpMessage msg, String reason) {
+        // 999 marks 'no response received', there being no real HTTP status code for a failed
+        // send.
+        String statusCode = "999";
+        String reasonPhrase = "No Response";
         try {
             HttpResponseHeader responseHeader =
                     new HttpResponseHeader(
                             HttpHeader.HTTP11 + " " + statusCode + " " + reasonPhrase);
-            responseHeader.setHeader(HttpHeader.CONTENT_TYPE, "text/plain; charset=UTF-8");
-            responseHeader.setHeader(
-                    HttpHeader.CONTENT_LENGTH,
-                    Integer.toString(message.toString().getBytes(StandardCharsets.UTF_8).length));
+            responseHeader.setHeader(HttpHeader.CONTENT_TYPE, TEXT_PLAIN_CONTENT_TYPE);
             msg.setResponseHeader(responseHeader);
-            msg.setResponseBody(message.toString());
+            setResponseBody(msg, reason);
         } catch (HttpMalformedHeaderException e) {
             LOGGER.warn("Failed to create failure response header:", e);
         }
     }
 
+    /**
+     * Sets the given body in the response of the given message, along with its length.
+     *
+     * @param msg the message.
+     * @param body the body.
+     */
+    public static void setResponseBody(HttpMessage msg, String body) {
+        msg.getResponseHeader()
+                .setHeader(
+                        HttpHeader.CONTENT_LENGTH,
+                        Integer.toString(body.getBytes(StandardCharsets.UTF_8).length));
+        msg.setResponseBody(body);
+    }
+
+    /**
+     * Tells whether or not messages are being recorded, that is, the diagnostics are enabled and
+     * not just retained on failure.
+     *
+     * @return {@code true} if messages are being recorded, {@code false} otherwise
+     */
+    public boolean isRecordingMessages() {
+        return enabled && !failureOnly;
+    }
+
+    /**
+     * Records the given message in the current step, for example a synthetic message of an exchange
+     * with an LLM.
+     *
+     * <p>Like other messages, it is not recorded if only the failure essentials are being kept.
+     *
+     * @param msg the message.
+     * @param initiator the initiator of the message.
+     */
+    public void recordMessage(HttpMessage msg, int initiator) {
+        if (isRecordingMessages()) {
+            addMessageToStep(msg, initiator);
+        }
+    }
+
+    /**
+     * Sets the script used for the authentication, for example one generated during it.
+     *
+     * @param script the script.
+     */
+    public void setScript(String script) {
+        if (enabled) {
+            diagnostic.setScript(script);
+        }
+    }
+
     private void addMessageToStep(HttpMessage msg) {
-        addMessageToStep(msg, 0);
+        addMessageToStep(msg, UNKNOWN_INITIATOR);
     }
 
     private void addMessageToStep(HttpMessage msg, int initiator) {
         try {
+            DiagnosticStep step = currentStep;
             HistoryReference ref =
                     new HistoryReference(
                             Model.getSingleton().getSession(),
                             HistoryReference.TYPE_AUTHENTICATION,
                             msg);
 
+            List<DiagnosticMessage> msgs = step.getMessages();
             DiagnosticMessage message = new DiagnosticMessage();
             message.setCreateTimestamp(Instant.now());
-            message.setStep(currentStep);
+            message.setStep(step);
             message.setMessageId(ref.getHistoryId());
             message.setInitiator(initiator);
-            currentStep.getMessages().add(message);
+            synchronized (msgs) {
+                msgs.add(message);
+            }
         } catch (HttpMalformedHeaderException | DatabaseException e) {
             LOGGER.warn("Failed to persist message:", e);
         }
