@@ -448,22 +448,8 @@ public class BrowserBasedAuthenticationMethodType extends AuthenticationMethodTy
 
                     AuthUtils.checkLoginLinkVerification(httpSender, user, loginPageUrl);
 
-                    if (this.isAuthenticated(authMsg, user, true)) {
-                        diags.recordStep(
-                                authMsg,
-                                Constant.messages.getString(
-                                        "authhelper.auth.method.diags.steps.authenticated"));
-                        // Let the user know it worked
-                        AuthenticationHelper.notifyOutputAuthSuccessful(authMsg);
-                        user.getAuthenticationState().setLastAuthFailure("");
-                    } else {
-                        diags.recordStep(
-                                authMsg,
-                                Constant.messages.getString(
-                                        "authhelper.auth.method.diags.steps.unauthenticated"));
-                        // Let the user know it failed
-                        AuthenticationHelper.notifyOutputAuthFailure(authMsg);
-                    }
+                    AuthUtils.verifyAuthentication(
+                            this, user, authMsg, handler.getLastPageMsg(), diags);
                     return session;
                 }
 

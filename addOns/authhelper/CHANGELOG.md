@@ -4,11 +4,18 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Added
+- Diagnostics for AI Assisted Authentication, including screenshots of each page and action, and the LLM prompts and replies.
+
 ### Changed
 - Log when authenticating in existing browsers in Browser and Client Script Based Authentication.
+- AI Assisted Authentication now logs in with the generated script straight away, which checks that the script works and provides the session.
 
 ### Fixed
 - Detect authentication, session management, and verification requests from the Client Spider (Issue 9523).
+- Client Script Authentication did not use the credentials to identify the authentication request, so in multi-step logins the first step could be used instead.
+- Browser and Client Script Based Authentication could not verify logins whose authentication request redirects, when verifying the responses.
+- The Authentication Report gave "No successful browser logins" as a failure reason for Client Script Authentication instead of Browser Based Authentication.
 
 ## [0.44.0] - 2026-11-03
 ### Added

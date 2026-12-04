@@ -31,6 +31,8 @@ import java.util.Objects;
 import java.util.function.Supplier;
 import javax.jdo.PersistenceManager;
 import javax.jdo.Transaction;
+import org.apache.commons.httpclient.URI;
+import org.apache.commons.httpclient.URIException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.openqa.selenium.By;
@@ -48,6 +50,7 @@ import org.parosproxy.paros.model.Model;
 import org.parosproxy.paros.network.HttpHeader;
 import org.parosproxy.paros.network.HttpMalformedHeaderException;
 import org.parosproxy.paros.network.HttpMessage;
+import org.parosproxy.paros.network.HttpRequestHeader;
 import org.parosproxy.paros.network.HttpResponseHeader;
 import org.parosproxy.paros.network.HttpSender;
 import org.zaproxy.addon.authhelper.internal.db.Diagnostic;
@@ -75,6 +78,25 @@ import org.zaproxy.zest.core.v1.ZestStatement;
 public class AuthenticationDiagnostics implements AutoCloseable {
 
     private static final Logger LOGGER = LogManager.getLogger(AuthenticationDiagnostics.class);
+
+    /**
+     * The initiator of the synthetic messages that record the exchanges with an LLM, chosen to not
+     * clash with the {@link HttpSender} initiators.
+     */
+    public static final int LLM_EXCHANGE_INITIATOR = 1000;
+
+    static final String LLM_EXCHANGE_URL = "https://llm.invalid/authhelper/ai-auth/turn/";
+    static final String HEADER_SYNTHETIC = "X-ZAP-Synthetic";
+    static final String HEADER_SYNTHETIC_LLM_VALUE = "llm-exchange";
+    static final String HEADER_LLM_MODEL = "X-ZAP-LLM-Model";
+    static final String HEADER_LLM_INPUT_TOKENS = "X-ZAP-LLM-Input-Tokens";
+    static final String HEADER_LLM_OUTPUT_TOKENS = "X-ZAP-LLM-Output-Tokens";
+    static final String HEADER_LLM_STATE = "X-ZAP-LLM-State";
+    static final String HEADER_LLM_PARSE_ERROR = "X-ZAP-LLM-Parse-Error";
+
+    // Plain text, rather than JSON, so the authhelper passive scan rules (which also scan
+    // authentication messages) do not parse the prompt's credential placeholders as a login.
+    private static final String TEXT_PLAIN_CONTENT_TYPE = "text/plain; charset=UTF-8";
 
     private static final List<DiagnosticDataProvider> diagnosticDataProviders =
             Collections.synchronizedList(new ArrayList<>());
@@ -342,7 +364,7 @@ return getSelector(arguments[0], document)
      * Sets a synthetic response on the given message describing the given failure, so the reason
      * the request has no real response is recorded along with it.
      */
-    private static void setFailureResponse(HttpMessage msg, IOException cause) {
+    private static void setFailureResponse(HttpMessage msg, Exception cause) {
         // 999 marks 'no response received', there being no real HTTP status code for a failed
         // send.
         String statusCode = "999";
@@ -357,14 +379,114 @@ return getSelector(arguments[0], document)
             HttpResponseHeader responseHeader =
                     new HttpResponseHeader(
                             HttpHeader.HTTP11 + " " + statusCode + " " + reasonPhrase);
-            responseHeader.setHeader(HttpHeader.CONTENT_TYPE, "text/plain; charset=UTF-8");
-            responseHeader.setHeader(
-                    HttpHeader.CONTENT_LENGTH,
-                    Integer.toString(message.toString().getBytes(StandardCharsets.UTF_8).length));
+            responseHeader.setHeader(HttpHeader.CONTENT_TYPE, TEXT_PLAIN_CONTENT_TYPE);
             msg.setResponseHeader(responseHeader);
-            msg.setResponseBody(message.toString());
+            setResponseBody(msg, message.toString());
         } catch (HttpMalformedHeaderException e) {
             LOGGER.warn("Failed to create failure response header:", e);
+        }
+    }
+
+    private static void setResponseBody(HttpMessage msg, String body) {
+        msg.getResponseHeader()
+                .setHeader(
+                        HttpHeader.CONTENT_LENGTH,
+                        Integer.toString(body.getBytes(StandardCharsets.UTF_8).length));
+        msg.setResponseBody(body);
+    }
+
+    /**
+     * Records the given exchange with an LLM as a synthetic message of the current step.
+     *
+     * <p>Like other messages, it is not recorded if only the failure essentials are being kept.
+     *
+     * @param data the data of the exchange.
+     */
+    /**
+     * Tells whether or not messages are being recorded, that is, the diagnostics are enabled and
+     * not just retained on failure.
+     *
+     * @return {@code true} if messages are being recorded, {@code false} otherwise
+     */
+    public boolean isRecordingMessages() {
+        return enabled && !failureOnly;
+    }
+
+    public void recordLlmExchange(LlmExchangeData data) {
+        if (!isRecordingMessages()) {
+            return;
+        }
+        try {
+            addMessageToStep(createLlmExchangeMessage(data), LLM_EXCHANGE_INITIATOR);
+        } catch (HttpMalformedHeaderException | URIException e) {
+            LOGGER.warn("Failed to create the LLM exchange message:", e);
+        }
+    }
+
+    /**
+     * Creates a synthetic message representing the given exchange with an LLM: the prompts in the
+     * request body and the raw reply (or the call failure) in the response body.
+     */
+    static HttpMessage createLlmExchangeMessage(LlmExchangeData data)
+            throws HttpMalformedHeaderException, URIException {
+        HttpRequestHeader requestHeader =
+                new HttpRequestHeader(
+                        HttpRequestHeader.POST,
+                        new URI(LLM_EXCHANGE_URL + data.turn(), true),
+                        HttpHeader.HTTP11);
+        requestHeader.setHeader(HttpHeader.CONTENT_TYPE, TEXT_PLAIN_CONTENT_TYPE);
+        requestHeader.setHeader(HEADER_SYNTHETIC, HEADER_SYNTHETIC_LLM_VALUE);
+        setHeaderIfPresent(requestHeader, HEADER_LLM_MODEL, data.model());
+
+        String requestBody =
+                "=== SYSTEM ===\n"
+                        + Objects.toString(data.systemPrompt(), "")
+                        + "\n=== USER ===\n"
+                        + Objects.toString(data.userPrompt(), "");
+        requestHeader.setContentLength(requestBody.getBytes(StandardCharsets.UTF_8).length);
+
+        HttpMessage msg = new HttpMessage(requestHeader);
+        msg.setRequestBody(requestBody);
+        msg.setTimeSentMillis(data.start().toEpochMilli());
+        msg.setTimeElapsedMillis((int) data.duration().toMillis());
+
+        if (data.callError() != null) {
+            setFailureResponse(msg, data.callError());
+            return msg;
+        }
+
+        HttpResponseHeader responseHeader = new HttpResponseHeader(HttpHeader.HTTP11 + " 200 OK");
+        responseHeader.setHeader(HttpHeader.CONTENT_TYPE, TEXT_PLAIN_CONTENT_TYPE);
+        setHeaderIfPresent(responseHeader, HEADER_LLM_INPUT_TOKENS, data.inputTokens());
+        setHeaderIfPresent(responseHeader, HEADER_LLM_OUTPUT_TOKENS, data.outputTokens());
+        setHeaderIfPresent(responseHeader, HEADER_LLM_STATE, data.state());
+        setHeaderIfPresent(responseHeader, HEADER_LLM_PARSE_ERROR, data.parseError());
+        msg.setResponseHeader(responseHeader);
+        setResponseBody(msg, Objects.toString(data.reply(), ""));
+        return msg;
+    }
+
+    private static void setHeaderIfPresent(HttpHeader header, String name, Object value) {
+        if (value != null) {
+            // Header values must be on a single line.
+            header.setHeader(name, value.toString().replaceAll("[\\r\\n]+", " "));
+        }
+    }
+
+    /** Tells whether the given message is a synthetic message recording an exchange with an LLM. */
+    public static boolean isLlmExchangeMessage(HttpMessage msg) {
+        return HEADER_SYNTHETIC_LLM_VALUE.equals(
+                msg.getRequestHeader().getHeader(HEADER_SYNTHETIC));
+    }
+
+    /**
+     * Sets the script used for the authentication, for example one generated during it.
+     *
+     * @param script the script.
+     */
+    public void setScript(String script) {
+        if (enabled) {
+            diagnostic.setScript(script);
         }
     }
 
@@ -372,7 +494,8 @@ return getSelector(arguments[0], document)
         addMessageToStep(msg, 0);
     }
 
-    private void addMessageToStep(HttpMessage msg, int initiator) {
+    // Synchronised, as messages are added from the proxy threads while the steps are created.
+    private synchronized void addMessageToStep(HttpMessage msg, int initiator) {
         try {
             HistoryReference ref =
                     new HistoryReference(
@@ -431,7 +554,7 @@ return getSelector(arguments[0], document)
         }
     }
 
-    private void createStep() {
+    private synchronized void createStep() {
         if (currentStep != null) {
             currentStep.setDiagnostic(diagnostic);
             diagnostic.getSteps().add(currentStep);

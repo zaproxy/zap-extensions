@@ -44,6 +44,8 @@ import org.zaproxy.addon.authhelper.SessionManagementRequestDetails;
 import org.zaproxy.addon.authhelper.SessionToken;
 import org.zaproxy.addon.network.server.HttpMessageHandler;
 import org.zaproxy.addon.network.server.HttpMessageHandlerContext;
+import org.zaproxy.zap.authentication.AuthenticationCredentials;
+import org.zaproxy.zap.authentication.GenericAuthenticationCredentials;
 import org.zaproxy.zap.authentication.UsernamePasswordAuthenticationCredentials;
 import org.zaproxy.zap.model.SessionStructure;
 import org.zaproxy.zap.users.User;
@@ -55,26 +57,63 @@ public final class ClientSideHandler implements HttpMessageHandler {
 
     private static Pattern KV_PAIR_PATTERN = Pattern.compile("\\{%([^:]+):([^%]+)%}");
 
+    /** The name of the username parameter of generic credentials, as used by Client Scripts. */
+    static final String CREDENTIALS_PARAM_USERNAME = "username";
+
+    /** The name of the password parameter of generic credentials, as used by Client Scripts. */
+    static final String CREDENTIALS_PARAM_PASSWORD = "password";
+
     private final User user;
-    private UsernamePasswordAuthenticationCredentials authCreds;
     private AuthRequestDetails authReq;
+    private volatile HttpMessage lastPageMsg;
     private int firstHrefId;
 
     @Setter private HistoryProvider historyProvider = ExtensionAuthhelper.getHistoryProvider();
 
     public ClientSideHandler(User user) {
         this.user = user;
-        if (user.getAuthenticationCredentials()
-                instanceof UsernamePasswordAuthenticationCredentials authCred) {
-            this.authCreds = authCred;
+    }
+
+    private record Credentials(String username, String password) {}
+
+    /** Gets the user's credentials, every time as they can be changed. */
+    private Credentials getCredentials() {
+        AuthenticationCredentials creds = user.getAuthenticationCredentials();
+        if (creds instanceof UsernamePasswordAuthenticationCredentials upCreds) {
+            return new Credentials(upCreds.getUsername(), upCreds.getPassword());
         }
+        if (creds instanceof GenericAuthenticationCredentials genericCreds) {
+            return new Credentials(
+                    genericCreds.getParam(CREDENTIALS_PARAM_USERNAME),
+                    genericCreds.getParam(CREDENTIALS_PARAM_PASSWORD));
+        }
+        return new Credentials(null, null);
+    }
+
+    /**
+     * Gets the user this handler was created for.
+     *
+     * @return the user
+     */
+    public User getUser() {
+        return user;
     }
 
     private boolean isPost(HttpMessage msg) {
         return HttpRequestHeader.POST.equals(msg.getRequestHeader().getMethod());
     }
 
-    private boolean containsMaybeEncodedString(String contents, String testStr) {
+    private static boolean containsCredential(String contents, String credential) {
+        return StringUtils.isNotEmpty(credential)
+                && containsMaybeEncodedString(contents, credential);
+    }
+
+    private static boolean isPage(HttpMessage msg) {
+        return HttpStatusCode.isSuccess(msg.getResponseHeader().getStatusCode())
+                && msg.getResponseHeader().isHtml();
+    }
+
+    private static boolean containsMaybeEncodedString(String contents, String testStr) {
         return contents.contains(testStr)
                 || contents.contains(ExtensionAuthhelper.urlEncode(testStr));
     }
@@ -93,12 +132,10 @@ public final class ClientSideHandler implements HttpMessageHandler {
 
         if (!user.getContext().isIncluded(msg.getRequestHeader().getURI().toString())) {
             String reqBody = msg.getRequestBody().toString();
+            Credentials creds = getCredentials();
             if (isPost(msg)
-                    && authCreds != null
-                    && StringUtils.isNotEmpty(authCreds.getUsername())
-                    && StringUtils.isNotEmpty(authCreds.getPassword())
-                    && containsMaybeEncodedString(reqBody, authCreds.getUsername())
-                    && containsMaybeEncodedString(reqBody, authCreds.getPassword())
+                    && containsCredential(reqBody, creds.username())
+                    && containsCredential(reqBody, creds.password())
                     && AuthUtils.getSessionManagementDetailsForContext(user.getContext().getId())
                             != null
                     && !AuthUtils.isAuthProvider(msg)) {
@@ -135,7 +172,7 @@ public final class ClientSideHandler implements HttpMessageHandler {
                     "Found better auth candidate {} {}",
                     msg.getRequestHeader().getMethod(),
                     msg.getRequestHeader().getURI());
-            authReq = candidate;
+            setAuthReq(candidate);
         }
 
         Set<SessionToken> reqSessionTokens = AuthUtils.getRequestSessionTokens(msg, headerConfigs);
@@ -165,10 +202,19 @@ public final class ClientSideHandler implements HttpMessageHandler {
                             "Found better auth candidate {} {}",
                             msg.getRequestHeader().getMethod(),
                             msg.getRequestHeader().getURI());
-                    authReq = candidate;
+                    setAuthReq(candidate);
                 }
             }
         }
+        if (isPage(msg)) {
+            lastPageMsg = msg;
+        }
+    }
+
+    private void setAuthReq(AuthRequestDetails authReq) {
+        this.authReq = authReq;
+        // Only the pages after the authentication request are relevant
+        lastPageMsg = null;
     }
 
     protected AuthRequestDetails getAuthReqDetails() {
@@ -182,8 +228,19 @@ public final class ClientSideHandler implements HttpMessageHandler {
         return null;
     }
 
+    /**
+     * Gets the last successful HTML response in the context since the authentication request,
+     * normally the page the browser ended up on after logging in.
+     *
+     * @return the message, or {@code null} if none
+     */
+    public HttpMessage getLastPageMsg() {
+        return lastPageMsg;
+    }
+
     public void resetAuthMsg() {
         this.authReq = null;
+        this.lastPageMsg = null;
         this.firstHrefId = 0;
     }
 
@@ -237,14 +294,13 @@ public final class ClientSideHandler implements HttpMessageHandler {
         public AuthRequestDetails(HttpMessage msg) {
             this.msg = msg;
             String body = msg.getRequestBody().toString();
+            Credentials creds = getCredentials();
             incUsername =
-                    authCreds != null
-                            && StringUtils.isNotBlank(authCreds.getUsername())
-                            && containsMaybeEncodedString(body, authCreds.getUsername());
+                    StringUtils.isNotBlank(creds.username())
+                            && containsCredential(body, creds.username());
             incPassword =
-                    authCreds != null
-                            && StringUtils.isNotBlank(authCreds.getPassword())
-                            && containsMaybeEncodedString(body, authCreds.getPassword());
+                    StringUtils.isNotBlank(creds.password())
+                            && containsCredential(body, creds.password());
         }
 
         /**

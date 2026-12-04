@@ -3,6 +3,8 @@
 # the wrong domain, using a mock LLM rule set provided by this add-on.
 # The home page is only served to authenticated users, so the request is redirected to the login page.
 # Needs a browser, and ZAP to be run in dev mode.
+# Records diagnostics and checks the generated auth report with ai-auth-report-check.js, which finds
+# the report next to the plan.
 env:
   contexts:
     - name: "ai-auth-wrong-domain"
@@ -16,6 +18,7 @@ env:
           loginPageUrl: "http://localhost:9091/auth/multi-step-auth/"
           hint: "The domain pulldown needs to be set to Project1"
           browserId: "firefox-headless"
+          diagnostics: true
         verification:
           method: "response"
           loggedInRegex: "\\QWelcome\\E"
@@ -54,3 +57,23 @@ jobs:
       - url: "http://localhost:9091/auth/multi-step-auth/home"
         method: "GET"
         responseCode: 302
+  - type: "report"
+    name: "auth report"
+    parameters:
+      template: "auth-report-json"
+      reportFile: "ai-auth-wrong-domain"
+  - type: "script"
+    name: "add check"
+    parameters:
+      action: "add"
+      type: "standalone"
+      engine: "ECMAScript : Graal.js"
+      name: "ai-auth-report-check"
+      file: "ai-auth-report-check.js"
+  - type: "script"
+    name: "check auth report"
+    parameters:
+      action: "run"
+      type: "standalone"
+      name: "ai-auth-report-check"
+      failureLevel: "error"

@@ -26,6 +26,7 @@ import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.nullValue;
 import static org.hamcrest.CoreMatchers.sameInstance;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -35,6 +36,7 @@ import static org.mockito.Mockito.when;
 
 import net.sf.json.JSONObject;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -47,13 +49,20 @@ import org.parosproxy.paros.db.RecordContext;
 import org.parosproxy.paros.extension.ExtensionLoader;
 import org.parosproxy.paros.model.Model;
 import org.parosproxy.paros.model.Session;
+import org.zaproxy.addon.authhelper.AuthUtils;
+import org.zaproxy.addon.authhelper.ClientScriptBasedAuthenticationMethodType.ClientScriptBasedAuthenticationMethod;
 import org.zaproxy.addon.authhelper.llm.AiAssistedAuthenticationMethodType.AiAssistedAuthenticationMethod;
 import org.zaproxy.addon.llm.ExtensionLlm;
 import org.zaproxy.zap.authentication.AuthenticationMethod;
 import org.zaproxy.zap.extension.api.ApiDynamicActionImplementor;
 import org.zaproxy.zap.extension.api.ApiResponse;
+import org.zaproxy.zap.extension.stats.InMemoryStats;
 import org.zaproxy.zap.model.Context;
+import org.zaproxy.zap.session.SessionManagementMethod;
+import org.zaproxy.zap.session.WebSession;
+import org.zaproxy.zap.users.User;
 import org.zaproxy.zap.utils.I18N;
+import org.zaproxy.zap.utils.Stats;
 import org.zaproxy.zap.utils.ZapXmlConfiguration;
 
 class AiAssistedAuthenticationMethodTypeUnitTest {
@@ -185,6 +194,7 @@ class AiAssistedAuthenticationMethodTypeUnitTest {
             original.setBrowserId("firefox");
             original.setLoginPageWait(10);
             original.setHint("The domain dropdown must be set to Project1");
+            original.setDiagnostics(true);
 
             AiAssistedAuthenticationMethod copy =
                     (AiAssistedAuthenticationMethod) original.duplicate();
@@ -194,6 +204,15 @@ class AiAssistedAuthenticationMethodTypeUnitTest {
             assertThat(copy.getBrowserId(), is(equalTo("firefox")));
             assertThat(copy.getLoginPageWait(), is(equalTo(10)));
             assertThat(copy.getHint(), is(equalTo("The domain dropdown must be set to Project1")));
+            assertThat(copy.isDiagnostics(), is(equalTo(true)));
+        }
+
+        @Test
+        void shouldNotRecordDiagnosticsByDefault() {
+            AiAssistedAuthenticationMethod method =
+                    new AiAssistedAuthenticationMethodType().createAuthenticationMethod(0);
+
+            assertThat(method.isDiagnostics(), is(equalTo(false)));
         }
     }
 
@@ -218,6 +237,7 @@ class AiAssistedAuthenticationMethodTypeUnitTest {
             params.put("browserId", "firefox");
             params.put("loginPageWait", "8");
             params.put("hint", "Select Project1 in the domain dropdown");
+            params.put("diagnostics", "true");
 
             api.handleAction(params);
 
@@ -228,6 +248,7 @@ class AiAssistedAuthenticationMethodTypeUnitTest {
             assertThat(ai.getBrowserId(), is(equalTo("firefox")));
             assertThat(ai.getLoginPageWait(), is(equalTo(8)));
             assertThat(ai.getHint(), is(equalTo("Select Project1 in the domain dropdown")));
+            assertThat(ai.isDiagnostics(), is(equalTo(true)));
         }
 
         @Test
@@ -257,6 +278,7 @@ class AiAssistedAuthenticationMethodTypeUnitTest {
                     is(equalTo(AiAssistedAuthenticationMethodType.DEFAULT_BROWSER_ID)));
             assertThat(ai.getLoginPageWait(), is(equalTo(5)));
             assertThat(ai.getHint(), is(equalTo("")));
+            assertThat(ai.isDiagnostics(), is(equalTo(false)));
         }
 
         @Test
@@ -267,12 +289,13 @@ class AiAssistedAuthenticationMethodTypeUnitTest {
             method.setBrowserId("firefox");
             method.setLoginPageWait(8);
             method.setHint("Select Project1 in the domain dropdown");
+            method.setDiagnostics(true);
 
             ApiResponse response = method.getApiResponseRepresentation();
 
             String expectedResponse =
                     """
-                    {"method":{"browserId":"firefox","loginPageWait":8,"hint":"Select Project1 in the domain dropdown","loginPageUrl":"https://www.example.com/login"}}""";
+                    {"method":{"browserId":"firefox","diagnostics":true,"loginPageWait":8,"hint":"Select Project1 in the domain dropdown","loginPageUrl":"https://www.example.com/login"}}""";
             assertThat(response.toJSON().toString(), is(equalTo(expectedResponse)));
         }
     }
@@ -398,6 +421,84 @@ class AiAssistedAuthenticationMethodTypeUnitTest {
                     is(equalTo(AiAssistedAuthenticationMethodType.DEFAULT_BROWSER_ID)));
             assertThat(method.getLoginPageWait(), is(equalTo(5)));
             assertThat(method.getHint(), is(equalTo("")));
+        }
+    }
+
+    @Nested
+    class AuthenticateWithScript {
+
+        private static final String LOGIN_PAGE_URL = "https://www.example.com/login";
+
+        private InMemoryStats stats;
+        private AiAssistedAuthenticationMethod method;
+        private ClientScriptBasedAuthenticationMethod clientMethod;
+        private SessionManagementMethod sessionManagementMethod;
+        private User user;
+
+        @BeforeEach
+        void setUp() {
+            stats = new InMemoryStats();
+            Stats.addListener(stats);
+            method = new AiAssistedAuthenticationMethodType().createAuthenticationMethod(0);
+            method.setLoginPageUrl(LOGIN_PAGE_URL);
+            clientMethod = mock(ClientScriptBasedAuthenticationMethod.class);
+            sessionManagementMethod = mock(SessionManagementMethod.class);
+            user = mock(User.class);
+        }
+
+        @AfterEach
+        void removeStats() {
+            Stats.removeListener(stats);
+        }
+
+        @Test
+        void shouldReturnSessionFromGeneratedScript() throws Exception {
+            // Given
+            WebSession session = mock(WebSession.class);
+            given(clientMethod.authenticate(eq(sessionManagementMethod), any(), eq(user)))
+                    .willReturn(session);
+            given(clientMethod.isLastLoginVerified()).willReturn(true);
+            // When
+            WebSession result =
+                    method.authenticateWithScript(clientMethod, sessionManagementMethod, user);
+            // Then
+            assertThat(result, is(sameInstance(session)));
+            assertThat(aiStat(AuthUtils.AUTH_AI_SUCCEEDED_STATS), is(equalTo(1L)));
+            assertThat(aiStat(AuthUtils.AUTH_AI_FAILED_STATS), is(nullValue()));
+        }
+
+        @Test
+        void shouldFailIfGeneratedScriptDoesNotLogIn() throws Exception {
+            // Given
+            WebSession emptySession = mock(WebSession.class);
+            given(sessionManagementMethod.createEmptyWebSession()).willReturn(emptySession);
+            // When
+            WebSession result =
+                    method.authenticateWithScript(clientMethod, sessionManagementMethod, user);
+            // Then
+            assertThat(result, is(sameInstance(emptySession)));
+            assertThat(aiStat(AuthUtils.AUTH_AI_SUCCEEDED_STATS), is(nullValue()));
+            assertThat(aiStat(AuthUtils.AUTH_AI_FAILED_STATS), is(equalTo(1L)));
+        }
+
+        @Test
+        void shouldFailIfGeneratedScriptLoginNotVerified() throws Exception {
+            // Given
+            given(clientMethod.authenticate(eq(sessionManagementMethod), any(), eq(user)))
+                    .willReturn(mock(WebSession.class));
+            WebSession emptySession = mock(WebSession.class);
+            given(sessionManagementMethod.createEmptyWebSession()).willReturn(emptySession);
+            // When
+            WebSession result =
+                    method.authenticateWithScript(clientMethod, sessionManagementMethod, user);
+            // Then
+            assertThat(result, is(sameInstance(emptySession)));
+            assertThat(aiStat(AuthUtils.AUTH_AI_SUCCEEDED_STATS), is(nullValue()));
+            assertThat(aiStat(AuthUtils.AUTH_AI_FAILED_STATS), is(equalTo(1L)));
+        }
+
+        private Long aiStat(String key) {
+            return stats.getStat("https://www.example.com", key);
         }
     }
 }
