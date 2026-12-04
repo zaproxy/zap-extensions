@@ -563,6 +563,45 @@ tasks.register("deployMandatoryAddOns") {
     }
 }
 
+tasks.register("copyAddOnTests") {
+    group = LifecycleBasePlugin.BUILD_GROUP
+    description =
+        "Copies to zaproxy the test add-on of -PaddOn=<id>, the add-ons -PextraAddOns=<id,...> " +
+        "(defaults to the ones needed by the integration tests) and the add-ons they depend on."
+
+    val addOn = providers.gradleProperty("addOn")
+    val extraAddOns =
+        providers.gradleProperty("extraAddOns")
+            // Add-ons needed by the plans which are not dependencies of the test add-ons, e.g. for
+            // jobs, script engines and browsers.
+            .orElse("callhome,network,automation,scripts,graaljs,zest,reports,webdrivers:webdriverlinux")
+
+    dependsOn(
+        provider {
+            val id = addOn.orNull ?: throw GradleException("Specify the add-on with -PaddOn=<id>.")
+            val start =
+                listOf(":addOns:$id:${id}Test") +
+                    extraAddOns.get().split(",").map(String::trim).filter(String::isNotEmpty).map { ":addOns:$it" }
+
+            val found = linkedSetOf<String>()
+            val pending = ArrayDeque(start)
+            while (pending.isNotEmpty()) {
+                val path = pending.removeFirst()
+                if (!found.add(path)) {
+                    continue
+                }
+                val addOnProject = findProject(path) ?: throw GradleException("Add-on project not found: $path")
+                addOnProject.configurations.findByName("zapAddOn")
+                    ?.dependencies
+                    ?.withType<ProjectDependency>()
+                    ?.forEach { pending.add(it.path) }
+            }
+            logger.lifecycle("Copying add-ons: ${found.joinToString { it.removePrefix(":addOns:") }}")
+            found.map { "$it:copyZapAddOn" }
+        },
+    )
+}
+
 tasks.register<TestReport>("testReport") {
     destinationDirectory.set(layout.buildDirectory.dir("reports/allTests"))
     subprojects.forEach {
