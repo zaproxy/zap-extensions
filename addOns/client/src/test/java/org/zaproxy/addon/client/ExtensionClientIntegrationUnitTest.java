@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
@@ -39,9 +40,12 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.quality.Strictness;
 import org.parosproxy.paros.control.Control;
+import org.parosproxy.paros.extension.ExtensionHook;
 import org.parosproxy.paros.extension.ExtensionLoader;
+import org.parosproxy.paros.extension.SessionChangedListener;
 import org.parosproxy.paros.extension.option.OptionsParamView;
 import org.parosproxy.paros.model.Model;
 import org.parosproxy.paros.model.OptionsParam;
@@ -260,5 +264,20 @@ class ExtensionClientIntegrationUnitTest extends TestUtils {
         // Then
         assertEquals(true, isRunning);
         assertEquals(true, spider.isExternalControl());
+    }
+
+    @Test
+    void shouldClearClientMapWhenSessionChangedWithoutView() {
+        // Given
+        ExtensionHook extensionHook = mock(ExtensionHook.class);
+        extClient.hook(extensionHook);
+        ArgumentCaptor<SessionChangedListener> captor =
+                ArgumentCaptor.forClass(SessionChangedListener.class);
+        verify(extensionHook).addSessionListener(captor.capture());
+        extClient.getClientMap().getOrAddNode("https://www.example.com/page", true, false);
+        // When
+        captor.getValue().sessionChanged(mock(Session.class));
+        // Then
+        assertThat(extClient.getClientMap().getRoot().getChildCount(), is(0));
     }
 }

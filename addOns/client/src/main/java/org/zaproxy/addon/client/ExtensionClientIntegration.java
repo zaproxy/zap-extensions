@@ -454,6 +454,10 @@ public class ExtensionClientIntegration extends ExtensionAdaptor {
         }
     }
 
+    ClientMap getClientMap() {
+        return clientTree;
+    }
+
     public ClientOptions getClientParam() {
         if (clientParam == null) {
             clientParam = new ClientOptions();
@@ -894,9 +898,7 @@ public class ExtensionClientIntegration extends ExtensionAdaptor {
 
         @Override
         public void sessionChanged(final Session session) {
-            if (clientMapPanel != null) {
-                clientMapPanel.clear();
-            }
+            clientTree.clear();
             if (clientDetailsPanel != null) {
                 clientDetailsPanel.clear();
             }
