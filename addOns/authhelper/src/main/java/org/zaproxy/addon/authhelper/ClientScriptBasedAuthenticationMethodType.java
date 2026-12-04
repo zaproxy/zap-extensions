@@ -39,6 +39,7 @@ import org.parosproxy.paros.db.RecordContext;
 import org.parosproxy.paros.model.Session;
 import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpSender;
+import org.zaproxy.addon.authhelper.AuthUtils.Verification;
 import org.zaproxy.addon.authhelper.internal.ClientSideHandler;
 import org.zaproxy.addon.authhelper.internal.ZestAuthRunner;
 import org.zaproxy.addon.commonlib.internal.TotpSupport;
@@ -322,6 +323,31 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
             return zestScript.getStatements().stream().anyMatch(ZestClientLaunch.class::isInstance);
         }
 
+        /**
+         * The result of a login with the script.
+         *
+         * @param session the session, {@code null} if the login failed or the session is not known.
+         * @param verification the verification of the login, {@code null} if the authentication
+         *     message was not found, that is, the script did not log in, or failed.
+         * @param notified {@code true} if the outcome of the login was already notified (for
+         *     example, the failure of the script or the verification of the login), {@code false}
+         *     otherwise, if the authentication message was not found.
+         */
+        public record LoginResult(WebSession session, Verification verification, boolean notified) {
+
+            private static final LoginResult FAILED = new LoginResult(null, null, true);
+
+            /**
+             * Tells whether the script logged in, that is, the authentication message was found and
+             * the login was not found to have failed.
+             *
+             * @return {@code true} if logged in, {@code false} otherwise.
+             */
+            public boolean isLoggedIn() {
+                return verification != null && verification.isAccepted();
+            }
+        }
+
         private void removeCloseStatements(ZestScript zestScript) {
             for (int i = 0; i < zestScript.getStatements().size(); i++) {
                 ZestStatement stmt = zestScript.getStatements().get(i);
@@ -334,6 +360,28 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
 
         @Override
         public WebSession authenticate(
+                SessionManagementMethod sessionManagementMethod,
+                AuthenticationCredentials credentials,
+                User user)
+                throws UnsupportedAuthenticationCredentialsException {
+            return login(sessionManagementMethod, credentials, user).session();
+        }
+
+        /**
+         * Logs in with the script, as {@link #authenticate(SessionManagementMethod,
+         * AuthenticationCredentials, User)}, but also telling how the login went.
+         *
+         * <p>The result is returned rather than kept in the method, which is shared by all the
+         * users of the context, so concurrent logins do not affect each other.
+         *
+         * @param sessionManagementMethod the session management method.
+         * @param credentials the credentials.
+         * @param user the user.
+         * @return the result of the login, never {@code null}.
+         * @throws UnsupportedAuthenticationCredentialsException if the credentials are not
+         *     supported.
+         */
+        public LoginResult login(
                 SessionManagementMethod sessionManagementMethod,
                 AuthenticationCredentials credentials,
                 User user)
@@ -354,7 +402,7 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
             AuthenticationScript authScript = getAuthenticationScript(script);
             if (authScript == null) {
                 notifyAuthFailure(null, user);
-                return null;
+                return LoginResult.FAILED;
             }
             LOGGER.debug("Script class: {}", authScript.getClass().getCanonicalName());
             ExtensionScript.recordScriptCalledStats(script);
@@ -380,7 +428,7 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
                         if (!hasBrowserLaunch(zestScript)) {
                             LOGGER.warn("The script does not have any browser launch.");
                             notifyAuthFailure(zestScript, user);
-                            return null;
+                            return LoginResult.FAILED;
                         }
 
                         zestRunner.setAutoCloseProxy(false);
@@ -395,7 +443,7 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
                     } else {
                         LOGGER.warn("Expected authScript to be a Zest script");
                         notifyAuthFailure(null, user);
-                        return null;
+                        return LoginResult.FAILED;
                     }
 
                     HttpSender sender = getHttpSender();
@@ -427,7 +475,7 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
                             script.getName(),
                             e);
                     getExtensionScript().handleScriptException(script, e);
-                    return null;
+                    return LoginResult.FAILED;
                 }
 
                 // Wait until the authentication request is identified
@@ -492,11 +540,12 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
                     AuthUtils.checkLoginLinkVerification(
                             getHttpSender(), user, authMsg.getRequestHeader().getURI().toString());
 
-                    AuthUtils.verifyAuthentication(
-                            this, user, authMsg, handler.getLastPageMsg(), diags);
+                    Verification verification =
+                            AuthUtils.verifyAuthentication(
+                                    this, user, authMsg, handler.getLastPageMsg(), diags);
 
                     recordCloseStep(zestRunner, diags);
-                    return session;
+                    return new LoginResult(session, verification, true);
                 }
 
                 diags.recordStep(
@@ -505,7 +554,7 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
                 WebSession session = sessionManagementMethod.createEmptyWebSession();
 
                 recordCloseStep(zestRunner, diags);
-                return session;
+                return new LoginResult(session, null, false);
 
             } finally {
                 if (zestRunner != null) {

@@ -45,6 +45,8 @@ import static org.mockito.Mockito.withSettings;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.Stream;
 import javax.jdo.PersistenceManager;
 import javax.jdo.PersistenceManagerFactory;
@@ -80,6 +82,7 @@ import org.parosproxy.paros.network.HttpResponseHeader;
 import org.parosproxy.paros.network.HttpSender;
 import org.zaproxy.addon.authhelper.AuthDiagnosticsPolicy.Mode;
 import org.zaproxy.addon.authhelper.internal.db.Diagnostic;
+import org.zaproxy.addon.authhelper.internal.db.DiagnosticMessage;
 import org.zaproxy.addon.authhelper.internal.db.DiagnosticStep;
 import org.zaproxy.addon.authhelper.internal.db.TableJdo;
 import org.zaproxy.addon.network.common.ZapSocketTimeoutException;
@@ -102,8 +105,8 @@ class AuthenticationDiagnosticsUnitTest extends TestUtils {
         mockMessages(new ExtensionAuthhelper());
         Model model = mock(Model.class);
         Session session = mock(Session.class);
-        given(model.getSession()).willReturn(session);
-        given(session.getContext(CONTEXT_NAME)).willReturn(mock(Context.class));
+        lenient().when(model.getSession()).thenReturn(session);
+        lenient().when(session.getContext(CONTEXT_NAME)).thenReturn(mock(Context.class));
         Model.setSingletonForTesting(model);
         Control.initSingletonForTesting(model);
 
@@ -593,6 +596,43 @@ class AuthenticationDiagnosticsUnitTest extends TestUtils {
         ArgumentCaptor<Diagnostic> captor = ArgumentCaptor.forClass(Diagnostic.class);
         verify(pm).makePersistent(captor.capture());
         return captor.getValue();
+    }
+
+    @Test
+    void shouldRecordMessageAsAuthenticationMessageOfStep() {
+        // Given
+        AuthenticationDiagnostics diags =
+                new AuthenticationDiagnostics(true, "method", CONTEXT_NAME, "user");
+        List<Object> historyTypes = new ArrayList<>();
+        // When
+        try (MockedConstruction<HistoryReference> history =
+                mockConstruction(
+                        HistoryReference.class,
+                        (mock, context) -> historyTypes.add(context.arguments().get(1)))) {
+            diags.recordMessage(new HttpMessage(), 1234);
+            diags.recordStep(webDriver(), "step");
+            diags.close();
+            // Then
+            assertThat(history.constructed(), hasSize(1));
+        }
+        assertThat(historyTypes, contains(HistoryReference.TYPE_AUTHENTICATION));
+        DiagnosticMessage message = persistedDiagnostic().getSteps().get(0).getMessages().get(0);
+        assertThat(message.getInitiator(), is(equalTo(1234)));
+    }
+
+    @Test
+    void shouldNotRecordMessageWhenDisabled() {
+        // Given
+        AuthenticationDiagnostics diags =
+                new AuthenticationDiagnostics(false, "method", CONTEXT_NAME, "user");
+        // When
+        try (MockedConstruction<HistoryReference> history =
+                mockConstruction(HistoryReference.class)) {
+            diags.recordMessage(new HttpMessage(), 1234);
+            diags.close();
+            // Then
+            assertThat(history.constructed(), is(empty()));
+        }
     }
 
     @Test

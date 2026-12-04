@@ -40,6 +40,22 @@ installed with this add-on to `integration-tests/authhelper/plans` in the ZAP ho
 * `ai-auth-multi-step.yaml` - LLM assisted authentication against the multi-step login, using the mock LLM.
 * `ai-auth-wrong-domain.yaml` - the same, with a rule set that selects the wrong domain; authentication must fail.
 
+Both record diagnostics and generate an `auth-report-json` report next to the plan, which the
+[shared check script](#shared-check-script) checks, with the `checkAuth` and `checkStats` vars and the AI specific
+`checkAi*` vars:
+
+* The AI Assisted Authentication statistics show that it succeeded, or that it failed (it can be retried).
+* The `auth` summary item passed with no failure reasons, and there are authentication success and logged in statistics, or,
+  for the failure, it failed and each failed login was recorded in the `stats.auth.failure` statistic. Once the AI login succeeds the context uses the
+  generated Client Script Authentication, which the summary is then based on.
+* There are turn steps and action steps, all with screenshots, no error or failed action steps, and an action step with the
+  element it was performed on.
+* Each turn step has one synthetic LLM message for that turn (with the LLM initiator and the turn in the `X-ZAP-LLM-Turn`
+  header), sent to the LLM provider, with plain text prompts and the reply, a state header matching the step, and the `{{password}}` placeholder but never the real password.
+* The last turn is `SUCCESS` or `FAILURE`, and only the successful login has the generated Zest script and its step.
+* For the successful login, the generated script logs in straight away: its diagnostics must use the final login request
+  (`POST /login`, not an earlier step) and verify the home page it redirects to.
+
 The `authhelper-wrong-domain` rule set (`/llm/mock/authhelper-wrong-domain/v1`) selects the wrong domain, and returns `FAILURE` when the login form is shown again.
 
 ### Verification failures
@@ -72,7 +88,9 @@ The report is written next to the plan, and the script finds it from the running
 | Plans | Method | Needs | Diagnostics |
 |---|---|---|---|
 | `browser-report-pass/fail.yaml` | Browser based | Firefox | `diagnostics: true` |
+| `browser-verif-autodetect.yaml` | Browser based, with `autodetect` session handling and verification | Firefox | `diagnostics: true` |
 | `client-report-pass/fail.yaml` | Client script (`auth-report-client.zst`) | Firefox | `diagnostics: true` |
+| `client-verif-autodetect.yaml` | Client script (`auth-report-client.zst`), with `autodetect` session handling and verification | Firefox | `diagnostics: true` |
 | `script-report-pass/fail.yaml` | Script (`auth-report-script.js`, Graal.js) | | `diagnostics` job |
 | `script-report-third-party-pass.yaml` | As `script-report-pass`, with the login on a third party domain | | `diagnostics` job |
 | `header-report-pass/fail.yaml` | Manual, with a replacer rule adding the `Authorization` header | | `diagnostics` job, `session_status` type |
@@ -84,6 +102,12 @@ itself, so those plans use the `diagnostics` job to record the whole plan. They 
 core polls before the session is set, so with `poll` verification the poll would not have the `Authorization` header.
 The third party plan logs in on `https://login.auth-report.zap`, which the `auth-report` test app also serves, so the
 login stats are raised on a domain which is not the one of the context.
+The `browser-verif-autodetect` and `client-verif-autodetect` plans have the session handling and the verification
+auto-detected, as recommended (and as set up by the Authentication Tester dialog), with only the passive scan rules
+which detect them and the authentication request enabled, as recommended. The app has no login and logout links, so
+the verification is detected from the requests the browser makes while logging in, which must happen before the
+login is verified: the context must end up with `headers` session management and `poll` verification of `data`, and
+the login must be verified.
 The header plans have no login, so the context has the manual method with every response verified (`200 OK` logged
 in, `401 Unauthorized` logged out) and the diagnostics job has the `session_status` type, as the report only assesses
 manual authentication with it. The `auth` summary item comes from the requests made, sent without a user, with the

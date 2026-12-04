@@ -60,6 +60,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import lombok.Getter;
@@ -99,6 +100,7 @@ import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpRequestHeader;
 import org.parosproxy.paros.network.HttpResponseHeader;
 import org.parosproxy.paros.network.HttpSender;
+import org.zaproxy.addon.authhelper.AuthUtils.Verification;
 import org.zaproxy.addon.authhelper.HeaderBasedSessionManagementMethodType.HeaderBasedSessionManagementMethod;
 import org.zaproxy.addon.commonlib.http.HttpFieldsNames;
 import org.zaproxy.zap.authentication.AuthenticationMethod;
@@ -160,6 +162,29 @@ class AuthUtilsUnitTest extends TestUtils {
         } finally {
             Stats.removeListener(listener);
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true, VERIFIED", "false, FAILED"})
+    void shouldVerifyAuthenticationWithConfiguredVerification(
+            boolean authenticated, Verification expected) throws Exception {
+        // Given
+        AuthenticationMethod method = mock(AuthenticationMethod.class);
+        given(method.getAuthCheckingStrategy()).willReturn(AuthCheckingStrategy.EACH_RESP);
+        User user = mock(User.class);
+        given(user.getAuthenticationState()).willReturn(new AuthenticationState());
+        HttpMessage authMsg = new HttpMessage(new URI("https://www.example.com/login", true));
+        given(method.isAuthenticated(authMsg, user, true)).willReturn(authenticated);
+        AuthenticationDiagnostics diags = mock(AuthenticationDiagnostics.class);
+        given(diags.recordVerification(eq(authMsg), any()))
+                .willAnswer(
+                        invocation ->
+                                invocation.getArgument(1, BooleanSupplier.class).getAsBoolean());
+        // When
+        Verification result = AuthUtils.verifyAuthentication(method, user, authMsg, null, diags);
+        // Then
+        assertThat(result, is(equalTo(expected)));
+        assertThat(result.isAccepted(), is(equalTo(authenticated)));
     }
 
     @Test
