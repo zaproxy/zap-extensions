@@ -1098,15 +1098,42 @@ public class SQLInjectionScanRule extends AbstractAppParamPlugin {
             String otherInfo,
             HttpMessage message,
             boolean feedbackBased) {
-        newAlert()
+        buildAlert(subTitle, parameter, payload, otherInfo, feedbackBased)
+                .setMessage(message)
+                .raise();
+    }
+
+    private AlertBuilder buildAlert(
+            String subTitle,
+            String parameter,
+            String payload,
+            String otherInfo,
+            boolean feedbackBased) {
+        return newAlert()
                 .setConfidence(Alert.CONFIDENCE_MEDIUM)
                 .setName(Constant.messages.getString(ALERT_MESSAGE_PREFIX + "name", subTitle))
                 .setParam(parameter)
                 .setAttack(payload)
                 .setOtherInfo(otherInfo)
-                .setMessage(message)
-                .setTags(getNeededAlertTags(feedbackBased))
-                .raise();
+                .setTags(getNeededAlertTags(feedbackBased));
+    }
+
+    @Override
+    public List<Alert> getExampleAlerts() {
+        String payload = "1 AND 4021=4021";
+        String falsePayload = "1 AND 4021=7155";
+        return List.of(
+                buildAlert(
+                                "AND boolean-based blind - WHERE or HAVING clause",
+                                "id",
+                                payload,
+                                Constant.messages.getString(
+                                        ALERT_MESSAGE_PREFIX + "info.booleanbased",
+                                        payload,
+                                        falsePayload),
+                                true)
+                        .setUri("https://www.example.com/products?id=1")
+                        .build());
     }
 
     @Override
