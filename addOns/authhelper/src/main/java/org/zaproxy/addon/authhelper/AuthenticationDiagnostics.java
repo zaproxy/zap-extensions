@@ -28,6 +28,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.jdo.PersistenceManager;
 import javax.jdo.Transaction;
@@ -703,6 +706,87 @@ return getSelector(arguments[0], document)
         }
         finishCurrentStep(message.getRequestHeader().getURI().toString(), description);
         keepErrorAndLastStepOnly();
+    }
+
+    /**
+     * Runs the given verification and records it as the current step, including the verification
+     * request, if sent by the core (e.g. poll URL), even if only the failure is being retained.
+     *
+     * @param message the authentication message.
+     * @param verification the verification, returns {@code true} if authenticated.
+     * @return {@code true} if authenticated, {@code false} otherwise.
+     */
+    public boolean recordVerification(HttpMessage message, BooleanSupplier verification) {
+        return recordVerification(verification, description -> recordStep(message, description));
+    }
+
+    /**
+     * Runs the given verification and records it as the current step, without adding a message, but
+     * including the verification request, if sent by the core (e.g. poll URL), even if only the
+     * failure is being retained.
+     *
+     * @param verification the verification, returns {@code true} if authenticated.
+     * @return {@code true} if authenticated, {@code false} otherwise.
+     */
+    public boolean recordVerification(BooleanSupplier verification) {
+        return recordVerification(verification, this::recordStep);
+    }
+
+    private boolean recordVerification(
+            BooleanSupplier verification, Consumer<String> stepRecorder) {
+        if (!enabled) {
+            return verification.getAsBoolean();
+        }
+
+        // When not only retaining failures the listener recording all messages already has them.
+        List<HttpMessage> pollMessages = new CopyOnWriteArrayList<>();
+        HttpSenderListener pollListener = null;
+        if (failureOnly) {
+            Thread verificationThread = Thread.currentThread();
+            pollListener =
+                    new HttpSenderListener() {
+
+                        @Override
+                        public void onHttpRequestSend(
+                                HttpMessage msg, int initiator, HttpSender sender) {
+                            // Nothing to do.
+                        }
+
+                        @Override
+                        public void onHttpResponseReceive(
+                                HttpMessage msg, int initiator, HttpSender sender) {
+                            // The listener is global, ignore other threads' (and users') requests.
+                            if (initiator == HttpSender.AUTHENTICATION_POLL_INITIATOR
+                                    && Thread.currentThread() == verificationThread) {
+                                pollMessages.add(msg);
+                            }
+                        }
+
+                        @Override
+                        public int getListenerOrder() {
+                            return Integer.MAX_VALUE;
+                        }
+                    };
+            HttpSender.addListener(pollListener);
+        }
+
+        boolean authenticated;
+        try {
+            authenticated = verification.getAsBoolean();
+        } finally {
+            if (pollListener != null) {
+                HttpSender.removeListener(pollListener);
+            }
+        }
+
+        pollMessages.forEach(
+                msg -> addMessageToStep(msg, HttpSender.AUTHENTICATION_POLL_INITIATOR));
+        stepRecorder.accept(
+                Constant.messages.getString(
+                        authenticated
+                                ? "authhelper.auth.method.diags.steps.authenticated"
+                                : "authhelper.auth.method.diags.steps.unauthenticated"));
+        return authenticated;
     }
 
     @Override

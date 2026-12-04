@@ -1,0 +1,93 @@
+---
+# Checks that a failed authentication verification is reported, when the verification starts failing part
+# way through a crawl, the same as a session which stops being verified.
+# The first 3 verifications succeed (set through the test app's config page), then they fail, so the
+# spider's user is authenticated again and the authentication report must show the verification failure
+# and the diagnostics job must retain the failed attempt.
+# Needs ZAP to be run in dev mode, with the Dev add-on's test server running (http://localhost:9091),
+# and a browser (Firefox). The report is written next to the plan, which the script finds from the running plan.
+env:
+  contexts:
+    - name: "verify-fails-after-3"
+      urls:
+        - "http://localhost:9091/auth/verify-fails"
+      includePaths:
+        - 'http://localhost:9091/auth/verify-fails.*'
+      authentication:
+        method: "browser"
+        parameters:
+          loginPageUrl: "http://localhost:9091/auth/verify-fails/"
+          loginPageWait: 5
+          browserId: "firefox-headless"
+        verification:
+          method: "poll"
+          loggedInRegex: '\Q 200 OK\E'
+          loggedOutRegex: '\Q 403 Forbidden\E'
+          pollFrequency: 1
+          pollUnits: "requests"
+          pollUrl: "http://localhost:9091/auth/verify-fails/user"
+          pollPostData: ""
+      sessionManagement:
+        method: "headers"
+        parameters:
+          Authorization: "Bearer {%json:accesstoken%}"
+      users:
+        - name: "test-user-after-3"
+          credentials:
+            username: "test@test.com"
+            password: "password123"
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    continueOnFailure: false
+    progressToStdout: true
+  vars: {}
+jobs:
+  - type: "diagnostics"
+    name: "retain failed authentication diagnostics"
+    parameters:
+      enabled: true
+      type: "auth_on_failure"
+  - type: "requestor"
+    name: "verifications to succeed before failing"
+    requests:
+      - url: "http://localhost:9091/auth/verify-fails/config"
+        method: "POST"
+        data: "failAfter=3"
+        headers:
+          - "Content-Type: application/x-www-form-urlencoded"
+  - type: "spider"
+    name: "crawl as the user"
+    parameters:
+      context: "verify-fails-after-3"
+      user: "test-user-after-3"
+      url: "http://localhost:9091/auth/verify-fails/home.html"
+      maxDuration: 2
+      maxDepth: 3
+      threadCount: 1
+  - type: "report"
+    name: "auth report"
+    parameters:
+      template: "auth-report-json"
+      reportFile: "verify-fails-after-3"
+  - type: "script"
+    name: "add check"
+    parameters:
+      action: "add"
+      type: "standalone"
+      engine: "ECMAScript : Graal.js"
+      name: "verify-fails-check"
+      file: "verify-fails-check.js"
+  - type: "script"
+    name: "check auth report"
+    parameters:
+      action: "run"
+      type: "standalone"
+      name: "verify-fails-check"
+      failureLevel: "error"
+  - type: "script"
+    name: "remove check"
+    parameters:
+      action: "remove"
+      type: "standalone"
+      name: "verify-fails-check"
