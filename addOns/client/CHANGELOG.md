@@ -4,7 +4,11 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Added
+- Client passive scan rules are now shown in the Global Scan Policy Manager.
+
 ### Changed
+- Depend on newer version of Common Library add-on.
 - Added OWASP Top Ten, WSTG and policy alert tags to the client passive scan rules.
 - Set the browser page load timeout, when using the adaptive wait strategy, to twice the adaptive timeout, so that pages which never finish loading no longer delay the spider.
 - No longer write the unused `localzapurl` item to the browser local storage on launch.
