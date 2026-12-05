@@ -11,8 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Update dependencies.
   - Support for elements in (nested) open and closed shadow roots, through `shadowPath` in the client elements (CSS selectors only).
 
+- Help buttons in the Zest dialogs and the Zest options screen, which show the help for the statement being edited.
+- Help pages for every Zest statement and expression.
+
 ### Changed
 - Depend on newer version of Script Console add-on to use its functionality.
+- Restructured and updated the help, with new pages for recording, editing, script types, variables, statements, running scripts and options, and removed the out of date Plug-n-Hack section.
 
 ### Fixed
 - Running a script with parameters no longer blocks the UI.

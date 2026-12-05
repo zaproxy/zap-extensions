@@ -22,6 +22,7 @@ package org.zaproxy.zap.extension.zest.dialogs;
 import java.awt.Dimension;
 import java.awt.Window;
 import org.parosproxy.paros.Constant;
+import org.zaproxy.zap.extension.zest.ZestHelp;
 import org.zaproxy.zap.extension.zest.ZestScriptWrapper;
 import org.zaproxy.zap.extension.zest.ZestZapUtils;
 import org.zaproxy.zap.view.StandardFieldsDialog;
@@ -95,5 +96,10 @@ public class ZestParameterDialog extends StandardFieldsDialog implements ZestDia
     @Override
     public ZestScriptWrapper getScript() {
         return this.script;
+    }
+
+    @Override
+    public String getHelpIndex() {
+        return ZestHelp.HELP_ID_VARIABLES;
     }
 }

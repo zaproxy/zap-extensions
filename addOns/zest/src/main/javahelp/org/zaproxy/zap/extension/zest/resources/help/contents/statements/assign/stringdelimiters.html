@@ -1,0 +1,73 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Assign variable via string delimiters</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Assign variable via string delimiters</H1>
+
+Sets a variable to the text in the previous response which is between a prefix string and a postfix string.
+<br><br>
+Added via the right click 'Add Zest Assignment' &gt; 'Assign variable via string delimiters' menu.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The variable to set. Either a new name, which must start with a letter followed by letters, numbers or any of <code>.-:</code>,
+or the name of a variable already used in the script.</td></tr>
+<tr><td>Location</td><td><code>location</code></td>
+<td>Which part of the response to search - <code>HEAD</code> (the response header) or <code>BODY</code> (the response body).
+Defaults to <code>HEAD</code> in the dialog.
+The header is the raw header text, including the status line, with each line ending in <code>\r\n</code>.</td></tr>
+<tr><td>Prefix String</td><td><code>prefix</code></td>
+<td>The text which comes immediately before the value. Required. Matched exactly, including case.
+Variables are not supported.</td></tr>
+<tr><td>Postfix String</td><td><code>postfix</code></td>
+<td>The text which comes immediately after the value. Required. Matched exactly, including case.
+Variables are not supported.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The previous response is the response to the most recent request in the script.
+For script types which are given a message, such as Passive and Proxy scripts,
+it is the response of that message until the script makes its own request.
+When a Proxy or HTTP Sender script is handling a request, rather than a response, there is no previous response.</li>
+<li>The value is the text after the first occurrence of the prefix and before the next occurrence of the postfix.
+It can be an empty string.</li>
+<li>If the location is not set, which can be the case in older scripts, the header is searched first and then the body.</li>
+<li>Any variables in the extracted value are replaced before it is assigned.</li>
+<li>The assignment fails if there is no previous response, or if the prefix, or the postfix after it, cannot be found.
+When run in ZAP a failure does not stop the script: the message is written to the script output,
+the variable keeps its previous value and, if the script is open in the Script Console, the most recent request in the
+Zest Results tab is marked as failed. See <a href="../../running.html">Running scripts</a>.</li>
+</ul>
+
+<H2>Example</H2>
+Extracts the value of a hidden <code>csrf</code> field from the response body:
+<pre>
+{
+  "prefix": "name=\"csrf\" value=\"",
+  "postfix": "\"",
+  "location": "BODY",
+  "variableName": "csrf",
+  "index": 2,
+  "enabled": true,
+  "elementType": "ZestAssignStringDelimiters"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="assign.html">Assignments</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="regexdelimiters.html">Assign variable via regex delimiters</a></li>
+<li><a href="fieldvalue.html">Assign variable to a form field</a></li>
+<li><a href="../request.html">Request</a></li>
+</ul>
+
+</BODY>
+</HTML>

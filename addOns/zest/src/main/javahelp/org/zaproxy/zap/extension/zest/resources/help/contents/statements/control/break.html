@@ -1,0 +1,50 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Break</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Break</H1>
+
+Exits the current <a href="../loops/loops.html">loop</a>.
+<br><br>
+Added via the right click 'Add Control' &gt; 'Break' menu on a loop or on a container inside a loop, typically a
+<a href="../conditions/conditional.html">conditional</a>.
+The statement is added at the end of the container. The menu is not shown if the container already contains a control statement.
+
+<H2>Fields</H2>
+This statement has no fields, so it is added straight away and cannot be edited.
+
+<H2>Behaviour</H2>
+<ul>
+<li>The rest of the statements in the loop, including any after the Break in the same conditional, are not run
+and no further values are used.</li>
+<li>The script continues with the statement after the loop.</li>
+<li>If loops are nested only the innermost loop containing the Break is exited.</li>
+<li>As with a loop that finishes normally, the loop variable is set to an empty string.</li>
+<li>Known issue: once a Break has been run, the loop it exits does not run again in the same run of the script -
+if that loop is inside another loop it is skipped on the outer loop's later iterations.
+In Proxy and HTTP Sender scripts it is also skipped for later messages.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "index": 4,
+  "enabled": true,
+  "elementType": "ZestControlLoopBreak"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="control.html">Control statements</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="next.html">Next</a></li>
+<li><a href="../loops/loops.html">Loops</a></li>
+</ul>
+
+</BODY>
+</HTML>

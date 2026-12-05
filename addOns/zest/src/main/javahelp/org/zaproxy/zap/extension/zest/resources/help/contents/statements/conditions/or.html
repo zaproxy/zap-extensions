@@ -1,0 +1,70 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - OR</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - OR</H1>
+
+An expression which is true if any of the expressions it contains are true.
+<br><br>
+Can be added in the following ways - none of them open a dialog:
+<ul>
+<li>The right click 'Add Zest Condition' &gt; 'Empty OR' menu, which creates a new <a href="conditional.html">conditional</a>
+using an OR expression with no child expressions.</li>
+<li>The 'Surround with...' &gt; 'IF :OR' menu on selected statements, which creates a new conditional using an empty OR expression
+with the selected statements in its THEN branch.</li>
+<li>The 'Add Zest Expression' &gt; 'OR' menu on an existing <a href="and.html">AND</a> or OR expression, which adds a nested OR expression.</li>
+<li>The 'Surround with...' &gt; 'OR Expression' menu on expressions selected within an AND or OR expression, which moves them into a new OR expression.</li>
+</ul>
+Expressions are added to it via the right click 'Add Zest Expression' menu on the OR node.
+
+<H2>Fields</H2>
+There is no dialog for this expression.
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>-</td><td><code>children</code></td>
+<td>The expressions it contains, shown as child nodes in the script tree.</td></tr>
+<tr><td>-</td><td><code>not</code></td>
+<td>If <code>true</code> the result is inverted. This cannot be set in the UI. Default <code>false</code>.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The child expressions are evaluated in order, stopping at the first one which is true.</li>
+<li>An OR expression with no child expressions is false.</li>
+</ul>
+
+<H2>Example</H2>
+True if the last response had a 401 or 403 status code:
+<pre>
+{
+  "children": [
+    {
+      "code": 401,
+      "not": false,
+      "elementType": "ZestExpressionStatusCode"
+    },
+    {
+      "code": 403,
+      "not": false,
+      "elementType": "ZestExpressionStatusCode"
+    }
+  ],
+  "not": false,
+  "elementType": "ZestExpressionOr"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="conditions.html">Conditions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="conditional.html">Conditional</a></li>
+<li><a href="and.html">AND</a></li>
+</ul>
+
+</BODY>
+</HTML>

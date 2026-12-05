@@ -1,0 +1,76 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Assign variable to a form field</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Assign variable to a form field</H1>
+
+Sets a variable to the value of an input field in an HTML form in the previous response.
+<br><br>
+Added via the right click 'Add Zest Assignment' &gt; 'Assign variable to a form field' menu.
+The form and field are chosen from the response of the request the assignment is added after (or, when editing,
+the nearest earlier request in the same block, for example the same IF or loop), so in practice you need to right click on a request
+whose response contains the form. If there is no such request, or its response has no forms, the lists are empty and the statement cannot be saved.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The variable to set. Either a new name, which must start with a letter followed by letters, numbers or any of <code>.-:</code>,
+or the name of a variable already used in the script.</td></tr>
+<tr><td>Replacement Form</td><td><code>fieldDefinition.formIndex</code></td>
+<td>The form, by its position in the response - <code>0</code> is the first form. Required.
+The list shows the forms in the stored response of the request.</td></tr>
+<tr><td>Replacement Field</td><td><code>fieldDefinition.fieldName</code></td>
+<td>The <code>id</code> or <code>name</code> of the input field. Required.
+The list shows the input fields in the chosen form, using their <code>id</code>, or their <code>name</code> if they do not have an id.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The previous response is the response to the most recent request in the script.
+For script types which are given a message, such as Passive and Proxy scripts,
+it is the response of that message until the script makes its own request.
+When a Proxy or HTTP Sender script is handling a request, rather than a response, there is no previous response.</li>
+<li>The response is parsed as HTML and the form at the given index is found.
+Within that form the first <code>&lt;input&gt;</code> element whose <code>id</code> or <code>name</code> attribute is exactly the field name is used,
+and the variable is set to its <code>value</code> attribute.
+Only <code>&lt;input&gt;</code> elements are checked, not <code>&lt;select&gt;</code> or <code>&lt;textarea&gt;</code> elements.</li>
+<li>If the form or field cannot be found, or the field has no <code>value</code> attribute, the statement does not fail -
+the variable is set to no value, so it is replaced with an empty string when used.</li>
+<li>Any variables in the value are replaced before it is assigned.</li>
+<li>The assignment fails if there is no previous response.
+When run in ZAP a failure does not stop the script: the message is written to the script output,
+the variable keeps its previous value and, if the script is open in the Script Console, the most recent request in the
+Zest Results tab is marked as failed. See <a href="../../running.html">Running scripts</a>.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "fieldDefinition": {
+    "formIndex": 0,
+    "fieldName": "csrf",
+    "elementType": "ZestFieldDefinition"
+  },
+  "variableName": "token",
+  "index": 2,
+  "enabled": true,
+  "elementType": "ZestAssignFieldValue"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="assign.html">Assignments</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="fromelement.html">Assign variable to element content or attribute value</a></li>
+<li><a href="stringdelimiters.html">Assign variable via string delimiters</a></li>
+<li><a href="../request.html">Request</a></li>
+</ul>
+
+</BODY>
+</HTML>

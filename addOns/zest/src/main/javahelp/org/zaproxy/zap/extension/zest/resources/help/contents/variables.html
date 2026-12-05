@@ -1,0 +1,72 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Variables</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Variables</H1>
+
+Variables can be used in many of the fields of Zest statements - the help page for each statement says which fields support them.
+A variable is referenced by surrounding its name with the token delimiters, which by default are <code>{{</code> and <code>}}</code>,
+for example <code>{{request.url}}</code>.
+<br><br>
+Variable names must start with a letter, the other characters may be letters, numbers or any of <code>.-:</code>
+<br><br>
+The 'Zest Paste Variable' right click menu in the edit dialogs lists all of the variables used in the script,
+and pastes in the one you choose.
+
+<H2>Built in variables</H2>
+These variables are set by Zest before a script is run (depending on the <a href="scripttypes.html">script type</a>)
+and are updated after every request:
+<table border="1">
+<tr><th>Variable</th><th>Description</th></tr>
+<tr><td><code>request.url</code></td><td>The URL of the last request</td></tr>
+<tr><td><code>request.method</code></td><td>The HTTP method of the last request</td></tr>
+<tr><td><code>request.header</code></td><td>The headers of the last request</td></tr>
+<tr><td><code>request.body</code></td><td>The body of the last request</td></tr>
+<tr><td><code>response.url</code></td><td>The URL of the last response</td></tr>
+<tr><td><code>response.header</code></td><td>The headers of the last response</td></tr>
+<tr><td><code>response.body</code></td><td>The body of the last response</td></tr>
+</table>
+In Proxy and HTTP Sender scripts changes to these variables are applied to the message being processed.
+
+<H2>ZAP variables</H2>
+These variables have a special meaning in some script types:
+<table border="1">
+<tr><th>Variable</th><th>Script types</th><th>Description</th></tr>
+<tr><td><code>target</code></td><td>Active</td><td>Not set by ZAP. ZAP replaces the value of the parameter being attacked with
+<code>{{target}}</code>, so set the <code>target</code> parameter, or assign the variable, to the payload you want to inject</td></tr>
+<tr><td><code>zap.initiator</code></td><td>HTTP Sender</td><td>The numeric ID of the part of ZAP that initiated the request</td></tr>
+<tr><td><code>username</code>, <code>password</code></td><td>Authentication</td><td>The credentials of the user being authenticated</td></tr>
+<tr><td><code>TOTP</code></td><td>Authentication</td><td>Use <code>{{TOTP}}</code> as the whole value of an
+<a href="statements/client/elementsendkeys.html">Element Send Keys</a> statement to type a TOTP code generated from the user's TOTP credentials</td></tr>
+</table>
+
+<H2><a name="parameters">Parameters</a></H2>
+Parameters are variables that are defined on the 'Parameters' tab of the <a href="scripttypes.html#properties">script properties</a>.
+They have an initial value which can be overridden when the script is run.
+If a parameter does not have a value then you will be asked for one when a Stand Alone script is run in the desktop.
+<br><br>
+The 'Zest: Parameterize Text...' right click menu in the Request and Response tabs replaces the selected text
+with a new parameter - see <a href="editing.html">Editing scripts</a>.
+
+<H2>Script variables</H2>
+Variables can be set while the script is running using the <a href="statements/assign/assign.html">Assignment</a>
+statements and by <a href="statements/loops/loops.html">Loops</a>.
+They are available to all of the following statements in the same script.
+When a loop finishes its variable is set to an empty string.
+
+<H2>Global variables</H2>
+Global variables are shared between all scripts in ZAP, including scripts written in other languages.
+They are set and removed using the <a href="statements/actions/globalvarset.html">Global Variable - Set</a>
+and <a href="statements/actions/globalvarremove.html">Global Variable - Remove</a> actions,
+and read using the <a href="statements/assign/globalvariable.html">Assign variable to Global Variable</a> statement.
+
+<H2>See also</H2>
+<ul>
+<li><a href="zest.html">Zest add-on</a></li>
+</ul>
+
+</BODY>
+</HTML>

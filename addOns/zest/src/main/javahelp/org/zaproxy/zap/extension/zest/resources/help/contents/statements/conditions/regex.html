@@ -1,0 +1,68 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Regex</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Regex</H1>
+
+An expression which is true if the value of a variable contains a match for the given regular expression.
+<br><br>
+Added via the right click 'Add Zest Condition' &gt; 'Regex' menu, which creates a new <a href="conditional.html">conditional</a>
+using this expression, via the 'Surround with...' &gt; 'IF :Regex' menu on selected statements,
+or via the 'Add Zest Expression' &gt; 'Regex' menu on an <a href="and.html">AND</a> or <a href="or.html">OR</a> expression.
+<br><br>
+If you select some text in the Response tab of a request in a Zest script you can also use the 'Add Zest Condition' &gt; 'Regex' menu there:
+the regex is set to the selected text (quoted so that it is matched literally) and the variable is set to
+<code>response.header</code> if the text appears in the response headers, or <code>response.body</code> otherwise.
+<br><br>
+This expression can also be used as an <a href="../assertion.html">assertion</a> on a request.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The <a href="../../variables.html">variable</a> to check, chosen from the variables used in the script (the built-in variables, parameters and variables set by statements anywhere in the script).
+Defaults to <code>response.body</code> when added via the 'Add Zest Condition' or 'Add Zest Expression' menus,
+otherwise the first variable in the list (usually <code>request.body</code>) is selected.</td></tr>
+<tr><td>Regex</td><td><code>regex</code></td>
+<td>The regular expression to look for. Must be a valid regular expression.
+Variables are not replaced in the regex.</td></tr>
+<tr><td>Case exact</td><td><code>caseExact</code></td>
+<td>If selected the regex is case sensitive. Default not selected, meaning case is ignored.</td></tr>
+<tr><td>Inverse</td><td><code>not</code></td>
+<td>If selected the result is inverted, so the expression is true if the variable does not contain a match
+(shown as 'Regex Not' in the script tree). Default not selected.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The regex only has to match part of the value - use <code>^</code> and <code>$</code> to match the whole value.</li>
+<li>If the variable is not set the expression is false (or true if Inverse is selected).</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "regex": "error|exception",
+  "variableName": "response.body",
+  "caseExact": false,
+  "not": false,
+  "elementType": "ZestExpressionRegex"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="conditions.html">Conditions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="conditional.html">Conditional</a></li>
+<li><a href="equals.html">Equals</a></li>
+<li><a href="../assertion.html">Assertion</a></li>
+<li><a href="../loops/regex.html">Loop Regex</a></li>
+</ul>
+
+</BODY>
+</HTML>
