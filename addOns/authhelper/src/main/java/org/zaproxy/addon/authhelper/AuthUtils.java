@@ -1634,6 +1634,58 @@ public class AuthUtils {
     }
 
     /**
+     * Checks if the user is authenticated after logging in, recording the outcome in the
+     * diagnostics and the stats.
+     *
+     * <p>If the authentication message is a redirect and the responses are verified, the page the
+     * browser landed on is checked instead, as the redirect will not include the logged in
+     * indicator.
+     *
+     * @param method the authentication method
+     * @param user the user that logged in
+     * @param authMsg the authentication message
+     * @param lastPageMsg the last page the browser landed on, might be {@code null}
+     * @param diags the diagnostics
+     * @return {@code true} if authenticated, {@code false} otherwise
+     */
+    public static boolean verifyAuthentication(
+            AuthenticationMethod method,
+            User user,
+            HttpMessage authMsg,
+            HttpMessage lastPageMsg,
+            AuthenticationDiagnostics diags) {
+        HttpMessage verifMsg =
+                getVerificationMessage(method.getAuthCheckingStrategy(), authMsg, lastPageMsg);
+        if (method.isAuthenticated(verifMsg, user, true)) {
+            diags.recordStep(
+                    verifMsg,
+                    Constant.messages.getString(
+                            "authhelper.auth.method.diags.steps.authenticated"));
+            // Let the user know it worked
+            AuthenticationHelper.notifyOutputAuthSuccessful(authMsg);
+            user.getAuthenticationState().setLastAuthFailure("");
+            return true;
+        }
+        diags.recordStep(
+                verifMsg,
+                Constant.messages.getString("authhelper.auth.method.diags.steps.unauthenticated"));
+        // Let the user know it failed
+        AuthenticationHelper.notifyOutputAuthFailure(authMsg);
+        return false;
+    }
+
+    static HttpMessage getVerificationMessage(
+            AuthCheckingStrategy strategy, HttpMessage authMsg, HttpMessage lastPageMsg) {
+        if (lastPageMsg != null
+                && (AuthCheckingStrategy.EACH_RESP.equals(strategy)
+                        || AuthCheckingStrategy.EACH_REQ_RESP.equals(strategy))
+                && HttpStatusCode.isRedirection(authMsg.getResponseHeader().getStatusCode())) {
+            return lastPageMsg;
+        }
+        return authMsg;
+    }
+
+    /**
      * If the auth checking strategy is set to auto-detect then this method will try to find a
      * suitable verification URL. This works best with more traditional web apps where a login link
      * is returned in HTML. The method first tries the URL without a path before falling back to the

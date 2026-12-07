@@ -22,7 +22,10 @@ package org.zaproxy.addon.authhelper.internal;
 import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
@@ -49,6 +52,7 @@ import org.zaproxy.addon.authhelper.SessionManagementRequestDetails;
 import org.zaproxy.addon.authhelper.TestHistoryProvider;
 import org.zaproxy.addon.authhelper.internal.ClientSideHandler.AuthRequestDetails;
 import org.zaproxy.addon.network.server.HttpMessageHandlerContext;
+import org.zaproxy.zap.authentication.GenericAuthenticationCredentials;
 import org.zaproxy.zap.authentication.UsernamePasswordAuthenticationCredentials;
 import org.zaproxy.zap.model.Context;
 import org.zaproxy.zap.network.HttpRequestBody;
@@ -280,6 +284,140 @@ class ClientSideHandlerUnitTest extends TestUtils {
         // Then
         assertThat(context.getIncludeInContextRegexs().size(), is(equalTo(1)));
         assertThat(context.getIncludeInContextRegexs().get(0), is(equalTo("https://example0.*")));
+    }
+
+    @Test
+    void shouldPreferLaterPostWithPasswordWithGenericCredentials() throws Exception {
+        // Given
+        useGenericCredentials();
+        HttpMessage firstStep = createPost("https://example0/step2", "user=" + TEST_USERNAME);
+        HttpMessage login =
+                createPost(
+                        "https://example0/login",
+                        "user=" + TEST_USERNAME + "&password=" + TEST_PASSWORD);
+
+        // When
+        csh.handleMessage(ctx, firstStep);
+        csh.handleMessage(ctx, login);
+
+        // Then
+        assertThat(csh.getAuthMsg(), is(sameInstance(login)));
+        assertThat(csh.getAuthReqDetails().isIncUsername(), is(equalTo(true)));
+        assertThat(csh.getAuthReqDetails().isIncPassword(), is(equalTo(true)));
+    }
+
+    @Test
+    void shouldAddDomainIfCredsDetectedWithGenericCredentials() throws Exception {
+        // Given
+        useGenericCredentials();
+        AuthUtils.setSessionManagementDetailsForContext(
+                0, new SessionManagementRequestDetails(null, null, 0));
+        HttpMessage postMsg =
+                createPost(
+                        "https://example.com/",
+                        "user="
+                                + ExtensionAuthhelper.urlEncode(TEST_USERNAME)
+                                + "&pass="
+                                + ExtensionAuthhelper.urlEncode(TEST_PASSWORD));
+
+        // When
+        csh.handleMessage(ctx, postMsg);
+
+        // Then
+        assertThat(
+                context.getIncludeInContextRegexs(),
+                contains("https://example0.*", "https://example.com.*"));
+    }
+
+    @Test
+    void shouldTrackLastPage() throws Exception {
+        // Given
+        HttpMessage login = createPost("https://example0/login", "pass=" + TEST_PASSWORD);
+        login.getResponseHeader().setStatusCode(302);
+        HttpMessage home = createPage("https://example0/home");
+        HttpMessage script = createPage("https://example0/script.js");
+        script.getResponseHeader().setHeader(HttpHeader.CONTENT_TYPE, "text/javascript");
+        HttpMessage outOfContext = createPage("https://example.com/");
+
+        // When
+        csh.handleMessage(ctx, createPage("https://example0/"));
+        csh.handleMessage(ctx, login);
+        csh.handleMessage(ctx, home);
+        csh.handleMessage(ctx, script);
+        csh.handleMessage(ctx, outOfContext);
+
+        // Then
+        assertThat(csh.getLastPageMsg(), is(sameInstance(home)));
+    }
+
+    @Test
+    void shouldNotTrackPagesBeforeAuthRequest() throws Exception {
+        // Given
+        HttpMessage login = createPost("https://example0/login", "pass=" + TEST_PASSWORD);
+        login.getResponseHeader().setStatusCode(302);
+
+        // When
+        csh.handleMessage(ctx, createPage("https://example0/"));
+        csh.handleMessage(ctx, login);
+
+        // Then
+        assertThat(csh.getAuthMsg(), is(sameInstance(login)));
+        assertThat(csh.getLastPageMsg(), is(nullValue()));
+    }
+
+    @Test
+    void shouldUseChangedCredentials() throws Exception {
+        // Given
+        useGenericCredentials();
+        GenericAuthenticationCredentials creds =
+                (GenericAuthenticationCredentials) user.getAuthenticationCredentials();
+        creds.setParam("password", "newPassword");
+        HttpMessage oldPassword = createPost("https://example0/login", "pass=" + TEST_PASSWORD);
+        HttpMessage newPassword = createPost("https://example0/login", "pass=newPassword");
+
+        // When
+        csh.handleMessage(ctx, oldPassword);
+        csh.handleMessage(ctx, newPassword);
+
+        // Then
+        assertThat(csh.getAuthMsg(), is(sameInstance(newPassword)));
+    }
+
+    @Test
+    void shouldResetLastPage() throws Exception {
+        // Given
+        csh.handleMessage(ctx, createPage("https://example0/home"));
+
+        // When
+        csh.resetAuthMsg();
+
+        // Then
+        assertThat(csh.getLastPageMsg(), is(nullValue()));
+    }
+
+    private void useGenericCredentials() {
+        GenericAuthenticationCredentials creds =
+                new GenericAuthenticationCredentials(new String[] {"username", "password"});
+        creds.setParam("username", TEST_USERNAME);
+        creds.setParam("password", TEST_PASSWORD);
+        given(user.getAuthenticationCredentials()).willReturn(creds);
+        csh = new ClientSideHandler(user);
+        csh.setHistoryProvider(historyProvider);
+    }
+
+    private static HttpMessage createPost(String url, String body) throws Exception {
+        HttpMessage msg = new HttpMessage(new URI(url, true));
+        msg.getRequestHeader().setMethod(HttpRequestHeader.POST);
+        msg.getRequestHeader()
+                .setHeader(HttpHeader.CONTENT_TYPE, HttpHeader.FORM_URLENCODED_CONTENT_TYPE);
+        msg.getRequestBody().setBody(body);
+        return msg;
+    }
+
+    private static HttpMessage createPage(String url) throws Exception {
+        HttpMessage msg = new HttpMessage(new URI(url, true));
+        msg.setResponseHeader("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n");
+        return msg;
     }
 
     @Test

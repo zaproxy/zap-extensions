@@ -693,6 +693,15 @@ class ExtensionAuthhelperReportUnitTest extends TestUtils {
         assertThat(ard.getSummaryItems().get(4).key(), is(equalTo("auth.summary.verif")));
         assertThat(ard.getSummaryItems().get(4).passed(), is(equalTo(false)));
 
+        assertThat(
+                ard.getFailureDetails(),
+                contains(
+                        FailureDetail.SESSION_MGMT,
+                        FailureDetail.VERIF_IDENT,
+                        FailureDetail.PASS_COUNT,
+                        FailureDetail.NO_SUCCESSFUL_LOGINS,
+                        FailureDetail.LOGGED_IN));
+
         assertThat(ard.getAfPlanErrors().size(), is(equalTo(0)));
     }
 
@@ -758,7 +767,6 @@ class ExtensionAuthhelperReportUnitTest extends TestUtils {
                 contains(
                         FailureDetail.SESSION_MGMT,
                         FailureDetail.VERIF_IDENT,
-                        FailureDetail.PASS_COUNT,
                         FailureDetail.LOGIN_FAILURES,
                         FailureDetail.AF_PLAN_ERRORS,
                         FailureDetail.LOGGED_IN));
@@ -1349,7 +1357,6 @@ class ExtensionAuthhelperReportUnitTest extends TestUtils {
                 contains(
                         FailureDetail.SESSION_MGMT,
                         FailureDetail.VERIF_IDENT,
-                        FailureDetail.PASS_COUNT,
                         FailureDetail.NO_SUCCESSFUL_LOGINS,
                         FailureDetail.LOGIN_FAILURES,
                         FailureDetail.LOGGED_IN));

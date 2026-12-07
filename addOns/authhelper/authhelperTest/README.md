@@ -26,6 +26,21 @@ installed with this add-on to `integration-tests/authhelper/plans` in the ZAP ho
 * `ai-auth-multi-step.yaml` - LLM assisted authentication against the multi-step login, using the mock LLM.
 * `ai-auth-wrong-domain.yaml` - the same, with a rule set that selects the wrong domain; authentication must fail.
 
+Both record diagnostics and generate an `auth-report-json` report next to the plan, which `ai-auth-report-check.js`
+checks (it finds the report from the running plan):
+
+* The AI Assisted Authentication statistics show that it succeeded, or that it failed (it can be retried).
+* The `auth` summary item passed with no failure reasons, and there are authentication success and logged in statistics, or,
+  for the failure, it failed and each failed login was recorded in the `stats.auth.failure` statistic. Once the AI login succeeds the context uses the
+  generated Client Script Authentication, which the summary is then based on.
+* There are turn steps and action steps, all with screenshots, no error or failed action steps, and an action step with the
+  element it was performed on.
+* Each turn step has one synthetic LLM message for that turn (`https://llm.invalid/authhelper/ai-auth/turn/<n>`), with plain
+  text prompts and the reply, a state header matching the step, and the `{{password}}` placeholder but never the real password.
+* The last turn is `SUCCESS` or `FAILURE`, and only the successful login has the generated Zest script and its step.
+* For the successful login, the generated script logs in straight away: its diagnostics must use the final login request
+  (`POST /login`, not an earlier step) and verify the home page it redirects to.
+
 The `authhelper-wrong-domain` rule set (`/llm/mock/authhelper-wrong-domain/v1`) selects the wrong domain, and returns `FAILURE` when the login form is shown again.
 
 ### Authentication report

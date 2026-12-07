@@ -519,6 +519,69 @@ class AuthenticationDataUnitTest extends TestUtils {
         assertThat(JobUtils.getPrivateField(testMethod, "diagnostics"), is(equalTo(true)));
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldInitContextWithAiAuth(boolean diagnostics) {
+        // Given
+        Context context = new Context(null, -1);
+        ExtensionAuthentication extAuth = mock(ExtensionAuthentication.class);
+        given(extensionLoader.getExtension(ExtensionAuthentication.class)).willReturn(extAuth);
+        AuthenticationMethodType aiType = mock(AuthenticationMethodType.class);
+        TestAiMethod testMethod = new TestAiMethod(aiType);
+        given(aiType.createAuthenticationMethod(anyInt())).willReturn(testMethod);
+        given(extAuth.getAuthenticationMethodTypeForIdentifier(10)).willReturn(aiType);
+
+        AuthenticationData data = new AuthenticationData();
+        data.setMethod(AuthenticationData.METHOD_AI);
+        data.getParameters()
+                .put(AuthenticationData.PARAM_LOGIN_PAGE_URL, "https://example.com/login");
+        data.getParameters().put(AuthenticationData.PARAM_LOGIN_AI_HINT, "Select Project1");
+        data.getParameters().put(AuthenticationData.PARAM_DIAGNOSTICS, diagnostics);
+
+        AutomationProgress progress = new AutomationProgress();
+        AutomationEnvironment env = new AutomationEnvironment(progress);
+
+        // When
+        data.initContextAuthentication(context, progress, env);
+
+        // Then
+        assertThat(context.getAuthenticationMethod(), is(sameInstance(testMethod)));
+        assertThat(progress.hasErrors(), is(equalTo(false)));
+        assertThat(
+                JobUtils.getPrivateField(testMethod, AuthenticationData.PARAM_LOGIN_PAGE_URL),
+                is(equalTo("https://example.com/login")));
+        assertThat(
+                JobUtils.getPrivateField(testMethod, AuthenticationData.PARAM_LOGIN_AI_HINT),
+                is(equalTo("Select Project1")));
+        assertThat(JobUtils.getPrivateField(testMethod, "diagnostics"), is(equalTo(diagnostics)));
+    }
+
+    @Test
+    void shouldNotEnableAiAuthDiagnosticsByDefault() {
+        // Given
+        Context context = new Context(null, -1);
+        ExtensionAuthentication extAuth = mock(ExtensionAuthentication.class);
+        given(extensionLoader.getExtension(ExtensionAuthentication.class)).willReturn(extAuth);
+        AuthenticationMethodType aiType = mock(AuthenticationMethodType.class);
+        TestAiMethod testMethod = new TestAiMethod(aiType);
+        testMethod.diagnostics = true;
+        given(aiType.createAuthenticationMethod(anyInt())).willReturn(testMethod);
+        given(extAuth.getAuthenticationMethodTypeForIdentifier(10)).willReturn(aiType);
+
+        AuthenticationData data = new AuthenticationData();
+        data.setMethod(AuthenticationData.METHOD_AI);
+        data.getParameters()
+                .put(AuthenticationData.PARAM_LOGIN_PAGE_URL, "https://example.com/login");
+
+        AutomationProgress progress = new AutomationProgress();
+
+        // When
+        data.initContextAuthentication(context, progress, new AutomationEnvironment(progress));
+
+        // Then
+        assertThat(JobUtils.getPrivateField(testMethod, "diagnostics"), is(equalTo(false)));
+    }
+
     @Test
     void shouldKeepDefaultOAuth2GrantTypeWhenNotSpecified() {
         // Given
@@ -633,9 +696,7 @@ class AuthenticationDataUnitTest extends TestUtils {
      * isn't available as a dependency here. Field names mirror the real class so that {@link
      * JobUtils#setPrivateField(Object, String, Object)} reflection behaves the same way.
      */
-    private static class TestOAuth2Method extends AuthenticationMethod {
-
-        private final AuthenticationMethodType type;
+    private static class TestOAuth2Method extends TestAuthenticationMethod {
 
         private String grantType = "client_credentials";
         private String tokenEndpoint;
@@ -649,6 +710,33 @@ class AuthenticationDataUnitTest extends TestUtils {
         private boolean diagnostics;
 
         TestOAuth2Method(AuthenticationMethodType type) {
+            super(type);
+        }
+    }
+
+    /**
+     * Stand-in for {@code AiAssistedAuthenticationMethod}, which lives in the authhelper add-on and
+     * isn't available as a dependency here. Field names mirror the real class so that {@link
+     * JobUtils#setPrivateField(Object, String, Object)} reflection behaves the same way.
+     */
+    private static class TestAiMethod extends TestAuthenticationMethod {
+
+        private String loginPageUrl;
+        private String browserId;
+        private int loginPageWait;
+        private String hint;
+        private boolean diagnostics;
+
+        TestAiMethod(AuthenticationMethodType type) {
+            super(type);
+        }
+    }
+
+    private abstract static class TestAuthenticationMethod extends AuthenticationMethod {
+
+        private final AuthenticationMethodType type;
+
+        TestAuthenticationMethod(AuthenticationMethodType type) {
             this.type = type;
         }
 

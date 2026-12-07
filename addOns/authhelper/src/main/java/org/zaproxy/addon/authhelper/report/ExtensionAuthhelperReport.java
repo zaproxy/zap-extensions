@@ -409,7 +409,7 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
                             if (!verificationUrlIdentified) {
                                 ard.addFailureDetail(FailureDetail.VERIF_IDENT);
                             }
-                            if (!authBBA && passedCount == null) {
+                            if (authBBA && passedCount == null) {
                                 ard.addFailureDetail(FailureDetail.PASS_COUNT);
                             }
                             if (successStat == null) {

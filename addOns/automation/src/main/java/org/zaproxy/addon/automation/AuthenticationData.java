@@ -225,6 +225,18 @@ public class AuthenticationData extends AutomationData {
             JobUtils.addPrivateField(parameters, PARAM_REFRESH_TOKEN_FIELD, authMethod);
             JobUtils.addPrivateField(parameters, PARAM_EXTRA_TOKEN_PARAMS, authMethod);
             JobUtils.addPrivateField(parameters, PARAM_DIAGNOSTICS, authMethod);
+        } else if (authMethod != null
+                && authMethod
+                        .getClass()
+                        .getCanonicalName()
+                        .equals(AI_ASSISTED_AUTH_METHOD_CLASSNAME)) {
+            // Plan to change once the core supports dynamic methods better
+            setMethod(METHOD_AI);
+            JobUtils.addPrivateField(parameters, PARAM_LOGIN_PAGE_URL, authMethod);
+            JobUtils.addPrivateField(parameters, PARAM_LOGIN_PAGE_WAIT, authMethod);
+            JobUtils.addPrivateField(parameters, PARAM_BROWSER_ID, authMethod);
+            JobUtils.addPrivateField(parameters, PARAM_LOGIN_AI_HINT, authMethod);
+            JobUtils.addPrivateField(parameters, PARAM_DIAGNOSTICS, authMethod);
         }
         if (authMethod != null) {
             setVerification(new VerificationData(context));
@@ -591,6 +603,11 @@ public class AuthenticationData extends AutomationData {
                         }
 
                         setPrivateInteger(am, parameters, AuthenticationData.PARAM_LOGIN_PAGE_WAIT);
+
+                        JobUtils.setPrivateField(
+                                am,
+                                "diagnostics",
+                                parameters.getOrDefault(PARAM_DIAGNOSTICS, false));
 
                         reloadAuthenticationMethod(am, progress);
                         context.setAuthenticationMethod(am);

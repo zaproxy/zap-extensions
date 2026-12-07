@@ -95,7 +95,7 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
     public ClientScriptBasedAuthenticationMethodType() {}
 
     private HttpMessageHandler getHandler(User user) {
-        if (handler == null) {
+        if (handler == null || handler.getUser() != user) {
             handler = new ClientSideHandler(user);
         }
         return handler;
@@ -187,6 +187,8 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
         private int minWaitFor;
 
         private boolean diagnostics;
+
+        private volatile boolean lastLoginVerified;
 
         public void setDiagnostics(boolean diagnostics) {
             this.diagnostics = diagnostics;
@@ -332,6 +334,16 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
             return zestScript.getStatements().stream().anyMatch(ZestClientLaunch.class::isInstance);
         }
 
+        /**
+         * Tells whether or not the last login with this method was verified, that is, the user was
+         * found to be authenticated afterwards.
+         *
+         * @return {@code true} if the last login was verified, {@code false} otherwise
+         */
+        public boolean isLastLoginVerified() {
+            return lastLoginVerified;
+        }
+
         private void removeCloseStatements(ZestScript zestScript) {
             for (int i = 0; i < zestScript.getStatements().size(); i++) {
                 ZestStatement stmt = zestScript.getStatements().get(i);
@@ -358,6 +370,7 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
                                 + credentials.getClass());
             }
             LOGGER.info("Authenticating user: {} in existing browser.", user.getName());
+            lastLoginVerified = false;
             GenericAuthenticationCredentials cred = (GenericAuthenticationCredentials) credentials;
 
             ScriptWrapper script = getScript();
@@ -504,22 +517,9 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
                     AuthUtils.checkLoginLinkVerification(
                             getHttpSender(), user, authMsg.getRequestHeader().getURI().toString());
 
-                    if (this.isAuthenticated(authMsg, user, true)) {
-                        diags.recordStep(
-                                authMsg,
-                                Constant.messages.getString(
-                                        "authhelper.auth.method.diags.steps.authenticated"));
-                        // Let the user know it worked
-                        AuthenticationHelper.notifyOutputAuthSuccessful(authMsg);
-                        user.getAuthenticationState().setLastAuthFailure("");
-                    } else {
-                        diags.recordStep(
-                                authMsg,
-                                Constant.messages.getString(
-                                        "authhelper.auth.method.diags.steps.unauthenticated"));
-                        // Let the user know it failed
-                        AuthenticationHelper.notifyOutputAuthFailure(authMsg);
-                    }
+                    lastLoginVerified =
+                            AuthUtils.verifyAuthentication(
+                                    this, user, authMsg, handler.getLastPageMsg(), diags);
 
                     recordCloseStep(zestRunner, diags);
                     return session;
