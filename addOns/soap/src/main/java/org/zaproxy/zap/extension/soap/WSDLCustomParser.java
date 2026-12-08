@@ -56,8 +56,10 @@ import java.text.SimpleDateFormat;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.function.Supplier;
 import org.apache.commons.httpclient.URI;
@@ -474,18 +476,71 @@ public class WSDLCustomParser {
         }
         List<Attribute> attrs = ct.getAllAttributes();
         if (attrs != null) {
+            // getAllAttributes() also contains the inherited attributes, so a prohibited attribute
+            // (from a restriction) has to remove the inherited attribute with the same QName.
+            Set<String> prohibited = new HashSet<>();
             for (Attribute attr : attrs) {
-                String attrName = attr.getName();
-                if (attrName == null) {
+                if ("prohibited".equals(attr.getUse())) {
+                    prohibited.add(attributeKey(attr));
+                }
+            }
+            for (Attribute attr : attrs) {
+                if ("prohibited".equals(attr.getUse()) || prohibited.contains(attributeKey(attr))) {
                     continue;
                 }
-                String attrType = attr.getType() != null ? attr.getType().getLocalPart() : "string";
-                String attrValue = resolveAttributeValue(attr);
+                Attribute resolved = resolveAttribute(attr);
+                if (resolved == null) {
+                    continue;
+                }
+                String attrName = resolved.getName();
+                String attrType = resolveAttributeType(resolved);
+                String attrValue = resolveAttributeValue(attr, resolved);
                 formParams.putAll(
                         addParameter(xpath + "/@" + attrName, attrType, attrName, attrValue));
             }
         }
         return formParams;
+    }
+
+    private static String attributeKey(Attribute attr) {
+        if (attr.getRef() != null) {
+            return attr.getRef().getNamespaceURI() + "|" + attr.getRef().getLocalPart();
+        }
+        return "|" + attr.getName();
+    }
+
+    private static Attribute resolveAttribute(Attribute attr) {
+        if (attr.getName() != null) {
+            return attr;
+        }
+        if (attr.getRef() == null) {
+            return null;
+        }
+        try {
+            Attribute resolved = attr.getSchema().getAttribute(attr.getRef());
+            if (resolved == null || resolved.getName() == null) {
+                LOGGER.warn("Could not resolve ref attribute {} from WSDL file.", attr.getRef());
+                return null;
+            }
+            return resolved;
+        } catch (RuntimeException e) {
+            LOGGER.warn("Could not resolve ref attribute {} from WSDL file.", attr.getRef(), e);
+            return null;
+        }
+    }
+
+    private static String resolveAttributeType(Attribute resolved) {
+        if (resolved.getType() != null) {
+            return resolved.getType().getLocalPart();
+        }
+        SimpleType st = resolved.getSimpleType();
+        if (st != null && st.getRestriction() != null) {
+            String baseType = st.getRestriction().getBuildInTypeName();
+            if (baseType != null && !baseType.isEmpty()) {
+                return baseType;
+            }
+        }
+        return "string";
     }
 
     private Map<String, String> fillFromSequence(Sequence seq, String xpath) {
@@ -536,11 +591,26 @@ public class WSDLCustomParser {
         return addParameter(xpath, "string", element.getName(), null);
     }
 
-    private static String resolveAttributeValue(Attribute attr) {
-        if (attr.getFixedValue() != null) {
-            return attr.getFixedValue();
+    private static String resolveAttributeValue(Attribute original, Attribute resolved) {
+        if (original.getFixedValue() != null) {
+            return original.getFixedValue();
         }
-        SimpleType st = attr.getSimpleType();
+        if (resolved.getFixedValue() != null) {
+            return resolved.getFixedValue();
+        }
+        if (original.getDefaultValue() != null) {
+            return original.getDefaultValue();
+        }
+        if (resolved.getDefaultValue() != null) {
+            return resolved.getDefaultValue();
+        }
+        SimpleType st = resolved.getSimpleType();
+        if (st == null && resolved.getType() != null) {
+            Object type = resolved.getSchema().getType(resolved.getType());
+            if (type instanceof SimpleType) {
+                st = (SimpleType) type;
+            }
+        }
         if (st != null) {
             BaseRestriction br = st.getRestriction();
             if (br != null) {

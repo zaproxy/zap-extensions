@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
 
+### Fixed
+- Resolve attribute references (`ref`) when importing WSDLs, skipping prohibited attributes and handling unresolvable references gracefully.
 
 ## [32] - 2026-08-12
 ### Added
