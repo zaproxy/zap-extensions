@@ -504,22 +504,12 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
                     AuthUtils.checkLoginLinkVerification(
                             getHttpSender(), user, authMsg.getRequestHeader().getURI().toString());
 
-                    if (this.isAuthenticated(authMsg, user, true)) {
-                        diags.recordStep(
-                                authMsg,
-                                Constant.messages.getString(
-                                        "authhelper.auth.method.diags.steps.authenticated"));
-                        // Let the user know it worked
-                        AuthenticationHelper.notifyOutputAuthSuccessful(authMsg);
-                        user.getAuthenticationState().setLastAuthFailure("");
-                    } else {
-                        diags.recordStep(
-                                authMsg,
-                                Constant.messages.getString(
-                                        "authhelper.auth.method.diags.steps.unauthenticated"));
-                        // Let the user know it failed
-                        AuthenticationHelper.notifyOutputAuthFailure(authMsg);
-                    }
+                    AuthUtils.handleVerification(
+                            diags.recordVerification(
+                                    authMsg, () -> this.isAuthenticated(authMsg, user, true)),
+                            authMsg,
+                            user,
+                            AuthUtils.VERIFICATION_FAILED);
 
                     recordCloseStep(zestRunner, diags);
                     return session;

@@ -375,22 +375,17 @@ public class OAuth2AuthenticationMethodType extends AuthenticationMethodType {
                 WebSession session = sessionManagementMethod.extractWebSession(msg);
                 user.setAuthenticatedSession(session);
 
-                if (this.isAuthenticated(msg, user, true)) {
-                    AuthenticationHelper.notifyOutputAuthSuccessful(msg);
-                    user.getAuthenticationState().setLastAuthFailure("");
-                    diags.recordStep(
-                            Constant.messages.getString(
-                                    "authhelper.auth.method.diags.steps.authenticated"));
+                HttpMessage verifiedMsg = msg;
+                if (AuthUtils.handleVerification(
+                        diags.recordVerification(
+                                () -> this.isAuthenticated(verifiedMsg, user, true)),
+                        msg,
+                        user,
+                        AuthUtils.VERIFICATION_FAILED)) {
                     return session;
                 }
 
-                user.getAuthenticationState()
-                        .setLastAuthFailure("OAuth2 authentication verification failed");
                 user.setAuthenticatedSession(null);
-                AuthenticationHelper.notifyOutputAuthFailure(msg);
-                diags.recordStep(
-                        Constant.messages.getString(
-                                "authhelper.auth.method.diags.steps.unauthenticated"));
                 return null;
             }
         }

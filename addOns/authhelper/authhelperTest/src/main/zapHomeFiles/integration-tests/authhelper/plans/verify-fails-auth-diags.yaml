@@ -1,0 +1,88 @@
+---
+# Checks that a failed authentication verification is still reported, when the diagnostics are turned
+# on in the authentication method (no diagnostics job), instead of only retaining the failures.
+# The login works but the verification URL always returns 403, so the authentication report must show
+# authentication as failed, with the verification failure reason, and the diagnostics must include the
+# failed attempt, ending with the verification step and its request.
+# Needs ZAP to be run in dev mode, with the Dev add-on's test server running (http://localhost:9091),
+# and a browser (Firefox). The report is written next to the plan, which the script finds from the running plan.
+# The user has its own name, as plans run in the same ZAP instance can otherwise get a user of a previous plan.
+env:
+  contexts:
+    - name: "verify-fails-auth-diags"
+      urls:
+        - "http://localhost:9091/auth/verify-fails"
+      includePaths:
+        - 'http://localhost:9091/auth/verify-fails.*'
+      authentication:
+        method: "browser"
+        parameters:
+          loginPageUrl: "http://localhost:9091/auth/verify-fails/"
+          loginPageWait: 5
+          browserId: "firefox-headless"
+          diagnostics: true
+        verification:
+          method: "poll"
+          loggedInRegex: '\Q 200 OK\E'
+          loggedOutRegex: '\Q 403 Forbidden\E'
+          pollFrequency: 1
+          pollUnits: "requests"
+          pollUrl: "http://localhost:9091/auth/verify-fails/user"
+          pollPostData: ""
+      sessionManagement:
+        method: "headers"
+        parameters:
+          Authorization: "Bearer {%json:accesstoken%}"
+      users:
+        - name: "test-user-auth-diags"
+          credentials:
+            username: "test@test.com"
+            password: "password123"
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    continueOnFailure: false
+    progressToStdout: true
+  vars: {}
+jobs:
+  - type: "requestor"
+    name: "always fail, in case another plan set the number of verifications"
+    requests:
+      - url: "http://localhost:9091/auth/verify-fails/config"
+        method: "POST"
+        data: "action=reset"
+        headers:
+          - "Content-Type: application/x-www-form-urlencoded"
+  - type: "requestor"
+    name: "authenticated page"
+    parameters:
+      user: "test-user-auth-diags"
+    requests:
+      - url: "http://localhost:9091/auth/verify-fails/home.html"
+        method: "GET"
+  - type: "report"
+    name: "auth report"
+    parameters:
+      template: "auth-report-json"
+      reportFile: "verify-fails-auth-diags"
+  - type: "script"
+    name: "add check"
+    parameters:
+      action: "add"
+      type: "standalone"
+      engine: "ECMAScript : Graal.js"
+      name: "verify-fails-check"
+      file: "verify-fails-check.js"
+  - type: "script"
+    name: "check auth report"
+    parameters:
+      action: "run"
+      type: "standalone"
+      name: "verify-fails-check"
+      failureLevel: "error"
+  - type: "script"
+    name: "remove check"
+    parameters:
+      action: "remove"
+      type: "standalone"
+      name: "verify-fails-check"

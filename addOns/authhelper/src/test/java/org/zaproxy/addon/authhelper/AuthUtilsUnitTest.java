@@ -108,8 +108,11 @@ import org.zaproxy.zap.network.HttpResponseBody;
 import org.zaproxy.zap.session.SessionManagementMethod;
 import org.zaproxy.zap.testutils.NanoServerHandler;
 import org.zaproxy.zap.testutils.TestUtils;
+import org.zaproxy.zap.users.AuthenticationState;
 import org.zaproxy.zap.users.User;
 import org.zaproxy.zap.utils.Pair;
+import org.zaproxy.zap.utils.Stats;
+import org.zaproxy.zap.utils.StatsListener;
 import org.zaproxy.zest.core.v1.ZestActionSleep;
 import org.zaproxy.zest.core.v1.ZestClientElementClick;
 import org.zaproxy.zest.core.v1.ZestClientLaunch;
@@ -128,6 +131,34 @@ class AuthUtilsUnitTest extends TestUtils {
     @AfterEach
     void cleanUp() {
         AuthUtils.clean();
+    }
+
+    @Test
+    void shouldCountFailedVerificationOnContextHost() throws Exception {
+        // Given
+        StatsListener listener = mock(StatsListener.class);
+        Stats.addListener(listener);
+        try {
+            Context context = mock(Context.class);
+            given(context.getIncludeInContextRegexs())
+                    .willReturn(List.of("https://www.example.com.*"));
+            User user = mock(User.class);
+            given(user.getContext()).willReturn(context);
+            given(user.getAuthenticationState()).willReturn(new AuthenticationState());
+            HttpMessage msg = new HttpMessage(new URI("https://idp.example.org/login", true));
+            // When
+            boolean result = AuthUtils.handleVerification(false, msg, user, "failed");
+            // Then
+            assertThat(result, is(equalTo(false)));
+            verify(listener)
+                    .counterInc(
+                            "https://www.example.com", AuthUtils.AUTH_VERIFICATION_FAILED_STATS);
+            verify(listener, never())
+                    .counterInc(
+                            "https://idp.example.org", AuthUtils.AUTH_VERIFICATION_FAILED_STATS);
+        } finally {
+            Stats.removeListener(listener);
+        }
     }
 
     @Test
