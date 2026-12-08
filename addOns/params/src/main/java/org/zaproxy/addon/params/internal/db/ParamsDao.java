@@ -20,7 +20,10 @@
 package org.zaproxy.addon.params.internal.db;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import javax.jdo.PersistenceManager;
 import javax.jdo.PersistenceManagerFactory;
 import javax.jdo.Query;
@@ -28,6 +31,12 @@ import javax.jdo.Transaction;
 
 /** Persistence for tracked parameters in the Params add-on session table {@code PARAMS_PARAM}. */
 public final class ParamsDao {
+
+    /** The maximum number of distinct values stored per parameter. */
+    public static final int MAX_VALUES = 100;
+
+    /** The maximum length of a stored value, longer values are truncated. */
+    public static final int MAX_VALUE_LENGTH = 8192;
 
     private ParamsDao() {}
 
@@ -38,9 +47,10 @@ public final class ParamsDao {
         query.setOrdering("paramId ascending");
         try {
             List<ParamsRow> rows = (List<ParamsRow>) query.execute();
+            Map<Long, List<String>> values = getAllValues(pm);
             List<RecordParam> result = new ArrayList<>(rows.size());
             for (ParamsRow row : rows) {
-                result.add(toRecord(row));
+                result.add(toRecord(row, values.getOrDefault(row.getParamId(), List.of())));
             }
             return result;
         } finally {
@@ -55,15 +65,13 @@ public final class ParamsDao {
             String type,
             String name,
             int used,
-            String flags,
-            String values) {
+            String flags) {
         ParamsRow row = new ParamsRow();
         row.setSite(site);
         row.setType(type);
         row.setName(name);
         row.setUsed(used);
         row.setFlags(flags);
-        row.setVals(values);
 
         PersistenceManager pm = pmf.getPersistenceManager();
         Transaction tx = pm.currentTransaction();
@@ -72,7 +80,7 @@ public final class ParamsDao {
             pm.makePersistent(row);
             pm.flush();
             tx.commit();
-            return toRecord(row);
+            return toRecord(row, List.of());
         } finally {
             if (tx.isActive()) {
                 tx.rollback();
@@ -81,8 +89,7 @@ public final class ParamsDao {
         }
     }
 
-    public static void update(
-            PersistenceManagerFactory pmf, long id, int used, String flags, String values) {
+    public static void update(PersistenceManagerFactory pmf, long id, int used, String flags) {
         PersistenceManager pm = pmf.getPersistenceManager();
         Transaction tx = pm.currentTransaction();
         try {
@@ -90,7 +97,6 @@ public final class ParamsDao {
             ParamsRow row = pm.getObjectById(ParamsRow.class, id);
             row.setUsed(used);
             row.setFlags(flags);
-            row.setVals(values);
             tx.commit();
         } finally {
             if (tx.isActive()) {
@@ -100,7 +106,81 @@ public final class ParamsDao {
         }
     }
 
-    private static RecordParam toRecord(ParamsRow row) {
+    /**
+     * Inserts the given values for the given parameter. The caller is expected to pass only new
+     * values (no longer than {@link #MAX_VALUE_LENGTH}) and to respect {@link #MAX_VALUES}, a
+     * duplicate is rejected by the unique constraint.
+     */
+    public static void insertValues(
+            PersistenceManagerFactory pmf, long paramId, Collection<String> values) {
+        if (values.isEmpty()) {
+            return;
+        }
+        PersistenceManager pm = pmf.getPersistenceManager();
+        Transaction tx = pm.currentTransaction();
+        try {
+            tx.begin();
+            for (String value : values) {
+                ParamsValueRow row = new ParamsValueRow();
+                row.setParamId(paramId);
+                row.setValue(value);
+                pm.makePersistent(row);
+            }
+            tx.commit();
+        } finally {
+            if (tx.isActive()) {
+                tx.rollback();
+            }
+            pm.close();
+        }
+    }
+
+    /** Gets at most {@code limit} values of the given parameter, in insertion order. */
+    public static List<String> getValues(PersistenceManagerFactory pmf, long paramId, int limit) {
+        PersistenceManager pm = pmf.getPersistenceManager();
+        try {
+            return queryValues(pm, paramId, limit);
+        } finally {
+            pm.close();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> queryValues(PersistenceManager pm, long paramId, int limit) {
+        Query<ParamsValueRow> query = pm.newQuery(ParamsValueRow.class);
+        query.setFilter("paramId == pid");
+        query.declareParameters("long pid");
+        query.setOrdering("valueId ascending");
+        query.setRange(0, limit);
+        try {
+            List<ParamsValueRow> rows = (List<ParamsValueRow>) query.execute(paramId);
+            List<String> result = new ArrayList<>(rows.size());
+            for (ParamsValueRow row : rows) {
+                result.add(row.getValue());
+            }
+            return result;
+        } finally {
+            query.closeAll();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<Long, List<String>> getAllValues(PersistenceManager pm) {
+        Query<ParamsValueRow> query = pm.newQuery(ParamsValueRow.class);
+        query.setOrdering("valueId ascending");
+        try {
+            Map<Long, List<String>> result = new HashMap<>();
+            for (ParamsValueRow row : (List<ParamsValueRow>) query.execute()) {
+                result.computeIfAbsent(row.getParamId(), k -> new ArrayList<>())
+                        .add(row.getValue());
+            }
+            return result;
+        } finally {
+            query.closeAll();
+        }
+    }
+
+    private static RecordParam toRecord(ParamsRow row, List<String> values) {
         return new RecordParam(
                 row.getParamId(),
                 row.getSite(),
@@ -108,6 +188,6 @@ public final class ParamsDao {
                 row.getName(),
                 row.getUsed(),
                 row.getFlags(),
-                row.getVals());
+                values);
     }
 }
