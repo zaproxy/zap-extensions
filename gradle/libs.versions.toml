@@ -55,12 +55,12 @@ fuzz-snodge = "com.natpryce:snodge:2.1.2.2"
 graaljs-graaljs = { module = "org.graalvm.js:js-community", version.ref = "graaljs" }
 graaljs-jsScriptEngine = { module = "org.graalvm.js:js-scriptengine", version.ref = "graaljs" }
 graphql-graphqlJava = "com.graphql-java:graphql-java:26.2"
-groovy-groovy = "org.apache.groovy:groovy-all:6.0.0"
+groovy-groovy = "org.apache.groovy:groovy-all:6.0.1"
 grpc-protobuf = "io.grpc:grpc-protobuf:1.86.0"
 httpsinfo-deepviolet = "com.github.spoofzu:DeepViolet:6.1.1"
 imagelocationscanner-metadataExtractor = "com.drewnoakes:metadata-extractor:2.22.0"
-jruby-jruby = "org.jruby:jruby-complete:9.4.16.0"
-jython-jython = "org.python:jython-standalone:2.7.4"
+jruby-jruby = "org.jruby:jruby-complete:9.4.16.1"
+jython-jython = "org.python:jython-standalone:2.7.5"
 kotlin-compiler = { module = "org.jetbrains.kotlin:kotlin-compiler-embeddable", version.ref = "kotlin" }
 kotlin-scripting = { module = "org.jetbrains.kotlin:kotlin-scripting-jsr223-embeddable", version.ref = "kotlin" }
 kotlin-stdlibJdk8 = { module = "org.jetbrains.kotlin:kotlin-stdlib-jdk8", version.ref = "kotlin" }
