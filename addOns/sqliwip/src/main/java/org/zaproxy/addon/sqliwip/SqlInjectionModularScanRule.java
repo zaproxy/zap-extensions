@@ -22,7 +22,7 @@ package org.zaproxy.addon.sqliwip;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import org.apache.logging.log4j.LogManager;
@@ -37,6 +37,7 @@ import org.parosproxy.paros.core.scanner.Plugin.AttackStrength;
 import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.addon.commonlib.CommonAlertTag;
 import org.zaproxy.addon.commonlib.PolicyTag;
+import org.zaproxy.addon.sqliwip.strategies.ErrorBasedDetectionStrategy;
 import org.zaproxy.zap.model.Tech;
 import org.zaproxy.zap.model.TechSet;
 
@@ -84,13 +85,18 @@ public class SqlInjectionModularScanRule extends AbstractAppParamPlugin {
     }
 
     /**
-     * One entry per detection technique. {@link #scan} stops at the first strategy that raises an
-     * alert.
+     * One entry per detection technique, keyed by the technique name used for its request budget.
+     * {@link #scan} stops at the first strategy that raises an alert.
      */
-    private final List<DetectionStrategy> strategies = List.of();
+    private final Map<String, DetectionStrategy> strategies =
+            new LinkedHashMap<>(Map.of("ERROR", new ErrorBasedDetectionStrategy()));
 
-    /** Per-technique request budgets, indexed by attack strength (LOW, MEDIUM, HIGH, INSANE). */
-    private static final Map<String, int[]> TECHNIQUE_BUDGETS = Map.of();
+    /**
+     * Per-technique request budgets, indexed by attack strength (LOW, MEDIUM, HIGH, INSANE). The
+     * baseline and the control are fetched once per parameter and are not charged to any technique.
+     */
+    private static final Map<String, int[]> TECHNIQUE_BUDGETS =
+            Map.of("ERROR", new int[] {4, 8, 16, 50});
 
     @Override
     public int getId() {
@@ -163,11 +169,13 @@ public class SqlInjectionModularScanRule extends AbstractAppParamPlugin {
             return;
         }
 
-        for (DetectionStrategy strategy : strategies) {
+        for (Map.Entry<String, DetectionStrategy> entry : strategies.entrySet()) {
             if (isStop()) {
                 return;
             }
 
+            DetectionStrategy strategy = entry.getValue();
+            context.setCurrentTechnique(entry.getKey());
             try {
                 if (strategy.detect(context)) {
                     return;
