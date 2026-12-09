@@ -4,7 +4,8 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
-
+### Fixed
+- The Forbidden Bypass scan rule no longer raises false positives when the server answers with the same successful response to paths that do not exist, such as single-page applications (Issue 8596).
 
 ## [68] - 2026-12-02
 ### Changed
