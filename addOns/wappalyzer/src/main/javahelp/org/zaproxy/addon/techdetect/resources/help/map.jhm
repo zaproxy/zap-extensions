@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE map
+  PUBLIC "-//Sun Microsystems Inc.//DTD JavaHelp Map Version 1.0//EN"
+         "http://java.sun.com/products/javahelp/map_1_0.dtd">
+
+<map version="1.0">
+	<mapID target="addon.techdetect.icon" url="contents/images/fingerprint-recognition.png" />
+
+	<mapID target="addon.techdetect" url="contents/techdetect.html" />
+	<mapID target="addon.techdetect.api" url="contents/api.html" />
+	<mapID target="addon.techdetect.options" url="contents/options.html" />
+	<mapID target="addon.techdetect.automation" url="contents/automation.html" />
+</map>

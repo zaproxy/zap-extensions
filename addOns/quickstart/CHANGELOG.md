@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
 ### Changed
+- Maintenance changes.
 - Select the scan policy from the available policies, to support policies provided by the Global Scan Policy Manager.
 
 ## [60] - 2026-10-08
