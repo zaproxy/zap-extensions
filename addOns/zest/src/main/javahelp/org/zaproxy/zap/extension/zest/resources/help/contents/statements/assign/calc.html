@@ -1,0 +1,68 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Assign variable to a calculation</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Assign variable to a calculation</H1>
+
+Sets a variable to the result of adding, subtracting, multiplying or dividing two integers.
+<br><br>
+Added via the right click 'Add Zest Assignment' &gt; 'Assign variable to a calculation' menu.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The variable to set. Either a new name, which must start with a letter followed by letters, numbers or any of <code>.-:</code>,
+or the name of a variable already used in the script.</td></tr>
+<tr><td>Operand A</td><td><code>operandA</code></td>
+<td>The first value. Required. Can include <a href="../../variables.html">variables</a>, for example <code>{{counter}}</code>.</td></tr>
+<tr><td>Operand B</td><td><code>operandB</code></td>
+<td>The second value. Required. Can include <a href="../../variables.html">variables</a>.</td></tr>
+<tr><td>Operation</td><td><code>operation</code></td>
+<td>One of Plus (<code>add</code>), Minus (<code>subtract</code>), Times (<code>multiply</code>) or Divided by (<code>divide</code>).
+Default Plus.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>Variables in the operands are replaced and the results must then be whole numbers in the 32 bit integer range,
+for example <code>-5</code> or <code>42</code>. Decimals and surrounding spaces are not allowed.</li>
+<li>The calculation uses 32 bit integer arithmetic: division discards any remainder (<code>7</code> divided by <code>2</code> is <code>3</code>)
+and results which are too large wrap around.</li>
+<li>The statement does not use the previous response.</li>
+<li>The assignment fails if either operand is not an integer, or if the operation is not one of the supported values.
+When run in ZAP a failure does not stop the script: the message is written to the script output,
+the variable keeps its previous value and, if the script is open in the Script Console, the most recent request in the
+Zest Results tab is marked as failed. See <a href="../../running.html">Running scripts</a>.</li>
+<li>Dividing by zero is not handled as an assignment failure - it causes an error which stops the script.</li>
+</ul>
+
+<H2>Example</H2>
+Increments a counter:
+<pre>
+{
+  "operandA": "{{counter}}",
+  "operandB": "1",
+  "operation": "add",
+  "variableName": "counter",
+  "index": 3,
+  "enabled": true,
+  "elementType": "ZestAssignCalc"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="assign.html">Assignments</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="randominteger.html">Assign variable to random integer</a></li>
+<li><a href="../conditions/isinteger.html">Is Integer</a> condition</li>
+<li><a href="../loops/integer.html">Loop Integer</a></li>
+</ul>
+
+</BODY>
+</HTML>

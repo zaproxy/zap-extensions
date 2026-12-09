@@ -1,0 +1,74 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Editing Scripts</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Editing Scripts</H1>
+
+Zest scripts are edited graphically in the Scripts tab.<br>
+Each <a href="statements/statements.html">statement</a> is a node in the tree - double click a node to edit its properties.
+The help button in each of the edit dialogs shows the help page for that statement.
+<br><br>
+Double click the script node itself to edit the <a href="scripttypes.html#properties">script properties</a>.
+
+<H2>Adding statements</H2>
+Right click on a script or statement node to add new statements.
+To add statements to a conditional, right click its THEN or ELSE node.
+<ul>
+<li>Add Request - only available in Stand Alone and Authentication scripts</li>
+<li>Add Zest Action</li>
+<li>Add Zest Assignment</li>
+<li>Add Zest Condition</li>
+<li>Add a Loop</li>
+<li>Add Zest Client</li>
+<li>Add Control</li>
+<li>Add Comment</li>
+<li>Add Zest Assertion - only available on requests</li>
+<li>Add Zest Expression - only available on AND and OR expressions</li>
+</ul>
+Only the statements that are relevant to the type of script and the selected node are shown.<br>
+You can also add requests to Stand Alone, Authentication and Sequence Zest scripts by right clicking the requests
+in any of the other tabs and selecting 'Add to Zest Script'.
+
+<H2>Changing statements</H2>
+The following right click options are available on statement nodes:
+<table border="1">
+<tr><th>Menu</th><th>Description</th></tr>
+<tr><td>Move Up / Move Down</td><td>Move the selected statement - statements can also be moved by dragging them</td></tr>
+<tr><td>Cut / Copy / Paste</td><td>Statements can be pasted into the same or a different Zest script</td></tr>
+<tr><td>Delete</td><td>Delete the selected statements</td></tr>
+<tr><td>Comment Statement(s) / Uncomment Statement(s)</td><td>Disable or re-enable the selected statements - disabled statements are not run</td></tr>
+<tr><td>Surround with...</td><td>Put the selected statements inside a new loop or conditional</td></tr>
+</table>
+
+<H2>Request and response text</H2>
+When you select text in the Request or Response tabs for a Zest request the following right click options are available:
+<table border="1">
+<tr><th>Menu</th><th>Description</th></tr>
+<tr><td>Zest: Parameterize Text...</td><td>Replace the selected text with a variable, optionally in all of the requests currently in the script
+('Apply to all current requests'). A <a href="variables.html#parameters">parameter</a> is created whose value is the selected text,
+and the Parameters tab of the script properties is shown</td></tr>
+<tr><td>Zest: Redact Text...</td><td>Replace the selected text with another string, for example to remove passwords before sharing a script,
+optionally in all of the requests currently in the script</td></tr>
+<tr><td>Add Zest Assertion, Add Zest Action, Add Zest Assignment, Add Zest Condition</td>
+<td>Add the statement, pre-filled with the selected text</td></tr>
+</table>
+
+<H2>Variables</H2>
+Zest includes a set of built in <a href="variables.html">variables</a> as well as allowing you to declare your own.<br>
+The 'Zest Paste Variable' right click menu is provided (where relevant) in the edit dialogs to allow you to paste in
+any of the available variable names.
+
+<H2>Editing the script source</H2>
+Zest scripts are stored as JSON.
+You can edit the source of a script outside of ZAP and load it via the Scripts tab 'Load Script ...' button.
+
+<H2>See also</H2>
+<ul>
+<li><a href="zest.html">Zest add-on</a></li>
+</ul>
+
+</BODY>
+</HTML>

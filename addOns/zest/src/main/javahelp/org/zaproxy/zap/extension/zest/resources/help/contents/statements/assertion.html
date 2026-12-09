@@ -1,0 +1,122 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Assertion</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Assertion</H1>
+
+Checks the response to a <a href="request.html">request</a>.
+Assertions belong to a request and are shown as child nodes of it - they are not statements in their own right.
+Each assertion contains a single expression, which is evaluated after the response has been received.
+
+<H2>Why use assertions?</H2>
+Just because a script has made an HTTP request does not mean that the request had the effect you expected.
+It could have failed for any number of reasons, for example:
+<ul>
+<li>A login failed because the credentials were wrong, but the application still returned a 200 OK response containing an error message</li>
+<li>The session had expired, so the application redirected to the login page instead</li>
+<li>A form was rejected because an anti-CSRF token was missing or out of date</li>
+<li>The application returned a server error, or has changed since the script was created</li>
+</ul>
+Assertions let you check that each request really did what you wanted it to do.
+If an assertion is not met the request is marked as failed in the Zest Results tab, so you can see straight away
+which request did not behave as expected, rather than finding out later that the rest of the script was not working.
+<br><br>
+The most useful assertions usually check for something that only appears when the request has succeeded -
+for example a Regex assertion for a 'Logout' link after logging in, or for a confirmation message after submitting a form.
+Status code and length assertions are a good start, but on their own they will not detect an error page returned with a 200 OK status.
+
+<H2>Adding assertions</H2>
+Added via the right click 'Add Zest Assertion' menu on a request node, which offers:
+<ul>
+<li>'Assert - Status Code' - only if the request does not already have a status code assertion</li>
+<li>'Assert - Length'</li>
+<li>'Assert - Regex' - checking the <code>response.body</code> variable</li>
+</ul>
+The 'Add Zest Assertion' menu is also available when you select text in the Request or Response tab of a request in a Zest script.
+In this case the Regex assertion is set up to look for the selected text literally (it is quoted, and is case insensitive
+unless you set Case Exact). It checks the <code>response.header</code> variable if the text is found in the stored response headers,
+otherwise <code>response.body</code> - even if the text was selected in the Request tab.
+<br><br>
+Status code and length assertions can also be added automatically to requests that are recorded or added from other tabs
+in Stand Alone scripts - see the 'Default Assertions' tab in the
+<a href="../scripttypes.html#properties">script properties</a> and the <a href="../recording.html">recording</a> options.
+
+<H2>Fields</H2>
+The fields shown in the 'Add Assertion' / 'Edit Assertion' dialog depend on the type of assertion.
+All of the expression properties are stored in the assertion's <code>rootExpression</code> property.
+The Variable Name fields list the variables available in the script.
+If the variable is not set the assertion fails (or passes if Inverse is set).
+
+<H3>Assert - Status Code</H3>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Status Code</td><td><code>code</code></td><td>The expected HTTP status code, chosen from a list of the standard codes.
+The first code in the list (100) is selected for a new assertion, so change it to the code you expect.</td></tr>
+</table>
+Passes if the status code of the response is the same as the one specified -
+see the <a href="conditions/statuscode.html">Status Code</a> expression.
+
+<H3>Assert - Length</H3>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td><td>The variable whose length is checked, for example <code>response.body</code>.</td></tr>
+<tr><td>Length</td><td><code>length</code></td><td>The expected length. Default 0.</td></tr>
+<tr><td>Plus/minus %</td><td><code>approx</code></td><td>The percentage, from 0 to 100, by which the length can differ from the expected length. Default 0.</td></tr>
+</table>
+Passes if the length of the variable is within the given percentage of the expected length -
+see the <a href="conditions/length.html">Length</a> expression.
+
+<H3>Assert - Regex</H3>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td><td>The variable to check, for example <code>response.body</code> or <code>response.header</code>.</td></tr>
+<tr><td>Regex</td><td><code>regex</code></td><td>The regular expression - must be a valid Java regular expression.</td></tr>
+<tr><td>Case Exact</td><td><code>caseExact</code></td><td>If set then the regex is case sensitive. Default false.</td></tr>
+<tr><td>Inverse</td><td><code>not</code></td><td>If set then the assertion passes if the regex is not found. Default false.</td></tr>
+</table>
+Passes if the regex is found anywhere in the variable -
+see the <a href="conditions/regex.html">Regex</a> expression.
+<br><br>
+Inverse is only offered for Regex assertions - Status Code and Length assertions also have a <code>not</code> property,
+which can only be set in the script source.
+
+<H2>Behaviour</H2>
+<ul>
+<li>The assertions are checked in order after the request's response has been received and the
+<code>response.*</code> <a href="../variables.html">variables</a> have been set.</li>
+<li>If an assertion fails then the request is marked as failed in the Zest Results tab (if the script is open in the Script Console) with a message describing the failure,
+for example <code>FAILED Assert - Status Code: expected 200 got 404</code>. Any following assertions on the request are not checked.</li>
+<li>In ZAP a failed assertion does not stop the script - the script carries on with the next statement.</li>
+<li>An assertion with no expression always fails.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "rootExpression": {
+    "regex": "Error",
+    "variableName": "response.body",
+    "caseExact": false,
+    "not": true,
+    "elementType": "ZestExpressionRegex"
+  },
+  "elementType": "ZestAssertion"
+}
+</pre>
+This assertion fails if the response body contains "error", ignoring case.
+Assertions are stored in the <code>assertions</code> property of a request.
+
+<H2>See also</H2>
+<ul>
+<li><a href="statements.html">Statements</a></li>
+<li><a href="../zest.html">Zest add-on</a></li>
+<li><a href="request.html">Request</a></li>
+<li><a href="conditions/conditions.html">Conditions</a> - use the same expressions to control which statements are run</li>
+<li><a href="../running.html">Running and debugging scripts</a></li>
+</ul>
+
+</BODY>
+</HTML>

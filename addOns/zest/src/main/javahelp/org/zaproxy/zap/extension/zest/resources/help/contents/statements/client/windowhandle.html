@@ -1,0 +1,66 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Client Window Handle</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Client Window Handle</H1>
+
+Finds an open browser window, such as a popup, whose URL matches the given string or regex and assigns it a window handle
+which the other <a href="client.html">client statements</a> can then use.
+<br><br>
+Added via the right click 'Add Zest Client' &gt; 'Window Handle' menu.
+It is not recorded when <a href="../../recording.html">recording</a> a client side script.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Window Handle</td><td><code>windowHandle</code></td>
+<td>The name you choose for the window. It must start with a letter, and the other characters
+can be letters, digits, <code>-</code>, <code>:</code> or <code>.</code></td></tr>
+<tr><td>URL</td><td><code>url</code></td>
+<td>The URL of the window to find, or a regex if Regex is selected. Can include <a href="../../variables.html">variables</a>.</td></tr>
+<tr><td>Regex</td><td><code>regex</code></td>
+<td>If selected the URL is treated as a Java regular expression, which must match the whole of the window's URL.
+Otherwise the window's URL must be exactly the same as the URL given. Default not selected (<code>false</code>).</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>All of the windows of all of the browsers launched by the script are checked, and the browser is switched to the matching window.</li>
+<li>The new window handle refers to the browser that has the matching window, so other window handles for the same browser,
+such as the one set by the <a href="launch.html">Launch</a> statement, will also act on the matching window until the browser
+is switched to another window.</li>
+<li>Checking the windows switches each browser between its windows. A browser that does not contain the matching window
+is left switched to its last window, even if the statement fails.</li>
+<li>The window must already be open - the statement does not wait for it, so add a <a href="../actions/sleep.html">Sleep</a> action
+or an element statement with a wait time first if the window is opened asynchronously.</li>
+<li>To act on the original window again, use another Window Handle statement that matches its URL.</li>
+<li>The statement fails, stopping the script, if no matching window is found.</li>
+<li>Client statements are not available in Passive scripts.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "windowHandle": "popup",
+  "url": "https://www\\.example\\.com/help.*",
+  "regex": true,
+  "index": 3,
+  "enabled": true,
+  "elementType": "ZestClientWindowHandle"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="client.html">Client statements</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="launch.html">Launch</a></li>
+<li><a href="windowclose.html">Window Close</a></li>
+</ul>
+
+</BODY>
+</HTML>

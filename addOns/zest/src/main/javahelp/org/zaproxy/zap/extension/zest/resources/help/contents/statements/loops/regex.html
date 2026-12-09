@@ -1,0 +1,77 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Loop Regex</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Loop Regex</H1>
+
+Runs the statements it contains once for each match of a regular expression in a variable,
+assigning each match in turn to the loop variable.
+<br><br>
+Added via the right click 'Add a Loop' &gt; 'Loop Regex' menu.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The <a href="../../variables.html">variable</a> that is set to each match in turn.
+It must start with a letter, the other characters may be letters, numbers or any of <code>.-:</code></td></tr>
+<tr><td>Input variable</td><td><code>set.inputVariableName</code></td>
+<td>The name of the variable to search, chosen from the variables defined in the script,
+for example <code>response.body</code>.</td></tr>
+<tr><td>Regex</td><td><code>set.regex</code></td>
+<td>The Java regular expression to find. Must be supplied and must be valid. Variables are not supported.</td></tr>
+<tr><td>Group index</td><td><code>set.groupIndex</code></td>
+<td>The regex group to use for each match, from 0 to 5. Default 0, meaning the whole match.</td></tr>
+<tr><td>Case Exact</td><td><code>set.caseExact</code></td>
+<td>If selected the regex is case sensitive. Default not selected, meaning case insensitive.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>All of the non overlapping matches are found, in the order they appear in the input variable.</li>
+<li>Matches where the selected group does not exist or did not take part in the match are ignored.
+A group that matched an empty string gives an empty value.</li>
+<li>If the input variable is not set or there are no matches the statements in the loop are not run.</li>
+<li>The matches are found the first time the loop runs and are reused if it runs again,
+for example when it is inside another loop.
+In Proxy and HTTP Sender scripts the matches found for the first message are reused for every later message.</li>
+<li>After the loop has finished the loop variable is set to an empty string.
+If there are no matches the loop variable is not changed.</li>
+<li>Known issue: this loop cannot currently be copied, cut and pasted, or dragged in the script tree.</li>
+<li>The <a href="../control/break.html">Break</a> and <a href="../control/next.html">Next</a> statements can be used
+to exit the loop or to skip to the next match.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "set": {
+    "inputVariableName": "response.body",
+    "regex": "href=\"([^\"]*)\"",
+    "groupIndex": 1,
+    "caseExact": false,
+    "elementType": "ZestLoopTokenRegexSet"
+  },
+  "statements": [],
+  "variableName": "link",
+  "index": 2,
+  "enabled": true,
+  "elementType": "ZestLoopRegex"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="loops.html">Loops</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="../assign/regexdelimiters.html">Assign Regex Delimiters</a></li>
+<li><a href="../conditions/regex.html">Regex</a> condition</li>
+<li><a href="../control/control.html">Control statements</a></li>
+</ul>
+
+</BODY>
+</HTML>

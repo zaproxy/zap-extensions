@@ -1,0 +1,72 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Loop String</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Loop String</H1>
+
+Runs the statements it contains once for each of a list of strings, assigning each string in turn to the loop variable.
+<br><br>
+Added via the right click 'Add a Loop' &gt; 'Loop String' menu,
+or by selecting existing statements and using the right click 'Surround with...' &gt; 'Loop String' menu.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The <a href="../../variables.html">variable</a> that is set to each value in turn.
+It must start with a letter, the other characters may be letters, numbers or any of <code>.-:</code></td></tr>
+<tr><td>Values (one/line)</td><td><code>set.tokens</code></td>
+<td>The values to loop through, one per line. At least one value must be supplied.
+Values can include <a href="../../variables.html">variables</a>, which are replaced when the loop variable is used.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The values are used in the order given. Blank lines between values give empty values, blank lines at the end are ignored.
+Spaces are not trimmed.</li>
+<li>The statements in the loop are run once for each value, with the loop variable set to that value.</li>
+<li>After the loop has finished the loop variable is set to an empty string.
+If there are no values the loop variable is not changed.</li>
+<li>The <a href="../control/break.html">Break</a> and <a href="../control/next.html">Next</a> statements can be used
+to exit the loop or to skip to the next value.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "set": {
+    "tokens": [
+      "admin",
+      "guest"
+    ],
+    "elementType": "ZestLoopTokenStringSet"
+  },
+  "statements": [
+    {
+      "message": "User: {{user}}",
+      "index": 2,
+      "enabled": true,
+      "elementType": "ZestActionPrint"
+    }
+  ],
+  "variableName": "user",
+  "index": 1,
+  "enabled": true,
+  "elementType": "ZestLoopString"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="loops.html">Loops</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="file.html">Loop File</a></li>
+<li><a href="../control/control.html">Control statements</a></li>
+</ul>
+
+</BODY>
+</HTML>

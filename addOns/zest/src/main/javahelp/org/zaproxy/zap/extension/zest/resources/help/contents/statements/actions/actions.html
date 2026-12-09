@@ -1,0 +1,43 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Actions</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Actions</H1>
+
+Actions are added via the right click 'Add Zest Action' menu.
+Only the actions relevant to the <a href="../../scripttypes.html">script type</a> are shown.
+
+<table border="1">
+<tr><th>Action</th><th>elementType</th><th>Description</th></tr>
+<tr><td><a href="fail.html">Fail</a></td><td><code>ZestActionFail</code></td>
+<td>Reports a failure with the given message. In ZAP this raises an alert, with a risk based on the priority, and the script continues.</td></tr>
+<tr><td><a href="print.html">Print</a></td><td><code>ZestActionPrint</code></td>
+<td>Prints a message to the script output.</td></tr>
+<tr><td><a href="sleep.html">Sleep</a></td><td><code>ZestActionSleep</code></td>
+<td>Pauses the script for the given number of milliseconds.</td></tr>
+<tr><td><a href="scan.html">Scan</a></td><td><code>ZestActionScan</code></td>
+<td>Active scans the previous request using the default scan policy.
+If any alerts are found then the request is marked as failed in the Zest Results tab.
+Stand Alone, Authentication and Targeted (including Proxy and HTTP Sender) scripts only.</td></tr>
+<tr><td><a href="invoke.html">Script</a></td><td><code>ZestActionInvoke</code></td>
+<td>Runs another script or program with the given parameters and assigns the output to a variable.
+Not available in Passive scripts.</td></tr>
+<tr><td><a href="intercept.html">Break</a></td><td><code>ZestActionIntercept</code></td>
+<td>Proxy scripts only - causes the request to be intercepted by ZAP's break functionality.</td></tr>
+<tr><td><a href="globalvarset.html">Global Variable - Set</a></td><td><code>ZestActionGlobalVariableSet</code></td>
+<td>Sets a <a href="../../variables.html">global variable</a>.</td></tr>
+<tr><td><a href="globalvarremove.html">Global Variable - Remove</a></td><td><code>ZestActionGlobalVariableRemove</code></td>
+<td>Removes a global variable.</td></tr>
+</table>
+
+<H2>See also</H2>
+<ul>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+</ul>
+
+</BODY>
+</HTML>

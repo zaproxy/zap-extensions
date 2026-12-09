@@ -1,0 +1,61 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Equals</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Equals</H1>
+
+An expression which is true if the value of a variable is equal to the given value.
+<br><br>
+Added via the right click 'Add Zest Condition' &gt; 'Equals' menu, which creates a new <a href="conditional.html">conditional</a>
+using this expression, via the 'Surround with...' &gt; 'IF :Equals' menu on selected statements,
+or via the 'Add Zest Expression' &gt; 'Equals' menu on an <a href="and.html">AND</a> or <a href="or.html">OR</a> expression.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The <a href="../../variables.html">variable</a> to check, chosen from the variables used in the script (the built-in variables, parameters and variables set by statements anywhere in the script).
+Defaults to <code>response.body</code> when added via the 'Add Zest Condition' or 'Add Zest Expression' menus,
+otherwise the first variable in the list (usually <code>request.body</code>) is selected.</td></tr>
+<tr><td>Value</td><td><code>value</code></td>
+<td>The value to compare the variable with. Must not be empty. Can include <a href="../../variables.html">variables</a>.
+If the condition is added from text selected in the Response tab the value is pre-filled as <code>\Qtext\E</code> - remove the <code>\Q</code> and <code>\E</code>.</td></tr>
+<tr><td>Case exact</td><td><code>caseExact</code></td>
+<td>If selected the comparison is case sensitive. Default not selected, meaning case is ignored.</td></tr>
+<tr><td>Inverse</td><td><code>not</code></td>
+<td>If selected the result is inverted, so the expression is true if the variable does not equal the value
+(shown as 'Not Equals' in the script tree). Default not selected.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The whole variable value must equal the value - use the <a href="regex.html">Regex</a> expression to check for part of a value.</li>
+<li>Any variables in the value are replaced before the comparison.</li>
+<li>If the variable is not set the expression is false (or true if Inverse is selected).</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "value": "{{expectedRole}}",
+  "variableName": "role",
+  "caseExact": true,
+  "not": false,
+  "elementType": "ZestExpressionEquals"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="conditions.html">Conditions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="conditional.html">Conditional</a></li>
+<li><a href="regex.html">Regex</a></li>
+</ul>
+
+</BODY>
+</HTML>

@@ -1,0 +1,66 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Client Switch To Frame</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Client Switch To Frame</H1>
+
+Switches a browser window to a frame, specified by name or index, or to the parent frame.
+The following client statements for that window then act on the content of that frame.
+<br><br>
+Added via the right click 'Add Zest Client' &gt; 'Switch To Frame' menu,
+and recorded when you interact with elements in a frame, or return to the page containing it, while
+<a href="../../recording.html">recording</a> a client side script. Recorded statements use the frame index.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Window Handle</td><td><code>windowHandle</code></td>
+<td>The window to act on, chosen from the window handles set by the <a href="launch.html">Launch</a>
+and <a href="windowhandle.html">Window Handle</a> statements in the script.</td></tr>
+<tr><td>Frame Name</td><td><code>frameName</code></td>
+<td>The name or id of the frame to switch to.</td></tr>
+<tr><td>Frame Index</td><td><code>frameIndex</code></td>
+<td>The index of the frame to switch to, starting at 0, from -1 to 1024. Default -1, meaning not set.</td></tr>
+<tr><td>Parent Frame</td><td><code>parent</code></td>
+<td>If selected the window is switched to the parent of the current frame. Default not selected (<code>false</code>).</td></tr>
+</table>
+Exactly one of Frame Name, Frame Index and Parent Frame must be set. In the dialog entering a name resets the index to -1,
+setting an index clears the name, and selecting Parent Frame clears both - Parent Frame is not cleared automatically.
+
+<H2>Behaviour</H2>
+<ul>
+<li>The frame name and index are relative to the frame the window is currently switched to.</li>
+<li>If a frame index of 0 or more is set it is used, otherwise if Parent Frame is selected the window is switched to the parent frame,
+otherwise the frame name is used.</li>
+<li>Variables are not replaced in the frame name.</li>
+<li>To return to the top-level page, use one Parent Frame statement per frame level.</li>
+<li>The statement fails, stopping the script, if the window handle is not valid or the frame cannot be found.</li>
+<li>Client statements are not available in Passive scripts.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "windowHandle": "client1",
+  "frameIndex": -1,
+  "frameName": "content",
+  "parent": false,
+  "index": 5,
+  "enabled": true,
+  "elementType": "ZestClientSwitchToFrame"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="client.html">Client statements</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="windowhandle.html">Window Handle</a></li>
+</ul>
+
+</BODY>
+</HTML>
