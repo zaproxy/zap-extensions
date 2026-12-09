@@ -19,8 +19,11 @@
  */
 package org.zaproxy.addon.dev.api.openapi.simpleAuth;
 
+import org.zaproxy.addon.dev.JsonTokenLoginPage;
 import org.zaproxy.addon.dev.TestAuthDirectory;
 import org.zaproxy.addon.dev.TestProxyServer;
+import org.zaproxy.addon.dev.TokenProtectedPage;
+import org.zaproxy.addon.dev.TokenVerificationPage;
 
 /**
  * A directory which contains an OpenAPI spec. The spec is available unauthenticated but the
@@ -31,8 +34,8 @@ public class OpenApiSimpleAuthDir extends TestAuthDirectory {
 
     public OpenApiSimpleAuthDir(TestProxyServer server, String name) {
         super(server, name);
-        this.addPage(new OpenApiLoginPage(server));
-        this.addPage(new OpenApiVerificationPage(server));
-        this.addPage(new OpenApiTestApiPage(server));
+        this.addPage(new JsonTokenLoginPage(server, "login"));
+        this.addPage(new TokenVerificationPage(server, "user"));
+        this.addPage(new TokenProtectedPage(server, "test-api"));
     }
 }

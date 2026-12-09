@@ -3,7 +3,7 @@
  *
  * ZAP is an HTTP/HTTPS proxy for assessing web application security.
  *
- * Copyright 2023 The ZAP Development Team
+ * Copyright 2026 The ZAP Development Team
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,23 +17,25 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.zaproxy.addon.dev.api.openapi.simpleAuth;
+package org.zaproxy.addon.dev;
 
 import net.sf.json.JSONException;
 import net.sf.json.JSONObject;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.parosproxy.paros.network.HttpMessage;
-import org.zaproxy.addon.dev.TestPage;
-import org.zaproxy.addon.dev.TestProxyServer;
 import org.zaproxy.addon.network.server.HttpMessageHandlerContext;
 
-public class OpenApiLoginPage extends TestPage {
+/**
+ * A login page of a {@link TestAuthDirectory}, which accepts JSON with the {@code user} and {@code
+ * password} and, if valid, returns a token in the {@code accesstoken} field.
+ */
+public class JsonTokenLoginPage extends TestPage {
 
-    private static final Logger LOGGER = LogManager.getLogger(OpenApiLoginPage.class);
+    private static final Logger LOGGER = LogManager.getLogger(JsonTokenLoginPage.class);
 
-    public OpenApiLoginPage(TestProxyServer server) {
-        super(server, "login");
+    public JsonTokenLoginPage(TestProxyServer server, String name) {
+        super(server, name);
     }
 
     @Override
@@ -43,9 +45,8 @@ public class OpenApiLoginPage extends TestPage {
 
         if (msg.getRequestHeader().hasContentType("json")) {
             String postData = msg.getRequestBody().toString();
-            JSONObject jsonObject;
             try {
-                jsonObject = JSONObject.fromObject(postData);
+                JSONObject jsonObject = JSONObject.fromObject(postData);
                 username = jsonObject.getString("user");
                 password = jsonObject.getString("password");
             } catch (JSONException e) {
@@ -60,11 +61,11 @@ public class OpenApiLoginPage extends TestPage {
         } else {
             response.put("result", "FAIL");
         }
-        this.getServer().setJsonResponse(response, msg);
+        getServer().setJsonResponse(response, msg);
     }
 
     @Override
-    public OpenApiSimpleAuthDir getParent() {
-        return (OpenApiSimpleAuthDir) super.getParent();
+    public TestAuthDirectory getParent() {
+        return (TestAuthDirectory) super.getParent();
     }
 }

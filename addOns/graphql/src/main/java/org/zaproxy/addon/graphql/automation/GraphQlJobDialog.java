@@ -48,6 +48,7 @@ public class GraphQlJobDialog extends StandardFieldsDialog {
     private static final String SCHEMA_URL_PARAM = "graphql.automation.dialog.schemaurl";
     private static final String SCHEMA_FILE_PARAM = "graphql.automation.dialog.schemafile";
     private static final String MAX_MESSAGES_PARAM = "graphql.automation.dialog.maxmessages";
+    private static final String USER_PARAM = "automation.dialog.all.user";
 
     private static final String QUERY_GEN_ENABLED_PARAM = "graphql.automation.dialog.querygen";
     private static final String MAX_QUERY_DEPTH_PARAM = "graphql.automation.dialog.maxquerydepth";
@@ -110,6 +111,12 @@ public class GraphQlJobDialog extends StandardFieldsDialog {
                 0,
                 Integer.MAX_VALUE,
                 this.job.getParameters().getMaxMessages());
+
+        addComboField(
+                0,
+                USER_PARAM,
+                job.getEnv().getAllUserNamesWithEmpty(),
+                job.getParameters().getUser());
 
         this.addCheckBoxField(
                 0,
@@ -261,6 +268,7 @@ public class GraphQlJobDialog extends StandardFieldsDialog {
             this.job.getParameters().setCycleDetectionMode(null);
             this.job.getParameters().setMaxCycleDetectionAlerts(null);
         }
+        this.job.getParameters().setUser(getStringValue(USER_PARAM));
         this.job.resetAndSetChanged();
     }
 

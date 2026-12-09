@@ -1,0 +1,1 @@
+// GraphQL Test add-on.

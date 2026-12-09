@@ -1,0 +1,2 @@
+# URL only accessible when authenticated.
+http://localhost:9091/exim/simple-auth/test-api

@@ -30,6 +30,7 @@ import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.addon.exim.ImporterOptions;
 import org.zaproxy.addon.exim.ImporterOptions.MessageHandler;
 import org.zaproxy.addon.exim.ImporterType;
+import org.zaproxy.zap.users.User;
 
 /** Importer type that imports messages from HAR format. */
 public class HarImporterType extends ImporterType {
@@ -45,17 +46,22 @@ public class HarImporterType extends ImporterType {
 
     @Override
     public void importData(Reader reader, MessageHandler handler) throws Exception {
-        importData(reader, handler, false, 0);
+        importData(reader, handler, false, 0, null);
     }
 
     @Override
     public void importData(Reader reader, MessageHandler handler, ImporterOptions options)
             throws Exception {
-        importData(reader, handler, options.isSendRequests(), options.getMaxMessages());
+        importData(
+                reader,
+                handler,
+                options.isSendRequests(),
+                options.getMaxMessages(),
+                options.getUser());
     }
 
     private void importData(
-            Reader reader, MessageHandler handler, boolean sendRequests, int maxMessages)
+            Reader reader, MessageHandler handler, boolean sendRequests, int maxMessages, User user)
             throws Exception {
         JsonParser parser = HarUtils.JSON_MAPPER.createParser(reader);
 
@@ -71,7 +77,7 @@ public class HarImporterType extends ImporterType {
         parser.nextToken();
 
         HarImporter.SendContext sendContext =
-                sendRequests ? HarImporter.SendContext.create() : null;
+                sendRequests ? HarImporter.SendContext.create(user) : null;
         HarEntry entry;
         int imported = 0;
         while ((entry = parser.readValueAs(HarEntry.class)) != null) {

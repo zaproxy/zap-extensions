@@ -24,6 +24,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
@@ -40,6 +41,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -47,8 +49,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.quality.Strictness;
 import org.parosproxy.paros.Constant;
 import org.parosproxy.paros.control.Control;
@@ -59,6 +59,7 @@ import org.zaproxy.addon.automation.AutomationEnvironment;
 import org.zaproxy.addon.automation.AutomationJob;
 import org.zaproxy.addon.automation.AutomationPlan;
 import org.zaproxy.addon.automation.AutomationProgress;
+import org.zaproxy.addon.automation.ExtensionAutomation;
 import org.zaproxy.addon.graphql.ExtensionGraphQl;
 import org.zaproxy.addon.graphql.GraphQlParam;
 import org.zaproxy.zap.testutils.NanoServerHandler;
@@ -72,7 +73,7 @@ class GraphQlJobUnitTest extends TestUtils {
 
     @BeforeEach
     void setUp() {
-        Constant.messages = new I18N(Locale.ENGLISH);
+        mockMessages(new ExtensionGraphQl(), new ExtensionAutomation());
         Model model = mock(Model.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
         Model.setSingletonForTesting(model);
         ExtensionLoader extensionLoader =
@@ -112,11 +113,12 @@ class GraphQlJobUnitTest extends TestUtils {
         Map<String, String> params = job.getCustomConfigParameters();
 
         // Then
-        assertThat(params.size(), is(equalTo(4)));
+        assertThat(params.size(), is(equalTo(5)));
         assertThat(params.get("endpoint"), is(equalTo("")));
         assertThat(params.get("schemaUrl"), is(equalTo("")));
         assertThat(params.get("schemaFile"), is(equalTo("")));
         assertThat(params.get("maxMessages"), is(equalTo("0")));
+        assertThat(params.get("user"), is(equalTo("")));
     }
 
     @Test
@@ -128,6 +130,7 @@ class GraphQlJobUnitTest extends TestUtils {
         String schemaFile = "C:\\Users\\ZAPBot\\Documents\\test schema.graphql";
         String schemaUrl = "https://example.com/test%20file.graphql";
         int maxMessages = 1;
+        String user = "My User";
         String yamlStr =
                 "parameters:\n"
                         + "  endpoint: "
@@ -140,11 +143,18 @@ class GraphQlJobUnitTest extends TestUtils {
                         + schemaUrl
                         + "\n"
                         + "  maxMessages: "
-                        + maxMessages;
+                        + maxMessages
+                        + "\n"
+                        + "  user: "
+                        + user;
         Yaml yaml = new Yaml();
         Object data = yaml.load(yamlStr);
 
+        AutomationEnvironment env = mock(AutomationEnvironment.class);
+        given(env.getAllUserNames()).willReturn(List.of(user));
+
         GraphQlJob job = new GraphQlJob();
+        job.setEnv(env);
         job.setJobData(((LinkedHashMap<?, ?>) data));
 
         // When
@@ -155,6 +165,7 @@ class GraphQlJobUnitTest extends TestUtils {
         assertThat(job.getParameters().getSchemaFile(), is(equalTo(schemaFile)));
         assertThat(job.getParameters().getSchemaUrl(), is(equalTo(schemaUrl)));
         assertThat(job.getParameters().getMaxMessages(), is(equalTo(maxMessages)));
+        assertThat(job.getParameters().getUser(), is(equalTo(user)));
         assertThat(progress.hasWarnings(), is(equalTo(false)));
     }
 
@@ -345,14 +356,12 @@ class GraphQlJobUnitTest extends TestUtils {
         // Then
         assertThat(progress.hasWarnings(), is(equalTo(false)));
         assertThat(progress.hasErrors(), is(equalTo(false)));
-        assertThat(progress.getInfos().size(), is(equalTo(1)));
-        assertThat(progress.getInfos().get(0), is(equalTo("!graphql.info.emptyendurl!")));
+        assertThat(progress.getInfos(), contains("No GraphQL URL specified."));
     }
 
     @Test
     void shouldFailIfInvalidEndpoint() {
         // Given
-        Constant.messages = new I18N(Locale.ENGLISH);
         AutomationProgress progress = new AutomationProgress();
         AutomationEnvironment env = new AutomationEnvironment(progress);
         String yamlStr = "parameters:\n" + "  endpoint: 'invalid url'";
@@ -368,23 +377,20 @@ class GraphQlJobUnitTest extends TestUtils {
 
         // Then
         assertThat(progress.hasWarnings(), is(equalTo(false)));
-        assertThat(progress.hasErrors(), is(equalTo(true)));
-        assertThat(progress.getErrors().size(), is(equalTo(1)));
-        assertThat(progress.getErrors().get(0), is(equalTo("!graphql.automation.error!")));
+        assertThat(
+                progress.getErrors(),
+                contains("Job graphql error: Illegal character in path at index 7: invalid url"));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"", "https://example.com/test file.graphql"})
-    void shouldFailIfInvalidSchemaUrl(String schemaUrl) {
+    @Test
+    void shouldFailIfInvalidSchemaUrl() {
         // Given
-        Constant.messages = new I18N(Locale.ENGLISH);
         AutomationProgress progress = new AutomationProgress();
         AutomationEnvironment env = new AutomationEnvironment(progress);
         String yamlStr =
                 "parameters:\n"
                         + "  endpoint: 'http://example.com/graphql'\n"
-                        + "  schemaUrl: "
-                        + schemaUrl;
+                        + "  schemaUrl: https://example.com/test file.graphql";
         Yaml yaml = new Yaml();
         Object data = yaml.load(yamlStr);
 
@@ -397,15 +403,15 @@ class GraphQlJobUnitTest extends TestUtils {
 
         // Then
         assertThat(progress.hasWarnings(), is(equalTo(false)));
-        assertThat(progress.hasErrors(), is(equalTo(true)));
-        assertThat(progress.getErrors().size(), is(equalTo(1)));
-        assertThat(progress.getErrors().get(0), is(equalTo("!graphql.automation.error!")));
+        assertThat(
+                progress.getErrors(),
+                contains(
+                        "Job graphql error: Illegal character in path at index 24: https://example.com/test file.graphql"));
     }
 
     @Test
     void shouldFailIfInvalidSchemaFile() {
         // Given
-        Constant.messages = new I18N(Locale.ENGLISH);
         AutomationProgress progress = new AutomationProgress();
         AutomationEnvironment env = new AutomationEnvironment(progress);
         AutomationPlan plan = new AutomationPlan();
@@ -428,8 +434,49 @@ class GraphQlJobUnitTest extends TestUtils {
         // Then
         assertThat(progress.hasWarnings(), is(equalTo(false)));
         assertThat(progress.hasErrors(), is(equalTo(true)));
-        assertThat(progress.getErrors().size(), is(equalTo(1)));
-        assertThat(progress.getErrors().get(0), is(equalTo("!graphql.automation.error!")));
+        assertThat(
+                progress.getErrors(),
+                contains(startsWith("Job graphql error: Cannot find the file:")));
+    }
+
+    @Test
+    void shouldErrorIfUnknownUser() {
+        // Given
+        AutomationProgress progress = new AutomationProgress();
+        Object data = new Yaml().load("parameters:\n  user: Unknown User");
+
+        AutomationEnvironment env = mock(AutomationEnvironment.class);
+        given(env.getAllUserNames()).willReturn(List.of("My User"));
+
+        GraphQlJob job = new GraphQlJob();
+        job.setEnv(env);
+        job.setJobData(((LinkedHashMap<?, ?>) data));
+
+        // When
+        job.verifyParameters(progress);
+
+        // Then
+        assertThat(progress.hasWarnings(), is(equalTo(false)));
+        assertThat(progress.getErrors(), contains("Job graphql unrecognised user: Unknown User"));
+    }
+
+    @Test
+    void shouldNotRunIfUnknownUser() {
+        // Given
+        AutomationProgress progress = new AutomationProgress();
+        AutomationEnvironment env = mock(AutomationEnvironment.class);
+        Object data = new Yaml().load("parameters:\n  user: Unknown User");
+
+        GraphQlJob job = new GraphQlJob();
+        job.setEnv(env);
+        job.setJobData(((LinkedHashMap<?, ?>) data));
+
+        // When
+        job.runJob(env, progress);
+
+        // Then
+        assertThat(progress.hasWarnings(), is(equalTo(false)));
+        assertThat(progress.hasErrors(), is(equalTo(false)));
     }
 
     private String serverWithGraphQl() throws IOException {

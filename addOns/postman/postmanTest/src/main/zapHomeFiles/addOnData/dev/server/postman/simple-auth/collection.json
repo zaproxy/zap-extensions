@@ -1,0 +1,19 @@
+{
+  "info": {
+    "name": "Simple Auth",
+    "description": "A collection with one endpoint only accessible when authenticated.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "test-api",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:9091/postman/simple-auth/test-api"
+        }
+      }
+    }
+  ]
+}
