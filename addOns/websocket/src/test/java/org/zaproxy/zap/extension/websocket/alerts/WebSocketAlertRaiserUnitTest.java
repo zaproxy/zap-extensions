@@ -23,11 +23,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 
+import org.apache.commons.httpclient.URI;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.parosproxy.paros.core.scanner.Alert;
+import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.zap.extension.websocket.WebSocketChannelDTO;
 import org.zaproxy.zap.extension.websocket.WebSocketMessageDTO;
 import org.zaproxy.zap.testutils.WebSocketTestUtils;
@@ -60,6 +65,92 @@ class WebSocketAlertRaiserUnitTest extends WebSocketTestUtils {
         assertEquals(Alert.Source.MANUAL, alertWrapper.getSource());
         assertEquals("Name", alertWrapper.getName());
         assertEquals("Description", alertWrapper.getDescription());
+    }
+
+    @Test
+    void shouldBuildAlertWithOtherInfoWhenNoMessageDetailsAvailable() {
+        // Given
+        WebSocketAlertThread webSocketAlertThread = mock(WebSocketAlertThread.class);
+        WebSocketMessageDTO message = mock(WebSocketMessageDTO.class);
+        given(message.getChannel()).willReturn(mock(WebSocketChannelDTO.class));
+        WebSocketAlertRaiser alertRaiser =
+                new WebSocketAlertRaiser(webSocketAlertThread, 0, message);
+        alertRaiser.setName("Name");
+        alertRaiser.setSource(Alert.Source.MANUAL);
+
+        // When
+        alertRaiser.setOtherInfo("Instance details");
+        WebSocketAlertWrapper alertWrapper = alertRaiser.raise();
+
+        // Then
+        assertEquals("Instance details", alertWrapper.getAlert().getOtherInfo());
+    }
+
+    @Test
+    void shouldIncludeOtherInfoBeforeMessageDetails() throws Exception {
+        // Given
+        WebSocketAlertThread webSocketAlertThread = mock(WebSocketAlertThread.class);
+        WebSocketMessageDTO message = mock(WebSocketMessageDTO.class, RETURNS_DEEP_STUBS);
+        given(message.getChannel().getHandshakeReference().getHttpMessage())
+                .willReturn(new HttpMessage(new URI("https://example.com/", true)));
+        given(message.getReadablePayload()).willReturn("payload");
+        WebSocketAlertRaiser alertRaiser =
+                new WebSocketAlertRaiser(webSocketAlertThread, 0, message);
+        alertRaiser.setName("Name");
+        alertRaiser.setSource(Alert.Source.MANUAL);
+        alertRaiser.setDescription("Static description");
+
+        // When
+        alertRaiser.setOtherInfo("Instance details");
+        WebSocketAlertWrapper alertWrapper = alertRaiser.raise();
+
+        // Then
+        assertEquals("Static description", alertWrapper.getDescription());
+        assertEquals(
+                "Instance details\n[WebSocket Message] payload",
+                alertWrapper.getAlert().getOtherInfo());
+    }
+
+    @Test
+    void shouldKeepMessageDetailsAsOtherInfoWhenNoOtherInfoSet() throws Exception {
+        // Given
+        WebSocketAlertThread webSocketAlertThread = mock(WebSocketAlertThread.class);
+        WebSocketMessageDTO message = mock(WebSocketMessageDTO.class, RETURNS_DEEP_STUBS);
+        given(message.getChannel().getHandshakeReference().getHttpMessage())
+                .willReturn(new HttpMessage(new URI("https://example.com/", true)));
+        given(message.getReadablePayload()).willReturn("payload");
+        WebSocketAlertRaiser alertRaiser =
+                new WebSocketAlertRaiser(webSocketAlertThread, 0, message);
+        alertRaiser.setName("Name");
+        alertRaiser.setSource(Alert.Source.MANUAL);
+
+        // When
+        WebSocketAlertWrapper alertWrapper = alertRaiser.raise();
+
+        // Then
+        assertEquals("[WebSocket Message] payload", alertWrapper.getAlert().getOtherInfo());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    void shouldKeepMessageDetailsWhenOtherInfoCleared(String otherInfo) throws Exception {
+        // Given
+        WebSocketMessageDTO message = mock(WebSocketMessageDTO.class, RETURNS_DEEP_STUBS);
+        given(message.getChannel().getHandshakeReference().getHttpMessage())
+                .willReturn(new HttpMessage(new URI("https://example.com/", true)));
+        given(message.getReadablePayload()).willReturn("payload");
+        WebSocketAlertRaiser alertRaiser =
+                new WebSocketAlertRaiser(mock(WebSocketAlertThread.class), 0, message);
+        alertRaiser.setName("Name");
+        alertRaiser.setSource(Alert.Source.MANUAL);
+        alertRaiser.setOtherInfo("Instance details");
+
+        // When
+        alertRaiser.setOtherInfo(otherInfo);
+        WebSocketAlertWrapper alertWrapper = alertRaiser.raise();
+
+        // Then
+        assertEquals("[WebSocket Message] payload", alertWrapper.getAlert().getOtherInfo());
     }
 
     @Test
