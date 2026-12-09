@@ -20,8 +20,8 @@
 package org.zaproxy.addon.authhelpertest.verifyfails;
 
 import net.sf.json.JSONObject;
-import org.parosproxy.paros.network.HttpHeader;
 import org.parosproxy.paros.network.HttpMessage;
+import org.zaproxy.addon.authhelpertest.AuthTestUtils;
 import org.zaproxy.addon.dev.TestPage;
 import org.zaproxy.addon.dev.TestProxyServer;
 import org.zaproxy.addon.network.server.HttpMessageHandlerContext;
@@ -33,8 +33,6 @@ import org.zaproxy.addon.network.server.HttpMessageHandlerContext;
  */
 public class VerifyFailsVerificationPage extends TestPage {
 
-    private static final String BEARER_PREFIX = "Bearer ";
-
     private final boolean counted;
 
     public VerifyFailsVerificationPage(TestProxyServer server, String name, boolean counted) {
@@ -44,16 +42,9 @@ public class VerifyFailsVerificationPage extends TestPage {
 
     @Override
     public void handleMessage(HttpMessageHandlerContext ctx, HttpMessage msg) {
-        String token = msg.getRequestHeader().getHeader(HttpHeader.AUTHORIZATION);
-        if (token != null && token.startsWith(BEARER_PREFIX)) {
-            token = token.substring(BEARER_PREFIX.length());
-        } else {
-            token = null;
-        }
-
         JSONObject response = new JSONObject();
         String status = TestProxyServer.STATUS_FORBIDDEN;
-        if (getParent().getUser(token) != null
+        if (getParent().getUser(AuthTestUtils.getBearerToken(msg)) != null
                 && (!counted || getParent().nextVerificationSucceeds())) {
             response.put("result", "OK");
             status = TestProxyServer.STATUS_OK;

@@ -43,7 +43,6 @@ import org.zaproxy.addon.authhelper.internal.ClientSideHandler;
 import org.zaproxy.addon.authhelper.internal.ZestAuthRunner;
 import org.zaproxy.addon.commonlib.internal.TotpSupport;
 import org.zaproxy.addon.network.ExtensionNetwork;
-import org.zaproxy.addon.network.server.HttpMessageHandler;
 import org.zaproxy.addon.network.server.ServerInfo;
 import org.zaproxy.zap.authentication.AbstractAuthenticationMethodOptionsPanel;
 import org.zaproxy.zap.authentication.AuthenticationCredentials;
@@ -90,16 +89,7 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
 
     private ExtensionScript extensionScript;
 
-    private ClientSideHandler handler;
-
     public ClientScriptBasedAuthenticationMethodType() {}
-
-    private HttpMessageHandler getHandler(User user) {
-        if (handler == null) {
-            handler = new ClientSideHandler(user);
-        }
-        return handler;
-    }
 
     @Override
     public String getName() {
@@ -369,6 +359,7 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
             LOGGER.debug("Script class: {}", authScript.getClass().getCanonicalName());
             ExtensionScript.recordScriptCalledStats(script);
             ZestAuthenticationRunner zestRunner = null;
+            ClientSideHandler handler = new ClientSideHandler(user);
 
             try (AuthenticationDiagnostics diags =
                     new AuthenticationDiagnostics(
@@ -393,7 +384,7 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
                         }
 
                         zestRunner.setAutoCloseProxy(false);
-                        zestRunner.registerHandler(getHandler(user));
+                        zestRunner.registerHandler(handler);
                         zestScript.add(
                                 new ZestActionSleep(TimeUnit.SECONDS.toMillis(getLoginPageWait())));
                         removeCloseStatements(zestScript);
@@ -411,9 +402,6 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
                     sender.setUser(user);
 
                     diags.insertDiagnostics(zestRunner.getScript().getZestScript());
-                    if (handler != null) {
-                        handler.resetAuthMsg();
-                    }
 
                     authScript.authenticate(
                             new AuthenticationHelper(sender, sessionManagementMethod, user),

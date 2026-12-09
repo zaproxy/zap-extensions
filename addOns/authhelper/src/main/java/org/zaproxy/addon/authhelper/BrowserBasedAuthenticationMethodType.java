@@ -122,13 +122,7 @@ public class BrowserBasedAuthenticationMethodType extends AuthenticationMethodTy
     private static final Logger LOGGER =
             LogManager.getLogger(BrowserBasedAuthenticationMethodType.class);
 
-    private String proxyHost = "localhost";
-    private int proxyPort;
-    private Server proxy;
-
-    private ClientSideHandler handler;
-
-    private static List<Server> proxies = new ArrayList<>();
+    private static final String PROXY_HOST = "localhost";
 
     private HttpSender httpSender;
 
@@ -138,19 +132,24 @@ public class BrowserBasedAuthenticationMethodType extends AuthenticationMethodTy
         this.httpSender = httpSender;
     }
 
-    private Server getProxy(User user) {
-        if (proxy == null) {
-            ExtensionNetwork extNet = AuthUtils.getExtension(ExtensionNetwork.class);
-            handler = new ClientSideHandler(user);
-            proxy =
-                    extNet.createHttpServer(
-                            HttpServerConfig.builder()
-                                    .setHttpMessageHandler(handler)
-                                    .setHttpSender(getHttpSender())
-                                    .setServeZapApi(true)
-                                    .build());
-        }
+    private Server createProxy(ClientSideHandler handler) {
+        Server proxy =
+                AuthUtils.getExtension(ExtensionNetwork.class)
+                        .createHttpServer(
+                                HttpServerConfig.builder()
+                                        .setHttpMessageHandler(handler)
+                                        .setHttpSender(getHttpSender())
+                                        .setServeZapApi(true)
+                                        .build());
         return proxy;
+    }
+
+    private static void stopProxy(Server proxy) {
+        try {
+            proxy.stop();
+        } catch (IOException e) {
+            LOGGER.debug("Failed to stop the proxy: {}", e.getMessage(), e);
+        }
     }
 
     public Object getCookieStore() {
@@ -180,18 +179,6 @@ public class BrowserBasedAuthenticationMethodType extends AuthenticationMethodTy
             httpSender.setUseGlobalState(false);
         }
         return httpSender;
-    }
-
-    public static void stopProxies() {
-        proxies.forEach(
-                p -> {
-                    try {
-                        p.stop();
-                    } catch (IOException e) {
-                        // Ignore
-                    }
-                });
-        proxies.clear();
     }
 
     public class BrowserBasedAuthenticationMethod extends AuthenticationMethod
@@ -365,9 +352,6 @@ public class BrowserBasedAuthenticationMethodType extends AuthenticationMethodTy
                 SessionManagementMethod sessionManagementMethod,
                 User user) {
             LOGGER.info("Authenticating user: {} in existing browser.", user.getName());
-            if (handler != null) {
-                handler.resetAuthMsg();
-            }
             if (this.loginPageWait > 0) {
                 AuthUtils.setTimeToWaitMs(TimeUnit.SECONDS.toMillis(loginPageWait));
             }
@@ -377,8 +361,10 @@ public class BrowserBasedAuthenticationMethodType extends AuthenticationMethodTy
                             .getExtensionLoader()
                             .getExtension(ExtensionSelenium.class);
 
+            ClientSideHandler handler = new ClientSideHandler(user);
+            Server proxy = createProxy(handler);
             try {
-                proxyPort = getProxy(user).start(proxyHost, 0);
+                int proxyPort = proxy.start(PROXY_HOST, 0);
 
                 WebDriver wd = null;
                 try {
@@ -386,7 +372,7 @@ public class BrowserBasedAuthenticationMethodType extends AuthenticationMethodTy
                             extSel.getWebDriver(
                                     HttpSender.AUTHENTICATION_INITIATOR,
                                     this.browserId,
-                                    proxyHost,
+                                    PROXY_HOST,
                                     proxyPort);
 
                     if (AuthUtils.authenticateAsUserWithErrorStep(
@@ -460,6 +446,8 @@ public class BrowserBasedAuthenticationMethodType extends AuthenticationMethodTy
             } catch (IOException e) {
                 LOGGER.error(e.getMessage(), e);
                 diags.recordErrorStep(null);
+            } finally {
+                stopProxy(proxy);
             }
 
             // Code based on Authentication.notifyOutputAuthFailure

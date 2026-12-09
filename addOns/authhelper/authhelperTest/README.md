@@ -17,6 +17,13 @@ whose verification URL (`user`) returns 403. By default it always fails. Its `co
 verifications which succeed before they fail (`failAfter`), or resets it, to mimic a session which stops being
 verified part way through a series of requests.
 
+## Auth report
+
+`http://localhost:9091/auth/auth-report/` is a login which works with `test@test.com` / `password123`, posting the
+credentials as JSON to `login`, which returns an access token. The verification URL (`user`) and the protected resource
+(`data`) return 200 for a valid bearer token, and 401 otherwise. The static token `zap-auth-report-static-token` is
+also accepted, for header based authentication.
+
 ## Mock LLM rule set
 
 `http://localhost:9091/llm/mock/authhelper/v1` replies with the actions needed to complete the multi-step
@@ -50,14 +57,25 @@ with the verification step and its request, and the step before it). The report 
 
 ### Authentication report
 
-These use the OAuth2 mock server of the Dev add-on (`authserver.oauth2.zap` and `api.oauth2.zap`). 
-The token endpoint is on a different host to the target site, and they check the summary of the generated `auth-report-json` 
-report with a Graal.js script. 
+These check that the generated `auth-report-json` report has the key information needed to debug authentication
+problems, for each authentication method, when it works (`-pass`) and when it fails (`-fail`, wrong password or token).
+They are all checked by the same Graal.js script, `auth-report-check.js`, whose expectations are in the vars of each plan
+(see the script for the vars): the summary items, the failure reasons, the AF plan errors and env, the statistics,
+the domains accessed and the diagnostics (method, user, script, steps, the login and verification requests, and screenshots).
 The report is written next to the plan, and the script finds it from the running plan, so the plans can be run from anywhere:
 
-    zap.sh -dev -cmd -autorun <path to>/oauth2-report-pass.yaml
+    zap.sh -dev -cmd -autorun <path to>/browser-report-pass.yaml
 
-* `oauth2-report-pass.yaml` - OAuth2 authentication succeeds, the `auth` summary item must have passed.
-* `oauth2-report-fail.yaml` - OAuth2 authentication fails (wrong password), the `auth` summary item must have failed.
+| Plans | Method | Needs | Diagnostics |
+|---|---|---|---|
+| `browser-report-pass/fail.yaml` | Browser based | Firefox | `diagnostics: true` |
+| `client-report-pass/fail.yaml` | Client script (`auth-report-client.zst`) | Firefox | `diagnostics: true` |
+| `script-report-pass/fail.yaml` | Script (`auth-report-script.js`, Graal.js) | | `diagnostics` job |
+| `header-report-pass/fail.yaml` | Header (a replacer rule adding the `Authorization` header) | | `diagnostics` job |
+| `oauth2-report-pass/fail.yaml` | OAuth2, with the mock server of the Dev add-on | | `diagnostics: true` |
 
-Both also check that the `session` and `verif` summary items have passed.
+All but the OAuth2 ones use the `auth-report` test app. The script authentication method does not record diagnostics
+itself, so those plans use the `diagnostics` job to record the whole plan. They use `response` verification, as the
+core polls before the session is set, so with `poll` verification the poll would not have the `Authorization` header.
+The report does not assess header based authentication yet, it has no `auth` summary item or statistics for it, so the
+header plans check the connection summary items and the response status of the request in the recorded diagnostics.

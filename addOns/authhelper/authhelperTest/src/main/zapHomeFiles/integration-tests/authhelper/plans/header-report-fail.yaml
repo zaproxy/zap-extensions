@@ -1,0 +1,76 @@
+---
+# Checks the authentication report for header based authentication (a replacer rule adding the Authorization header),
+# when the token is rejected.
+# The report does not yet assess header based authentication, so there is no auth summary item and the check relies on
+# the connection summary and the diagnostics job recording the whole plan (the report has no statistics without an
+# authentication method either).
+# Needs ZAP to be run in dev mode, with the Dev add-on's test server running (http://localhost:9091).
+# The report is written next to the plan, the check script finds it from the running plan.
+# The expectations of the check script (auth-report-check.js) are in the vars.
+env:
+  contexts:
+    - name: "header-report-fail"
+      urls:
+        - "http://localhost:9091/auth/auth-report"
+      includePaths:
+        - 'http://localhost:9091/auth/auth-report.*'
+  parameters:
+    failOnError: true
+    failOnWarning: true
+    continueOnFailure: false
+    progressToStdout: true
+  vars:
+    checkSite: "http://localhost:9091"
+    checkValueItems: "connection_successes"
+    checkDomain: "http://localhost:9091"
+    checkMethod: "Diagnostics"
+    checkSteps: "Diagnostics Recording"
+    checkResponses: "GET http://localhost:9091/auth/auth-report/data=401"
+jobs:
+  - type: "diagnostics"
+    name: "record diagnostics"
+    parameters:
+      enabled: true
+  - type: "replacer"
+    name: "add auth header"
+    parameters:
+      deleteAllRules: true
+    rules:
+      - description: "auth-report header"
+        url: 'http://localhost:9091/auth/auth-report/.*'
+        matchType: "req_header"
+        matchString: "Authorization"
+        matchRegex: false
+        replacementString: "Bearer not-the-right-token"
+  - type: "requestor"
+    name: "protected resource"
+    requests:
+      - url: "http://localhost:9091/auth/auth-report/data"
+        method: "GET"
+        responseCode: 401
+  - type: "replacer"
+    name: "remove auth header, so it does not affect other plans"
+    alwaysRun: true
+    parameters:
+      deleteAllRules: true
+    rules: []
+  - type: "report"
+    name: "auth report"
+    parameters:
+      template: "auth-report-json"
+      reportFile: "header-report-fail"
+  - type: "script"
+    name: "add check"
+    parameters:
+      action: "add"
+      type: "standalone"
+      engine: "ECMAScript : Graal.js"
+      name: "auth-report-check"
+      file: "auth-report-check.js"
+  - type: "script"
+    name: "check auth report"
+    parameters:
+      action: "run"
+      type: "standalone"
+      name: "auth-report-check"
+      failureLevel: "error"

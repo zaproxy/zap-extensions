@@ -17,8 +17,8 @@ function getuser() {
 	xhr.open("GET", url, true);
 	xhr.setRequestHeader("Authorization", "Bearer " + sessionStorage.getItem("accesstoken"));
 	xhr.onreadystatechange = function () {
-	    if (xhr.readyState === 4 && xhr.status === 200) {
-	        var json = JSON.parse(xhr.responseText);
+	    if (xhr.readyState === 4) {
+	        var json = xhr.status === 200 ? JSON.parse(xhr.responseText) : {};
 	        
 	        if (json.result === "OK") {
 	        	const h2 = document.createElement("h2");

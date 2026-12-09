@@ -20,6 +20,7 @@
 package org.zaproxy.addon.authhelpertest.verifyfails;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import org.zaproxy.addon.authhelpertest.JsonLoginPage;
 import org.zaproxy.addon.dev.TestAuthDirectory;
 import org.zaproxy.addon.dev.TestProxyServer;
 
@@ -37,7 +38,7 @@ public class VerifyFailsDir extends TestAuthDirectory {
     public VerifyFailsDir(TestProxyServer server, String name) {
         super(server, name);
         onReset(() -> verifications.set(0));
-        this.addPage(new VerifyFailsLoginPage(server));
+        this.addPage(new JsonLoginPage(server));
         this.addPage(new VerifyFailsVerificationPage(server, "user", true));
         this.addPage(new VerifyFailsVerificationPage(server, "me", false));
         this.addPage(new VerifyFailsConfigPage(server));

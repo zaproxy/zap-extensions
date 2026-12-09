@@ -1,9 +1,9 @@
 ---
-# Checks that the authentication report shows OAuth2 authentication as failed when the credentials are wrong.
-# Authentication fails, so the protected resource returns 401 and the auth summary item must fail.
+# Checks the authentication report for OAuth2 authentication, when the authentication fails (wrong password) and the
+# token endpoint is on a different host to the target.
 # Needs ZAP to be run in dev mode, which provides the mock OAuth2 server.
-# The report is written next to the plan, which the script finds from the running plan.
-# The statistics should be empty before running this plan.
+# The report is written next to the plan, the check script finds it from the running plan.
+# The expectations of the check script (auth-report-check.js) are in the vars.
 env:
   contexts:
     - name: "oauth2-report-fail"
@@ -28,21 +28,31 @@ env:
         parameters:
           Authorization: "Bearer {%json:access_token%}"
       users:
-        - name: "test-user"
+        - name: "test-user-oauth2-report-fail"
           credentials:
             username: "test@test.com"
             password: "not-the-right-password"
   parameters:
     failOnError: true
-    failOnWarning: false
+    failOnWarning: true
     continueOnFailure: false
     progressToStdout: true
-  vars: {}
+  vars:
+    checkSite: "https://api.oauth2.zap"
+    checkAuth: "false"
+    checkItems: "session,verif"
+    checkReasons: "auth.failure.no_successful_logins,auth.failure.login_failures"
+    checkAfEnv: "method: oauth2,tokenEndpoint: https://authserver.oauth2.zap/token,method: response,method: headers"
+    checkStats: "stats.auth.failure@https://authserver.oauth2.zap"
+    checkMethod: "OAuth2 Authentication"
+    checkUser: "test-user-oauth2-report-fail"
+    checkSteps: "Unauthenticated Message"
+    checkRequests: "POST https://authserver.oauth2.zap/token"
 jobs:
   - type: "requestor"
     name: "protected resource"
     parameters:
-      user: "test-user"
+      user: "test-user-oauth2-report-fail"
     requests:
       - url: "https://api.oauth2.zap/userinfo"
         method: "GET"
@@ -58,44 +68,12 @@ jobs:
       action: "add"
       type: "standalone"
       engine: "ECMAScript : Graal.js"
-      name: "oauth2-report-fail-check"
-      inline: |
-        var Files = Java.type("java.nio.file.Files");
-        var File = Java.type("java.io.File");
-
-        var extAutomation = control.getExtensionLoader().getExtension("ExtensionAutomation");
-        var plan = null;
-        extAutomation.getRunningPlans().forEach(function(p) {
-            if (p.getFile() !== null && p.getFile().getName() === "oauth2-report-fail.yaml") {
-                plan = p;
-            }
-        });
-        if (plan === null) {
-            throw new Error("Running plan not found: oauth2-report-fail.yaml");
-        }
-        var reportFile = new File(plan.getFile().getParentFile(), "oauth2-report-fail.json");
-        if (!reportFile.exists()) {
-            throw new Error("Auth report not found: " + reportFile);
-        }
-        var report = JSON.parse(Files.readString(reportFile.toPath()));
-
-        var expected = {"auth.summary.auth": false, "auth.summary.session": true, "auth.summary.verif": true};
-        var errors = [];
-        Object.keys(expected).forEach(function(key) {
-            var item = report.summaryItems.filter(function(i) { return i.key === key; })[0];
-            if (!item) {
-                errors.push("Missing summary item " + key);
-            } else if (item.passed !== expected[key]) {
-                errors.push("Summary item " + key + " passed=" + item.passed + ", expected " + expected[key]);
-            }
-        });
-        if (errors.length > 0) {
-            throw new Error(errors.join("; "));
-        }
+      name: "auth-report-check"
+      file: "auth-report-check.js"
   - type: "script"
-    name: "check auth report summary"
+    name: "check auth report"
     parameters:
       action: "run"
       type: "standalone"
-      name: "oauth2-report-fail-check"
+      name: "auth-report-check"
       failureLevel: "error"

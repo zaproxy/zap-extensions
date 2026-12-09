@@ -1,0 +1,83 @@
+---
+# Checks the authentication report for browser based authentication, when the authentication fails (wrong password).
+# Needs ZAP to be run in dev mode, with the Dev add-on's test server running (http://localhost:9091),
+# and a browser (Firefox). The report is written next to the plan, the check script finds it from the running plan.
+# The expectations of the check script (auth-report-check.js) are in the vars.
+env:
+  contexts:
+    - name: "browser-report-fail"
+      urls:
+        - "http://localhost:9091/auth/auth-report"
+      includePaths:
+        - 'http://localhost:9091/auth/auth-report.*'
+      authentication:
+        method: "browser"
+        parameters:
+          loginPageUrl: "http://localhost:9091/auth/auth-report/"
+          loginPageWait: 5
+          browserId: "firefox-headless"
+          diagnostics: true
+        verification:
+          method: "poll"
+          loggedInRegex: '\Q 200 OK\E'
+          loggedOutRegex: '\Q 401 Unauthorized\E'
+          pollFrequency: 1
+          pollUnits: "requests"
+          pollUrl: "http://localhost:9091/auth/auth-report/user"
+          pollPostData: ""
+      sessionManagement:
+        method: "headers"
+        parameters:
+          Authorization: "Bearer {%json:accesstoken%}"
+      users:
+        - name: "test-user-browser-report-fail"
+          credentials:
+            username: "test@test.com"
+            password: "not-the-right-password"
+  parameters:
+    failOnError: true
+    failOnWarning: true
+    continueOnFailure: false
+    progressToStdout: true
+  vars:
+    checkSite: "http://localhost:9091"
+    checkAuth: "false"
+    checkItems: "username,password,session,verif"
+    checkReasons: "auth.failure.no_successful_logins"
+    checkAfEnv: "method: browser,loginPageUrl: http://localhost:9091/auth/auth-report/,method: poll,pollUrl: http://localhost:9091/auth/auth-report/user,method: headers"
+    checkStats: "stats.auth.failure@http://localhost:9091"
+    checkDomain: "http://localhost:9091"
+    checkMethod: "Browser-based Authentication"
+    checkUser: "test-user-browser-report-fail"
+    checkSteps: "URL Accessed, Auto Fill Username, Auto Fill Password, Auto Return, Click Button, Finished Steps, Authentication With Primary Message, Authentication Session Update, Unauthenticated Message"
+    checkRequests: "POST http://localhost:9091/auth/auth-report/login"
+    checkScreenshots: "true"
+jobs:
+  - type: "requestor"
+    name: "protected resource"
+    parameters:
+      user: "test-user-browser-report-fail"
+    requests:
+      - url: "http://localhost:9091/auth/auth-report/data"
+        method: "GET"
+        responseCode: 401
+  - type: "report"
+    name: "auth report"
+    parameters:
+      template: "auth-report-json"
+      reportFile: "browser-report-fail"
+  - type: "script"
+    name: "add check"
+    parameters:
+      action: "add"
+      type: "standalone"
+      engine: "ECMAScript : Graal.js"
+      name: "auth-report-check"
+      file: "auth-report-check.js"
+  - type: "script"
+    name: "check auth report"
+    parameters:
+      action: "run"
+      type: "standalone"
+      name: "auth-report-check"
+      failureLevel: "error"

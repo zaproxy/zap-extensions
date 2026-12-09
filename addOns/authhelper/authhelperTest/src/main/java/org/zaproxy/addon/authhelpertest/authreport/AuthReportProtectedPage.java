@@ -17,54 +17,44 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.zaproxy.addon.authhelpertest.verifyfails;
+package org.zaproxy.addon.authhelpertest.authreport;
 
-import net.sf.json.JSONException;
 import net.sf.json.JSONObject;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 import org.parosproxy.paros.network.HttpMessage;
+import org.zaproxy.addon.authhelpertest.AuthTestUtils;
+import org.zaproxy.addon.dev.TestAuthDirectory;
 import org.zaproxy.addon.dev.TestPage;
 import org.zaproxy.addon.dev.TestProxyServer;
 import org.zaproxy.addon.network.server.HttpMessageHandlerContext;
 
-public class VerifyFailsLoginPage extends TestPage {
+/**
+ * A page which returns 200 with the user, for a valid bearer token, and 401 otherwise. Used for
+ * both the verification URL and the protected resource.
+ */
+public class AuthReportProtectedPage extends TestPage {
 
-    private static final Logger LOGGER = LogManager.getLogger(VerifyFailsLoginPage.class);
+    static final String STATUS_UNAUTHORIZED = "401 Unauthorized";
 
-    public VerifyFailsLoginPage(TestProxyServer server) {
-        super(server, "login");
+    public AuthReportProtectedPage(TestProxyServer server, String name) {
+        super(server, name);
     }
 
     @Override
     public void handleMessage(HttpMessageHandlerContext ctx, HttpMessage msg) {
-        String username = null;
-        String password = null;
-
-        if (msg.getRequestHeader().hasContentType("json")) {
-            String postData = msg.getRequestBody().toString();
-            JSONObject jsonObject;
-            try {
-                jsonObject = JSONObject.fromObject(postData);
-                username = jsonObject.getString("user");
-                password = jsonObject.getString("password");
-            } catch (JSONException e) {
-                LOGGER.debug("Unable to parse as JSON: {}", postData, e);
-            }
-        }
-
+        String user = getParent().getUser(AuthTestUtils.getBearerToken(msg));
         JSONObject response = new JSONObject();
-        if (getParent().isValid(username, password)) {
+        if (user != null) {
             response.put("result", "OK");
-            response.put("accesstoken", getParent().getToken(username));
+            response.put("user", user);
+            getServer().setJsonResponse(response, msg);
         } else {
             response.put("result", "FAIL");
+            getServer().setJsonResponse(STATUS_UNAUTHORIZED, response, msg);
         }
-        this.getServer().setJsonResponse(response, msg);
     }
 
     @Override
-    public VerifyFailsDir getParent() {
-        return (VerifyFailsDir) super.getParent();
+    public TestAuthDirectory getParent() {
+        return (TestAuthDirectory) super.getParent();
     }
 }
