@@ -56,6 +56,16 @@ class ExtensionAuthhelperTestUnitTest {
     }
 
     @Test
+    void shouldPlugAuthReport() {
+        // Given
+        ExtensionAuthhelperTest extension = new ExtensionAuthhelperTest(() -> Optional.of(server));
+        // When
+        extension.postInit();
+        // Then
+        assertThat(server.removeDirectory("auth/auth-report"), is(true));
+    }
+
+    @Test
     void shouldUnplugMultiStepAuth() {
         // Given
         ExtensionAuthhelperTest extension = new ExtensionAuthhelperTest(() -> Optional.of(server));
@@ -65,6 +75,7 @@ class ExtensionAuthhelperTestUnitTest {
         // Then
         assertThat(server.removeDirectory("auth/multi-step-auth"), is(false));
         assertThat(server.removeDirectory("auth/verify-fails"), is(false));
+        assertThat(server.removeDirectory("auth/auth-report"), is(false));
     }
 
     @Test

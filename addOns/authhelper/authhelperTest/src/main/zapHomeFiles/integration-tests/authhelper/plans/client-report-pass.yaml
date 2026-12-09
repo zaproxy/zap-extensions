@@ -1,0 +1,91 @@
+---
+# Checks the authentication report for client script authentication, when the authentication works.
+# Needs ZAP to be run in dev mode, with the Dev add-on's test server running (http://localhost:9091),
+# and a browser (Firefox). The report is written next to the plan, the check script finds it from the running plan.
+# The expectations of the check script (auth-report-check.js) are in the vars.
+env:
+  contexts:
+    - name: "client-report-pass"
+      urls:
+        - "http://localhost:9091/auth/auth-report"
+      includePaths:
+        - 'http://localhost:9091/auth/auth-report.*'
+      authentication:
+        method: "client"
+        parameters:
+          script: "auth-report-client.zst"
+          scriptEngine: "Mozilla Zest"
+          loginPageWait: 5
+          diagnostics: true
+        verification:
+          method: "poll"
+          loggedInRegex: '\Q 200 OK\E'
+          loggedOutRegex: '\Q 401 Unauthorized\E'
+          pollFrequency: 1
+          pollUnits: "requests"
+          pollUrl: "http://localhost:9091/auth/auth-report/user"
+          pollPostData: ""
+      sessionManagement:
+        method: "headers"
+        parameters:
+          Authorization: "Bearer {%json:accesstoken%}"
+      users:
+        - name: "test-user-client-report-pass"
+          credentials:
+            username: "test@test.com"
+            password: "password123"
+  parameters:
+    failOnError: true
+    failOnWarning: true
+    continueOnFailure: false
+    progressToStdout: true
+  vars:
+    checkSite: "http://localhost:9091"
+    checkAuth: "true"
+    checkItems: "session,verif"
+    checkAfEnv: "method: client,auth-report-client,method: poll,pollUrl: http://localhost:9091/auth/auth-report/user,method: headers"
+    checkStats: "stats.auth.success@http://localhost:9091,stats.auth.state.loggedin@http://localhost:9091,stats.auth.session.set.header"
+    checkDomain: "http://localhost:9091"
+    checkMethod: "Client Script Authentication"
+    checkUser: "test-user-client-report-pass"
+    checkSteps: "Browser Opened, Interaction (2): Client Element Send Keys, Interaction (3): Client Element Send Keys, Interaction (4): Client Element Click, Authentication With Primary Message, Authentication Session Update, Authenticated Message, Browser Closed"
+    checkScript: "auth-report-client"
+    checkRequests: "POST http://localhost:9091/auth/auth-report/login"
+    checkResponses: "GET http://localhost:9091/auth/auth-report/user=200"
+    checkScreenshots: "true"
+jobs:
+  - type: "requestor"
+    name: "protected resource"
+    parameters:
+      user: "test-user-client-report-pass"
+    requests:
+      - url: "http://localhost:9091/auth/auth-report/data"
+        method: "GET"
+        responseCode: 200
+  - type: "report"
+    name: "auth report"
+    parameters:
+      template: "auth-report-json"
+      reportFile: "client-report-pass"
+  - type: "script"
+    name: "add check"
+    parameters:
+      action: "add"
+      type: "standalone"
+      engine: "ECMAScript : Graal.js"
+      name: "auth-report-check"
+      file: "auth-report-check.js"
+  - type: "script"
+    name: "check auth report"
+    parameters:
+      action: "run"
+      type: "standalone"
+      name: "auth-report-check"
+      failureLevel: "error"
+  - type: "script"
+    name: "remove auth script, so it does not clash with other plans"
+    alwaysRun: true
+    parameters:
+      action: "remove"
+      type: "authentication"
+      name: "auth-report-client.zst"

@@ -38,7 +38,7 @@ env:
             password: "password123"
   parameters:
     failOnError: true
-    failOnWarning: false
+    failOnWarning: true
     continueOnFailure: false
     progressToStdout: true
   vars: {}
@@ -93,9 +93,3 @@ jobs:
       type: "standalone"
       name: "verify-fails-check"
       failureLevel: "error"
-  - type: "script"
-    name: "remove check"
-    parameters:
-      action: "remove"
-      type: "standalone"
-      name: "verify-fails-check"

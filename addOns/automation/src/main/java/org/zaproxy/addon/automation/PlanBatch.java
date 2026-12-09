@@ -29,6 +29,8 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.parosproxy.paros.Constant;
 
 /**
@@ -40,6 +42,8 @@ import org.parosproxy.paros.Constant;
  * <p>The files are not validated when listed, they are only read when they are run.
  */
 public class PlanBatch {
+
+    private static final Logger LOGGER = LogManager.getLogger(PlanBatch.class);
 
     /** The status of a plan in the batch. */
     public enum Status {
@@ -217,6 +221,7 @@ public class PlanBatch {
         try {
             plan = loader.load(entry.getFile());
         } catch (Exception e) {
+            LOGGER.error("Failed to load the plan {}:", entry.getFile(), e);
             update(entry, Status.LOAD_ERROR, List.of(getMessage(e)));
             return false;
         }
@@ -232,6 +237,7 @@ public class PlanBatch {
         try {
             progress = runner.run(plan);
         } catch (Exception e) {
+            LOGGER.error("Failed to run the plan {}:", entry.getFile(), e);
             update(entry, Status.FAIL, List.of(getMessage(e)));
             return false;
         } finally {

@@ -1,0 +1,90 @@
+---
+# Checks the authentication report for script based authentication, when the authentication fails (wrong password).
+# The script authentication method does not record diagnostics itself, so the diagnostics job records the whole plan.
+# Needs ZAP to be run in dev mode, with the Dev add-on's test server running (http://localhost:9091).
+# The report is written next to the plan, the check script finds it from the running plan.
+# The expectations of the check script (auth-report-check.js) are in the vars.
+env:
+  contexts:
+    - name: "script-report-fail"
+      urls:
+        - "http://localhost:9091/auth/auth-report"
+      includePaths:
+        - 'http://localhost:9091/auth/auth-report.*'
+      authentication:
+        method: "script"
+        parameters:
+          script: "auth-report-script.js"
+          scriptEngine: "ECMAScript : Graal.js"
+          loginUrl: "http://localhost:9091/auth/auth-report/login"
+        # Not poll, the core polls before the session is set, so the poll would not have the Authorization header.
+        verification:
+          method: "response"
+          loggedInRegex: '\Q"result":"OK"\E'
+          loggedOutRegex: '\Q"result":"FAIL"\E'
+      sessionManagement:
+        method: "headers"
+        parameters:
+          Authorization: "Bearer {%json:accesstoken%}"
+      users:
+        - name: "test-user-script-report-fail"
+          credentials:
+            username: "test@test.com"
+            password: "not-the-right-password"
+  parameters:
+    failOnError: true
+    failOnWarning: true
+    continueOnFailure: false
+    progressToStdout: true
+  vars:
+    checkSite: "http://localhost:9091"
+    checkAuth: "false"
+    checkItems: "session,verif"
+    checkReasons: "auth.failure.no_successful_logins"
+    checkAfEnv: "method: script,auth-report-script,loginUrl: http://localhost:9091/auth/auth-report/login,method: response,method: headers"
+    checkStats: "stats.auth.failure@http://localhost:9091"
+    checkDomain: "http://localhost:9091"
+    checkMethod: "Diagnostics"
+    checkSteps: "Diagnostics Recording"
+    checkRequests: "POST http://localhost:9091/auth/auth-report/login"
+    checkResponses: "GET http://localhost:9091/auth/auth-report/data=401"
+jobs:
+  - type: "diagnostics"
+    name: "record diagnostics"
+    parameters:
+      enabled: true
+  - type: "requestor"
+    name: "protected resource"
+    parameters:
+      user: "test-user-script-report-fail"
+    requests:
+      - url: "http://localhost:9091/auth/auth-report/data"
+        method: "GET"
+        responseCode: 401
+  - type: "report"
+    name: "auth report"
+    parameters:
+      template: "auth-report-json"
+      reportFile: "script-report-fail"
+  - type: "script"
+    name: "add check"
+    parameters:
+      action: "add"
+      type: "standalone"
+      engine: "ECMAScript : Graal.js"
+      name: "auth-report-check"
+      file: "auth-report-check.js"
+  - type: "script"
+    name: "check auth report"
+    parameters:
+      action: "run"
+      type: "standalone"
+      name: "auth-report-check"
+      failureLevel: "error"
+  - type: "script"
+    name: "remove auth script, so it does not clash with other plans"
+    alwaysRun: true
+    parameters:
+      action: "remove"
+      type: "authentication"
+      name: "auth-report-script.js"

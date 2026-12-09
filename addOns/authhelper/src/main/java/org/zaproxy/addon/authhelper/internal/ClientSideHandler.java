@@ -182,11 +182,6 @@ public final class ClientSideHandler implements HttpMessageHandler {
         return null;
     }
 
-    public void resetAuthMsg() {
-        this.authReq = null;
-        this.firstHrefId = 0;
-    }
-
     protected static boolean isBetterThan(
             SessionManagementRequestDetails smrd1, SessionManagementRequestDetails smrd2) {
         if (smrd2 == null) {
