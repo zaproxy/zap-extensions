@@ -7,11 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - A login test app for the authentication report tests (`/auth/auth-report`).
 - Automation Framework plans which check the authentication report for browser based, client script, script and header based authentication, both passing and failing.
+- Automation Framework plan which checks a failed authentication verification is retained with the diagnostics in rolling mode.
 
 ### Changed
 - The OAuth2 authentication report plans check the same information as the other authentication report plans, with a shared script.
 - The LLM assisted authentication plans poll the home page to verify the authentication, as the login request is redirected.
 - All of the plans fail on warnings, so an unexpected response code fails the plan.
+- The failed authentication verification plans check the retained step with a screenshot.
 
 ## 2026-12-08
 ### Added

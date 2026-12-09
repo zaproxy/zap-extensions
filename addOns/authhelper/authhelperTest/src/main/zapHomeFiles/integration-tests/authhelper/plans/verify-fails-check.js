@@ -46,9 +46,13 @@ if (reasons.indexOf("auth.failure.verif_failed") === -1) {
 }
 
 // The failed attempt is retained, its last step is the failed verification, with the poll request.
-// With only the failures retained that is just the step before the verification and the
-// verification, with the diagnostics turned on in the authentication method all of the steps are.
-var detailed = plan.getFile().getName() === "verify-fails-auth-diags.yaml";
+// With only the failures retained that is the last step with a screenshot (the error step), the
+// step before the verification and the verification. With the diagnostics turned on in the
+// authentication method all of the steps are.
+// The rolling mode also retains all of the steps.
+var detailed =
+  plan.getFile().getName() === "verify-fails-auth-diags.yaml" ||
+  plan.getFile().getName() === "verify-fails-after-3-rolling.yaml";
 var expectedSteps = detailed
   ? [
       "URL Accessed",
@@ -60,7 +64,20 @@ var expectedSteps = detailed
       "Authentication Session Update",
       "Unauthenticated Message",
     ]
-  : ["Authentication Session Update", "Unauthenticated Message"];
+  : [
+      "Finished Steps",
+      "Authentication Session Update",
+      "Unauthenticated Message",
+    ];
+if (
+  plan.getFile().getName() === "verify-fails-after-3-rolling.yaml" &&
+  report.diagnostics.length > 2
+) {
+  errors.push(
+    "More failures retained than the rolling count, got " +
+      report.diagnostics.length,
+  );
+}
 if (report.diagnostics.length < 1) {
   errors.push("No diagnostics retained");
 } else {
@@ -76,6 +93,22 @@ if (report.diagnostics.length < 1) {
         descriptions.join(", ") +
         "]",
     );
+  }
+  // The screenshots are in the report by default (diagnosticsscreenshots section), the error step
+  // is the last one with a screenshot.
+  if (detailed) {
+    // All of the browser steps are retained, with their screenshots.
+    steps.slice(0, 5).forEach(function (s) {
+      if (!s.screenshot) {
+        errors.push("Step " + s.description + " has no screenshot");
+      }
+    });
+  } else {
+    if (!steps[0].screenshot) {
+      errors.push(
+        "The error step (" + steps[0].description + ") has no screenshot",
+      );
+    }
   }
   var last = steps[steps.length - 1];
   var polls = last.messages.filter(function (m) {

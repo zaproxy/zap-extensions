@@ -53,6 +53,7 @@ with the verification step and its request, and the step before it). The report 
 
 * `verify-fails-always.yaml` - the verification always fails.
 * `verify-fails-after-3.yaml` - the first 3 verifications succeed, then they fail, with a series of requests as the user.
+* `verify-fails-after-3-rolling.yaml` - the same, with the diagnostics job in rolling mode (`auth_failure_rolling`, 2 failures), which retains all of the steps of the failed attempts.
 * `verify-fails-auth-diags.yaml` - the verification always fails, with the diagnostics turned on in the authentication method (`diagnostics: true`) instead of the diagnostics job.
 
 ### Authentication report
