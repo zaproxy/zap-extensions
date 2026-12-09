@@ -446,8 +446,24 @@ return getSelector(arguments[0], document)
         if (failureOnly) {
             List<DiagnosticStep> steps = diagnostic.getSteps();
             DiagnosticStep last = steps.get(steps.size() - 1);
-            steps.removeIf(step -> step != last && step != errorStep);
+            DiagnosticStep useful = lastUsefulStep(steps);
+            steps.removeIf(step -> step != last && step != errorStep && step != useful);
         }
+    }
+
+    /**
+     * Gets the most recent step with a screenshot, skipping non-descript (e.g. HTTP only) steps.
+     *
+     * @param steps the steps.
+     * @return the step, or {@code null} if none has a screenshot.
+     */
+    private static DiagnosticStep lastUsefulStep(List<DiagnosticStep> steps) {
+        for (int i = steps.size() - 1; i >= 0; i--) {
+            if (steps.get(i).getScreenshot() != null) {
+                return steps.get(i);
+            }
+        }
+        return null;
     }
 
     public void recordStep(WebDriver wd, String description) {
@@ -715,7 +731,7 @@ return getSelector(arguments[0], document)
     /**
      * Runs the given verification and records it as the current step, including the verification
      * request, if sent by the core (e.g. poll URL), even if only the failure is being retained. A
-     * failed verification is retained as an error step, with the step before it.
+     * failed verification is the error step, retained with the last step with a screenshot.
      *
      * @param message the authentication message.
      * @param verification the verification, returns {@code true} if authenticated.
@@ -795,7 +811,8 @@ return getSelector(arguments[0], document)
         if (authenticated) {
             keepErrorAndLastStepOnly();
         } else {
-            // Like the error step, keep it with the step before it, which shows how it got there.
+            // The verification step is the error step, kept with the last step with a screenshot
+            // (see keepErrorAndLastStepOnly) and the step before it, which show how it got there.
             List<DiagnosticStep> steps = diagnostic.getSteps();
             errorStep = steps.get(steps.size() - 1);
         }
