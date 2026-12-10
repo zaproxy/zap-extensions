@@ -16,7 +16,7 @@ It skips HTTP sites entirely. It is also skipped if an outbound proxy (HTTP or S
 <H2>Alerts</H2>
 
 <p>
-The rule raises two types of alerts:
+The rule raises three types of alerts:
 </p>
 
 <H3 id="id-10205">10205-1: HTTPS Configuration (Info)</H3>
@@ -39,6 +39,37 @@ Raised when DeepViolet's TLS risk scoring identifies one or more security issues
 </ul>
 <p>
 The alert includes the risk score, letter grade, detailed findings with rule IDs, and the full configuration report.
+</p>
+
+<H3>10205-3: TLS Configuration and PKI Compliance Report (Info)</H3>
+<p>
+Always raised for HTTPS sites, once per host and port. The Other Info contains:
+</p>
+<ul>
+<li>The negotiated protocol and cipher suite, and the protocols detected</li>
+<li>The cipher suites supported, with strength evaluation and handshake protocol</li>
+<li>The range of certificate key sizes, per key algorithm</li>
+<li>The negotiated key exchange (DHE size or ECDHE curve)</li>
+<li>The certificate chain, in the order sent by the server</li>
+<li>The Public Key Cryptography (PKC) violations, which are also set as the Evidence</li>
+</ul>
+<p>
+The PKC requirements are based on the Java 21 <code>jdk.tls.disabledAlgorithms</code> and
+<code>jdk.certpath.disabledAlgorithms</code> security properties, with stricter RSA and DSA key sizes.
+They are independent of the security properties of the Java runtime used by ZAP. The following are reported as violations:
+</p>
+<ul>
+<li>Protocols other than TLSv1.2 and TLSv1.3</li>
+<li>Cipher suites matching: <code>TLS_RSA_.*</code>, <code>TLS_ECDH_.*</code>, <code>.*_RC4_.*</code>,
+<code>.*_DES(40)?_.*</code>, <code>.*_3DES_EDE_CBC_.*</code>, <code>.*_anon_.*</code>, <code>.*_NULL_.*</code></li>
+<li>Certificate keys smaller than: RSA 2048 bits, RSASSA-PSS 2048 bits, DSA 2048 bits, EC 224 bits</li>
+<li>Certificate signature algorithms matching <code>(MD2|MD5|SHA1)with.*</code>, except for self-signed certificates</li>
+<li>DHE key exchange smaller than 1024 bits</li>
+</ul>
+<p>
+Note that only the cipher suites of the highest protocol supported by the server are enumerated, so lower protocols
+also supported might not be detected. Also, the server can only be analysed if the Java runtime is able to connect to it,
+legacy protocols might require changes to the Java security properties.
 </p>
 
 Latest code: <a href="https://github.com/zaproxy/zap-extensions/tree/main/addOns/httpsInfo/src/main/java/org/zaproxy/zap/extension/httpsinfo/HttpsConfigScanRule.java">HttpsConfigScanRule.java</a>
