@@ -434,12 +434,8 @@ public class BrowserBasedAuthenticationMethodType extends AuthenticationMethodTy
 
                     AuthUtils.checkLoginLinkVerification(httpSender, user, loginPageUrl);
 
-                    AuthUtils.handleVerification(
-                            diags.recordVerification(
-                                    authMsg, () -> this.isAuthenticated(authMsg, user, true)),
-                            authMsg,
-                            user,
-                            AuthUtils.VERIFICATION_FAILED);
+                    AuthUtils.verifyAuthentication(
+                            this, user, authMsg, handler.getLastPageMsg(), diags);
                     return session;
                 }
 

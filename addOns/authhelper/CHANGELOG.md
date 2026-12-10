@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 - Detect authentication, session management, and verification requests from the Client Spider (Issue 9523).
 - Report the pass count failure detail in the Authentication Report for browser based authentication, instead of for the other methods.
+- Client Script Authentication did not use the credentials to identify the authentication request, so in multi-step logins the first step could be used instead.
+- Browser and Client Script Based Authentication could not verify logins whose authentication request redirects, when verifying the responses.
 
 ## [0.44.0] - 2026-11-03
 ### Added

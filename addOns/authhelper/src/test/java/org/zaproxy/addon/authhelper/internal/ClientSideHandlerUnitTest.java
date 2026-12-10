@@ -22,7 +22,10 @@ package org.zaproxy.addon.authhelper.internal;
 import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
@@ -49,6 +52,7 @@ import org.zaproxy.addon.authhelper.SessionManagementRequestDetails;
 import org.zaproxy.addon.authhelper.TestHistoryProvider;
 import org.zaproxy.addon.authhelper.internal.ClientSideHandler.AuthRequestDetails;
 import org.zaproxy.addon.network.server.HttpMessageHandlerContext;
+import org.zaproxy.zap.authentication.GenericAuthenticationCredentials;
 import org.zaproxy.zap.authentication.UsernamePasswordAuthenticationCredentials;
 import org.zaproxy.zap.model.Context;
 import org.zaproxy.zap.network.HttpRequestBody;
@@ -59,6 +63,8 @@ import org.zaproxy.zap.utils.Pair;
 
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ClientSideHandlerUnitTest extends TestUtils {
+
+    private static long timeSent;
 
     private static final String TEST_USERNAME = "test@example.org.com";
     private static final String TEST_PASSWORD = "mySuperSecretPassword";
@@ -280,6 +286,227 @@ class ClientSideHandlerUnitTest extends TestUtils {
         // Then
         assertThat(context.getIncludeInContextRegexs().size(), is(equalTo(1)));
         assertThat(context.getIncludeInContextRegexs().get(0), is(equalTo("https://example0.*")));
+    }
+
+    @Test
+    void shouldPreferLaterPostWithPasswordWithGenericCredentials() throws Exception {
+        // Given
+        useGenericCredentials();
+        HttpMessage firstStep = createPost("https://example0/step2", "user=" + TEST_USERNAME);
+        HttpMessage login =
+                createPost(
+                        "https://example0/login",
+                        "user=" + TEST_USERNAME + "&password=" + TEST_PASSWORD);
+
+        // When
+        csh.handleMessage(ctx, firstStep);
+        csh.handleMessage(ctx, login);
+
+        // Then
+        assertThat(csh.getAuthMsg(), is(sameInstance(login)));
+        assertThat(csh.getAuthReqDetails().isIncUsername(), is(equalTo(true)));
+        assertThat(csh.getAuthReqDetails().isIncPassword(), is(equalTo(true)));
+    }
+
+    @Test
+    void shouldAddDomainIfCredsDetectedWithGenericCredentials() throws Exception {
+        // Given
+        useGenericCredentials();
+        AuthUtils.setSessionManagementDetailsForContext(
+                0, new SessionManagementRequestDetails(null, null, 0));
+        HttpMessage postMsg =
+                createPost(
+                        "https://example.com/",
+                        "user="
+                                + ExtensionAuthhelper.urlEncode(TEST_USERNAME)
+                                + "&pass="
+                                + ExtensionAuthhelper.urlEncode(TEST_PASSWORD));
+
+        // When
+        csh.handleMessage(ctx, postMsg);
+
+        // Then
+        assertThat(
+                context.getIncludeInContextRegexs(),
+                contains("https://example0.*", "https://example.com.*"));
+    }
+
+    @Test
+    void shouldTrackLastPage() throws Exception {
+        // Given
+        HttpMessage loginPage = createPage("https://example0/");
+        HttpMessage login = createPost("https://example0/login", "pass=" + TEST_PASSWORD);
+        login.getResponseHeader().setStatusCode(302);
+        HttpMessage home = createPage("https://example0/home");
+        HttpMessage script = createPage("https://example0/script.js");
+        script.getResponseHeader().setHeader(HttpHeader.CONTENT_TYPE, "text/javascript");
+        HttpMessage outOfContext = createPage("https://example.com/");
+
+        // When
+        csh.handleMessage(ctx, loginPage);
+        csh.handleMessage(ctx, login);
+        csh.handleMessage(ctx, home);
+        csh.handleMessage(ctx, script);
+        csh.handleMessage(ctx, outOfContext);
+
+        // Then
+        assertThat(csh.getLastPageMsg(), is(sameInstance(home)));
+    }
+
+    @Test
+    void shouldNotTrackPagesBeforeAuthRequest() throws Exception {
+        // Given
+        HttpMessage loginPage = createPage("https://example0/");
+        HttpMessage login = createPost("https://example0/login", "pass=" + TEST_PASSWORD);
+        login.getResponseHeader().setStatusCode(302);
+
+        // When
+        csh.handleMessage(ctx, loginPage);
+        csh.handleMessage(ctx, login);
+
+        // Then
+        assertThat(csh.getAuthMsg(), is(sameInstance(login)));
+        assertThat(csh.getLastPageMsg(), is(nullValue()));
+    }
+
+    @Test
+    void shouldTrackLastSentPageWhenResponsesReceivedOutOfOrder() throws Exception {
+        // Given
+        HttpMessage login = createPost("https://example0/login", "pass=" + TEST_PASSWORD);
+        login.getResponseHeader().setStatusCode(302);
+        HttpMessage slowPage = createPage("https://example0/slow");
+        HttpMessage home = createPage("https://example0/home");
+
+        // When
+        csh.handleMessage(ctx, login);
+        csh.handleMessage(ctx, home);
+        csh.handleMessage(ctx, slowPage);
+
+        // Then
+        assertThat(csh.getLastPageMsg(), is(sameInstance(home)));
+    }
+
+    @Test
+    void shouldKeepPageSentAfterAuthRequestFoundLater() throws Exception {
+        // Given
+        HttpMessage login = createPost("https://example0/login", "pass=" + TEST_PASSWORD);
+        login.getResponseHeader().setStatusCode(302);
+        HttpMessage home = createPage("https://example0/home");
+
+        // When
+        csh.handleMessage(ctx, home);
+        csh.handleMessage(ctx, login);
+
+        // Then
+        assertThat(csh.getAuthMsg(), is(sameInstance(login)));
+        assertThat(csh.getLastPageMsg(), is(sameInstance(home)));
+    }
+
+    @Test
+    void shouldUseChangedCredentials() throws Exception {
+        // Given
+        useGenericCredentials();
+        GenericAuthenticationCredentials creds =
+                (GenericAuthenticationCredentials) user.getAuthenticationCredentials();
+        creds.setParam("password", "newPassword");
+        HttpMessage oldPassword = createPost("https://example0/login", "pass=" + TEST_PASSWORD);
+        HttpMessage newPassword = createPost("https://example0/login", "pass=newPassword");
+
+        // When
+        csh.handleMessage(ctx, oldPassword);
+        csh.handleMessage(ctx, newPassword);
+
+        // Then
+        assertThat(csh.getAuthMsg(), is(sameInstance(newPassword)));
+    }
+
+    @Test
+    void shouldUseLegacyGenericCredentials() throws Exception {
+        // Given
+        useGenericCredentials("Username", "Password", TEST_PASSWORD);
+        HttpMessage firstStep = createPost("https://example0/step2", "user=" + TEST_USERNAME);
+        HttpMessage login =
+                createPost(
+                        "https://example0/login",
+                        "user=" + TEST_USERNAME + "&password=" + TEST_PASSWORD);
+
+        // When
+        csh.handleMessage(ctx, firstStep);
+        csh.handleMessage(ctx, login);
+
+        // Then
+        assertThat(csh.getAuthMsg(), is(sameInstance(login)));
+        assertThat(csh.getAuthReqDetails().isIncUsername(), is(equalTo(true)));
+        assertThat(csh.getAuthReqDetails().isIncPassword(), is(equalTo(true)));
+    }
+
+    @Test
+    void shouldIgnoreBlankCredentials() throws Exception {
+        // Given
+        useGenericCredentials("username", "password", " ");
+        HttpMessage login = createPost("https://example0/login", "user=a&password= ");
+
+        // When
+        csh.handleMessage(ctx, login);
+
+        // Then
+        assertThat(csh.getAuthReqDetails().isIncPassword(), is(equalTo(false)));
+    }
+
+    @Test
+    void shouldNotTrackFramesAsLastPage() throws Exception {
+        // Given
+        HttpMessage login = createPost("https://example0/login", "pass=" + TEST_PASSWORD);
+        login.getResponseHeader().setStatusCode(302);
+        HttpMessage home = createPage("https://example0/home");
+        home.getRequestHeader().setHeader("Sec-Fetch-Dest", "document");
+        HttpMessage frame = createPage("https://example0/frame");
+        frame.getRequestHeader().setHeader("Sec-Fetch-Dest", "iframe");
+
+        // When
+        csh.handleMessage(ctx, login);
+        csh.handleMessage(ctx, home);
+        csh.handleMessage(ctx, frame);
+
+        // Then
+        assertThat(csh.getLastPageMsg(), is(sameInstance(home)));
+    }
+
+    private void useGenericCredentials() {
+        useGenericCredentials("username", "password", TEST_PASSWORD);
+    }
+
+    private void useGenericCredentials(
+            String usernameParam, String passwordParam, String password) {
+        GenericAuthenticationCredentials creds =
+                new GenericAuthenticationCredentials(new String[] {usernameParam, passwordParam});
+        creds.setParam(usernameParam, TEST_USERNAME);
+        creds.setParam(passwordParam, password);
+        given(user.getAuthenticationCredentials()).willReturn(creds);
+        csh = new ClientSideHandler(user);
+        csh.setHistoryProvider(historyProvider);
+    }
+
+    private static HttpMessage createMessage(String url) throws Exception {
+        HttpMessage msg = new HttpMessage(new URI(url, true));
+        // Sent in the order created
+        msg.setTimeSentMillis(++timeSent);
+        return msg;
+    }
+
+    private static HttpMessage createPost(String url, String body) throws Exception {
+        HttpMessage msg = createMessage(url);
+        msg.getRequestHeader().setMethod(HttpRequestHeader.POST);
+        msg.getRequestHeader()
+                .setHeader(HttpHeader.CONTENT_TYPE, HttpHeader.FORM_URLENCODED_CONTENT_TYPE);
+        msg.getRequestBody().setBody(body);
+        return msg;
+    }
+
+    private static HttpMessage createPage(String url) throws Exception {
+        HttpMessage msg = createMessage(url);
+        msg.setResponseHeader("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n");
+        return msg;
     }
 
     @Test

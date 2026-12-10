@@ -44,7 +44,10 @@ import org.zaproxy.addon.authhelper.SessionManagementRequestDetails;
 import org.zaproxy.addon.authhelper.SessionToken;
 import org.zaproxy.addon.network.server.HttpMessageHandler;
 import org.zaproxy.addon.network.server.HttpMessageHandlerContext;
+import org.zaproxy.zap.authentication.AuthenticationCredentials;
+import org.zaproxy.zap.authentication.GenericAuthenticationCredentials;
 import org.zaproxy.zap.authentication.UsernamePasswordAuthenticationCredentials;
+import org.zaproxy.zap.extension.zest.ZestAuthenticationRunner;
 import org.zaproxy.zap.model.SessionStructure;
 import org.zaproxy.zap.users.User;
 import org.zaproxy.zap.utils.Pair;
@@ -55,26 +58,66 @@ public final class ClientSideHandler implements HttpMessageHandler {
 
     private static Pattern KV_PAIR_PATTERN = Pattern.compile("\\{%([^:]+):([^%]+)%}");
 
+    /**
+     * The deprecated names of the credential parameters, still supported by {@link
+     * ZestAuthenticationRunner} and which might be used by older contexts.
+     */
+    private static final String LEGACY_USERNAME = "Username";
+
+    private static final String LEGACY_PASSWORD = "Password";
+
+    private static final String SEC_FETCH_DEST = "Sec-Fetch-Dest";
+
     private final User user;
-    private UsernamePasswordAuthenticationCredentials authCreds;
+    // Guarded by this, the proxy handles the messages concurrently.
     private AuthRequestDetails authReq;
+    private HttpMessage lastPageMsg;
     private int firstHrefId;
 
     @Setter private HistoryProvider historyProvider = ExtensionAuthhelper.getHistoryProvider();
 
     public ClientSideHandler(User user) {
         this.user = user;
-        if (user.getAuthenticationCredentials()
-                instanceof UsernamePasswordAuthenticationCredentials authCred) {
-            this.authCreds = authCred;
+    }
+
+    private record Credentials(String username, String password) {}
+
+    /** Gets the user's credentials, every time as they can be changed. */
+    private Credentials getCredentials() {
+        AuthenticationCredentials creds = user.getAuthenticationCredentials();
+        if (creds instanceof UsernamePasswordAuthenticationCredentials upCreds) {
+            return new Credentials(upCreds.getUsername(), upCreds.getPassword());
         }
+        if (creds instanceof GenericAuthenticationCredentials genericCreds) {
+            return new Credentials(
+                    StringUtils.firstNonEmpty(
+                            genericCreds.getParam(ZestAuthenticationRunner.USERNAME),
+                            genericCreds.getParam(LEGACY_USERNAME)),
+                    StringUtils.firstNonEmpty(
+                            genericCreds.getParam(ZestAuthenticationRunner.PASSWORD),
+                            genericCreds.getParam(LEGACY_PASSWORD)));
+        }
+        return new Credentials(null, null);
     }
 
     private boolean isPost(HttpMessage msg) {
         return HttpRequestHeader.POST.equals(msg.getRequestHeader().getMethod());
     }
 
-    private boolean containsMaybeEncodedString(String contents, String testStr) {
+    private static boolean containsCredential(String contents, String credential) {
+        return StringUtils.isNotBlank(credential)
+                && containsMaybeEncodedString(contents, credential);
+    }
+
+    private static boolean isPage(HttpMessage msg) {
+        // Ignore frames, if the browser says what the request is for
+        String dest = msg.getRequestHeader().getHeader(SEC_FETCH_DEST);
+        return (dest == null || "document".equalsIgnoreCase(dest))
+                && HttpStatusCode.isSuccess(msg.getResponseHeader().getStatusCode())
+                && msg.getResponseHeader().isHtml();
+    }
+
+    private static boolean containsMaybeEncodedString(String contents, String testStr) {
         return contents.contains(testStr)
                 || contents.contains(ExtensionAuthhelper.urlEncode(testStr));
     }
@@ -93,12 +136,10 @@ public final class ClientSideHandler implements HttpMessageHandler {
 
         if (!user.getContext().isIncluded(msg.getRequestHeader().getURI().toString())) {
             String reqBody = msg.getRequestBody().toString();
+            Credentials creds = getCredentials();
             if (isPost(msg)
-                    && authCreds != null
-                    && StringUtils.isNotEmpty(authCreds.getUsername())
-                    && StringUtils.isNotEmpty(authCreds.getPassword())
-                    && containsMaybeEncodedString(reqBody, authCreds.getUsername())
-                    && containsMaybeEncodedString(reqBody, authCreds.getPassword())
+                    && containsCredential(reqBody, creds.username())
+                    && containsCredential(reqBody, creds.password())
                     && AuthUtils.getSessionManagementDetailsForContext(user.getContext().getId())
                             != null
                     && !AuthUtils.isAuthProvider(msg)) {
@@ -130,13 +171,7 @@ public final class ClientSideHandler implements HttpMessageHandler {
             headerConfigs = smgmt.getHeaderConfigs();
         }
 
-        if (candidate.isBetterThan(authReq, headerConfigs)) {
-            LOGGER.debug(
-                    "Found better auth candidate {} {}",
-                    msg.getRequestHeader().getMethod(),
-                    msg.getRequestHeader().getURI());
-            authReq = candidate;
-        }
+        updateAuthReq(candidate, headerConfigs);
 
         Set<SessionToken> reqSessionTokens = AuthUtils.getRequestSessionTokens(msg, headerConfigs);
         Set<SessionToken> unkSessionTokens = new HashSet<>();
@@ -159,27 +194,59 @@ public final class ClientSideHandler implements HttpMessageHandler {
             SessionManagementRequestDetails smReqDetails =
                     AuthUtils.findSessionTokenSource(st.getValue(), firstHrefId);
             if (smReqDetails != null) {
-                candidate = new AuthRequestDetails(smReqDetails.getMsg());
-                if (candidate.isBetterThan(authReq, headerConfigs)) {
-                    LOGGER.debug(
-                            "Found better auth candidate {} {}",
-                            msg.getRequestHeader().getMethod(),
-                            msg.getRequestHeader().getURI());
-                    authReq = candidate;
-                }
+                updateAuthReq(new AuthRequestDetails(smReqDetails.getMsg()), headerConfigs);
             }
+        }
+        if (isPage(msg)) {
+            updateLastPage(msg);
         }
     }
 
-    protected AuthRequestDetails getAuthReqDetails() {
+    private synchronized void updateAuthReq(
+            AuthRequestDetails candidate, List<Pair<String, String>> headerConfigs) {
+        if (candidate.isBetterThan(authReq, headerConfigs)) {
+            LOGGER.debug(
+                    "Found better auth candidate {} {}",
+                    candidate.getMsg().getRequestHeader().getMethod(),
+                    candidate.getMsg().getRequestHeader().getURI());
+            authReq = candidate;
+        }
+    }
+
+    private synchronized void updateLastPage(HttpMessage msg) {
+        // The responses might be received in a different order than the requests were sent
+        if (lastPageMsg == null || !isSentBefore(msg, lastPageMsg)) {
+            lastPageMsg = msg;
+        }
+    }
+
+    private static boolean isSentBefore(HttpMessage msg, HttpMessage other) {
+        return msg.getTimeSentMillis() < other.getTimeSentMillis();
+    }
+
+    protected synchronized AuthRequestDetails getAuthReqDetails() {
         return authReq;
     }
 
-    public HttpMessage getAuthMsg() {
+    public synchronized HttpMessage getAuthMsg() {
         if (authReq != null) {
             return authReq.getMsg();
         }
         return null;
+    }
+
+    /**
+     * Gets the successful HTML response in the context whose request was sent last, if sent after
+     * the authentication request, normally the page the browser ended up on after logging in.
+     * Frames are ignored, if the browser identifies them.
+     *
+     * @return the message, or {@code null} if none
+     */
+    public synchronized HttpMessage getLastPageMsg() {
+        if (lastPageMsg == null || authReq != null && isSentBefore(lastPageMsg, authReq.getMsg())) {
+            return null;
+        }
+        return lastPageMsg;
     }
 
     protected static boolean isBetterThan(
@@ -232,14 +299,9 @@ public final class ClientSideHandler implements HttpMessageHandler {
         public AuthRequestDetails(HttpMessage msg) {
             this.msg = msg;
             String body = msg.getRequestBody().toString();
-            incUsername =
-                    authCreds != null
-                            && StringUtils.isNotBlank(authCreds.getUsername())
-                            && containsMaybeEncodedString(body, authCreds.getUsername());
-            incPassword =
-                    authCreds != null
-                            && StringUtils.isNotBlank(authCreds.getPassword())
-                            && containsMaybeEncodedString(body, authCreds.getPassword());
+            Credentials creds = getCredentials();
+            incUsername = containsCredential(body, creds.username());
+            incPassword = containsCredential(body, creds.password());
         }
 
         /**

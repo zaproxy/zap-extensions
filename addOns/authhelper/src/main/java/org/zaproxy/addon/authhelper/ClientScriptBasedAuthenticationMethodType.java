@@ -492,12 +492,8 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
                     AuthUtils.checkLoginLinkVerification(
                             getHttpSender(), user, authMsg.getRequestHeader().getURI().toString());
 
-                    AuthUtils.handleVerification(
-                            diags.recordVerification(
-                                    authMsg, () -> this.isAuthenticated(authMsg, user, true)),
-                            authMsg,
-                            user,
-                            AuthUtils.VERIFICATION_FAILED);
+                    AuthUtils.verifyAuthentication(
+                            this, user, authMsg, handler.getLastPageMsg(), diags);
 
                     recordCloseStep(zestRunner, diags);
                     return session;
