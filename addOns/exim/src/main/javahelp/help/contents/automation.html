@@ -21,6 +21,7 @@ The import job allows you to import HAR (HTTP Archive File), ModSecurity2 Logs, 
       fileName:                        # String: Name of the file containing the data
       sendRequests:                    # Bool: If true and type is har, send the requests instead of importing recorded responses, default: false
       maxMessages:                     # Int: Maximum number of messages to import (har), default: 0, import all messages
+      user:                            # String: An optional user to use for authentication, default: none. Only used with type url, or har with sendRequests true.
 </pre>
 When <code>sendRequests</code> is true, redirects are followed, so <code>maxMessages</code> is a soft limit — more HTTP requests may be made than the value specified. The Mode is enforced when sending the requests (and following redirections).
 

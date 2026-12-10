@@ -37,7 +37,9 @@ import org.parosproxy.paros.network.HttpSender;
 import org.parosproxy.paros.view.View;
 import org.zaproxy.addon.commonlib.ui.ProgressPaneListener;
 import org.zaproxy.addon.exim.ExtensionExim;
+import org.zaproxy.zap.users.User;
 import org.zaproxy.zap.utils.Stats;
+import org.zaproxy.zap.utils.ThreadUtils;
 
 public class UrlsImporter {
 
@@ -47,6 +49,7 @@ public class UrlsImporter {
     private static final String STATS_URL_FILE_URL = "import.url.file.url";
     private static final String STATS_URL_FILE_URL_ERROR = "import.url.file.url.errors";
 
+    private final User user;
     private HttpSender sender;
     private ProgressPaneListener progressListener;
     private boolean success;
@@ -56,7 +59,12 @@ public class UrlsImporter {
     }
 
     public UrlsImporter(File file, ProgressPaneListener listener) {
+        this(file, listener, null);
+    }
+
+    public UrlsImporter(File file, ProgressPaneListener listener, User user) {
         this.progressListener = listener;
+        this.user = user;
         importUrlFile(file);
         completed();
     }
@@ -64,6 +72,7 @@ public class UrlsImporter {
     private HttpSender getSender() {
         if (sender == null) {
             sender = new HttpSender(HttpSender.MANUAL_REQUEST_INITIATOR);
+            sender.setUser(user);
         }
         return sender;
     }
@@ -157,7 +166,7 @@ public class UrlsImporter {
         ExtensionHistory extHistory =
                 Control.getSingleton().getExtensionLoader().getExtension(ExtensionHistory.class);
         if (extHistory != null) {
-            EventQueue.invokeLater(
+            ThreadUtils.invokeAndWaitHandled(
                     () -> {
                         extHistory.addHistory(historyRef);
                         Model.getSingleton()

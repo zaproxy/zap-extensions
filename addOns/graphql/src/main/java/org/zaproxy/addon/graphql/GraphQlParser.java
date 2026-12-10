@@ -47,6 +47,7 @@ import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpSender;
 import org.zaproxy.addon.commonlib.CommonAlertTag;
 import org.zaproxy.zap.extension.alert.ExtensionAlert;
+import org.zaproxy.zap.users.User;
 import org.zaproxy.zap.utils.Stats;
 
 public class GraphQlParser {
@@ -260,6 +261,15 @@ public class GraphQlParser {
                         .setMessage(msg)
                         .build();
         extAlert.alertFound(alert, msg.getHistoryRef());
+    }
+
+    /**
+     * Sets the user to send the requests with.
+     *
+     * @param user the user, might be {@code null}.
+     */
+    public void setUser(User user) {
+        requestor.setUser(user);
     }
 
     public void addRequesterListener(RequesterListener listener) {

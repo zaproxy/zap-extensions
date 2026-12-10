@@ -574,7 +574,7 @@ tasks.register("copyAddOnTests") {
         providers.gradleProperty("extraAddOns")
             // Add-ons needed by the plans which are not dependencies of the test add-ons, e.g. for
             // jobs, script engines and browsers.
-            .orElse("callhome,network,automation,scripts,graaljs,zest,reports,webdrivers:webdriverlinux")
+            .orElse("authhelper,callhome,network,automation,scripts,graaljs,zest,replacer,reports,webdrivers:webdriverlinux")
 
     dependsOn(
         provider {

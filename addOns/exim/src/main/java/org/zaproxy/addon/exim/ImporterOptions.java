@@ -23,6 +23,7 @@ import java.nio.file.Path;
 import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.addon.exim.har.HarImporterType;
 import org.zaproxy.zap.model.Context;
+import org.zaproxy.zap.users.User;
 
 /**
  * The options for the importer.
@@ -38,6 +39,7 @@ public class ImporterOptions {
     private final MessageHandler messageHandler;
     private final boolean sendRequests;
     private final int maxMessages;
+    private final User user;
 
     private ImporterOptions(
             Context context,
@@ -45,13 +47,15 @@ public class ImporterOptions {
             Path inputFile,
             MessageHandler messageHandler,
             boolean sendRequests,
-            int maxMessages) {
+            int maxMessages,
+            User user) {
         this.context = context;
         this.type = type;
         this.inputFile = inputFile;
         this.messageHandler = messageHandler;
         this.sendRequests = sendRequests;
         this.maxMessages = maxMessages;
+        this.user = user;
     }
 
     public Context getContext() {
@@ -89,6 +93,16 @@ public class ImporterOptions {
     }
 
     /**
+     * Returns the user to send the requests with.
+     *
+     * @return the user, might be {@code null}.
+     * @since 0.23.0
+     */
+    public User getUser() {
+        return user;
+    }
+
+    /**
      * Returns a new builder.
      *
      * @return the options builder.
@@ -110,6 +124,7 @@ public class ImporterOptions {
         private MessageHandler messageHandler;
         private boolean sendRequests;
         private int maxMessages;
+        private User user;
 
         private Builder() {
             type = HarImporterType.ID;
@@ -198,6 +213,20 @@ public class ImporterOptions {
         }
 
         /**
+         * Sets the user to send the requests with.
+         *
+         * <p>Default value: {@code null}.
+         *
+         * @param user the user, might be {@code null}.
+         * @return the builder for chaining.
+         * @since 0.23.0
+         */
+        public Builder setUser(User user) {
+            this.user = user;
+            return this;
+        }
+
+        /**
          * Builds the options from the specified data.
          *
          * @return the options with specified data.
@@ -212,7 +241,7 @@ public class ImporterOptions {
                 throw new IllegalStateException("The messageHandler must be set.");
             }
             return new ImporterOptions(
-                    context, type, inputFile, messageHandler, sendRequests, maxMessages);
+                    context, type, inputFile, messageHandler, sendRequests, maxMessages, user);
         }
     }
 

@@ -38,6 +38,7 @@ import org.zaproxy.addon.automation.jobs.JobUtils;
 import org.zaproxy.addon.commonlib.UriUtils;
 import org.zaproxy.addon.commonlib.ZapUriException;
 import org.zaproxy.addon.postman.PostmanParser;
+import org.zaproxy.zap.users.User;
 
 public class PostmanJob extends AutomationJob {
 
@@ -47,6 +48,7 @@ public class PostmanJob extends AutomationJob {
     private static final String PARAM_COLLECTION_FILE = "collectionFile";
     private static final String PARAM_VARS = "variables";
     private static final String PARAM_MAX_MESSAGES = "maxMessages";
+    private static final String PARAM_USER = "user";
 
     private Parameters parameters = new Parameters();
     private Data data;
@@ -67,6 +69,8 @@ public class PostmanJob extends AutomationJob {
                 this.getName(),
                 null,
                 progress);
+
+        verifyUser(parameters.getUser(), progress);
 
         if (getParameters().getMaxMessages() < 0) {
             progress.warn(
@@ -89,17 +93,24 @@ public class PostmanJob extends AutomationJob {
         map.put(PARAM_COLLECTION_FILE, "");
         map.put(PARAM_VARS, "");
         map.put(PARAM_MAX_MESSAGES, "0");
+        map.put(PARAM_USER, "");
         return map;
     }
 
     @Override
     public void runJob(AutomationEnvironment env, AutomationProgress progress) {
+        User user = getUser(getParameters().getUser(), progress);
+        if (StringUtils.isNotBlank(getParameters().getUser()) && user == null) {
+            return;
+        }
+
         String collectionFile = this.getParameters().getCollectionFile();
         String collectionStr = this.getParameters().getCollectionUrl();
         String variables = this.getParameters().getVariables();
         int maxMessages = getParameters().getMaxMessages();
 
         PostmanParser parser = new PostmanParser();
+        parser.setUser(user);
 
         if (!StringUtils.isEmpty(collectionFile)) {
             File file = JobUtils.getFile(collectionFile, getPlan());
@@ -208,5 +219,6 @@ public class PostmanJob extends AutomationJob {
         private String collectionUrl = "";
         private String variables = "";
         private int maxMessages;
+        private String user = "";
     }
 }

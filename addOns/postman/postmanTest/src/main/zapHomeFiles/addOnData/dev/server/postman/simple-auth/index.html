@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<title>ZAP Test Server</title>
+	<link href="/tutorial.css" rel="stylesheet" type="text/css" />
+</head>
+<body>
+<div class="roundContainer">
+	<h1>Postman, with Authentication</H1>
+	<p>
+	The login URL <code>login</code> accepts JSON with the <code>user</code> and <code>password</code> and returns a token in <code>accesstoken</code>.
+	<p>
+	Test credentials:
+	<ul>
+		<li>username = test@test.com
+		<li>password = password123
+	</ul>
+	The verification URL <code>user</code> returns JSON with the username if the token in the Authorization header is valid, and a 200 response in all cases.
+	<p>
+	The collection <code>collection.json</code> is available unauthenticated but its endpoint <code>test-api</code> is only accessible with a valid Authorization header.
+	<p>
+	The URL <code>counts</code> returns the number of authorised and unauthorised requests made to the endpoint(s).
+
+	<div class="buttonsDiv">
+		<a href="..">..</a>
+	</div>
+</div>
+</body>
+</html>

@@ -37,6 +37,7 @@ import org.parosproxy.paros.model.Session;
 import org.zaproxy.addon.commonlib.ExtensionCommonlib;
 import org.zaproxy.addon.commonlib.ValueProvider;
 import org.zaproxy.zap.extension.script.ExtensionScript;
+import org.zaproxy.zap.users.User;
 import org.zaproxy.zap.view.ZapMenuItem;
 
 public class ExtensionImportWSDL extends ExtensionAdaptor {
@@ -156,11 +157,19 @@ public class ExtensionImportWSDL extends ExtensionAdaptor {
     }
 
     public void syncImportWsdlUrl(final String url, int maxMessages) {
-        parser.syncImportWsdlUrl(url, maxMessages);
+        syncImportWsdlUrl(url, maxMessages, null);
+    }
+
+    public void syncImportWsdlUrl(final String url, int maxMessages, User user) {
+        parser.syncImportWsdlUrl(url, maxMessages, user);
     }
 
     public void syncImportWsdlFile(final File file, int maxMessages) {
-        parser.syncImportWsdlFile(file, maxMessages);
+        syncImportWsdlFile(file, maxMessages, null);
+    }
+
+    public void syncImportWsdlFile(final File file, int maxMessages, User user) {
+        parser.syncImportWsdlFile(file, maxMessages, user);
     }
 
     /* Called from external classes in a threaded mode. */

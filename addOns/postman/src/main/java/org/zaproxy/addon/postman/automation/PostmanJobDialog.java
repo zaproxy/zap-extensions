@@ -38,11 +38,12 @@ public class PostmanJobDialog extends StandardFieldsDialog {
     private static final String COLLECTION_URL_PARAM = "postman.automation.dialog.collectionurl";
     private static final String VARS_PARAM = "postman.automation.dialog.vars";
     private static final String MAX_MESSAGES_PARAM = "postman.automation.dialog.maxmessages";
+    private static final String USER_PARAM = "automation.dialog.all.user";
 
     private PostmanJob job;
 
     public PostmanJobDialog(PostmanJob job) {
-        super(View.getSingleton().getMainFrame(), TITLE, DisplayUtils.getScaledDimension(500, 280));
+        super(View.getSingleton().getMainFrame(), TITLE, DisplayUtils.getScaledDimension(500, 305));
         this.job = job;
 
         this.addTextField(NAME_PARAM, this.job.getData().getName());
@@ -65,6 +66,9 @@ public class PostmanJobDialog extends StandardFieldsDialog {
                 0,
                 Integer.MAX_VALUE,
                 this.job.getParameters().getMaxMessages());
+
+        addComboField(
+                USER_PARAM, job.getEnv().getAllUserNamesWithEmpty(), job.getParameters().getUser());
         this.addPadding();
     }
 
@@ -75,6 +79,7 @@ public class PostmanJobDialog extends StandardFieldsDialog {
         this.job.getParameters().setCollectionUrl(this.getStringValue(COLLECTION_URL_PARAM));
         this.job.getParameters().setVariables(this.getStringValue(VARS_PARAM));
         this.job.getParameters().setMaxMessages(this.getIntValue(MAX_MESSAGES_PARAM));
+        this.job.getParameters().setUser(getStringValue(USER_PARAM));
         this.job.resetAndSetChanged();
     }
 

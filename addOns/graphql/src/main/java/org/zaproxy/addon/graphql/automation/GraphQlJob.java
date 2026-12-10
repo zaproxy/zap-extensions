@@ -27,6 +27,7 @@ import java.util.Map;
 import lombok.Getter;
 import lombok.Setter;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.parosproxy.paros.CommandLine;
 import org.parosproxy.paros.Constant;
 import org.parosproxy.paros.control.Control;
@@ -41,6 +42,7 @@ import org.zaproxy.addon.graphql.ExtensionGraphQl;
 import org.zaproxy.addon.graphql.GraphQlParam;
 import org.zaproxy.addon.graphql.GraphQlParser;
 import org.zaproxy.addon.graphql.HistoryPersister;
+import org.zaproxy.zap.users.User;
 
 public class GraphQlJob extends AutomationJob {
 
@@ -51,6 +53,7 @@ public class GraphQlJob extends AutomationJob {
     private static final String PARAM_SCHEMA_URL = "schemaUrl";
     private static final String PARAM_SCHEMA_FILE = "schemaFile";
     private static final String PARAM_MAX_MESSAGES = "maxMessages";
+    private static final String PARAM_USER = "user";
 
     private static final String RESOURCES_DIR = "/org/zaproxy/addon/graphql/resources/";
 
@@ -73,6 +76,8 @@ public class GraphQlJob extends AutomationJob {
                 this.getName(),
                 null,
                 progress);
+
+        verifyUser(parameters.getUser(), progress);
 
         if (getParameters().getMaxMessages() < 0) {
             progress.warn(
@@ -103,11 +108,16 @@ public class GraphQlJob extends AutomationJob {
         map.put(PARAM_SCHEMA_URL, "");
         map.put(PARAM_SCHEMA_FILE, "");
         map.put(PARAM_MAX_MESSAGES, "0");
+        map.put(PARAM_USER, "");
         return map;
     }
 
     @Override
     public void runJob(AutomationEnvironment env, AutomationProgress progress) {
+        User user = getUser(getParameters().getUser(), progress);
+        if (StringUtils.isNotBlank(getParameters().getUser()) && user == null) {
+            return;
+        }
 
         String endpoint = this.getParameters().getEndpoint();
         if (endpoint == null || endpoint.isEmpty()) {
@@ -121,6 +131,7 @@ public class GraphQlJob extends AutomationJob {
                     new GraphQlParser(endpointUrl, HttpSender.MANUAL_REQUEST_INITIATOR, true);
             parser.addRequesterListener(new HistoryPersister());
             parser.setMaxMessages(getParameters().getMaxMessages());
+            parser.setUser(user);
 
             String schemaFile = this.getParameters().getSchemaFile();
             String schemaUrl = this.getParameters().getSchemaUrl();
@@ -231,6 +242,7 @@ public class GraphQlJob extends AutomationJob {
         private String schemaUrl;
         private String schemaFile;
         private int maxMessages;
+        private String user = "";
         private Boolean queryGenEnabled = GraphQlParam.DEFAULT_QUERY_GEN_ENABLED;
         private Integer maxQueryDepth = GraphQlParam.DEFAULT_MAX_QUERY_DEPTH;
         private Boolean lenientMaxQueryDepthEnabled = GraphQlParam.DEFAULT_LENIENT_MAX_QUERY_DEPTH;
