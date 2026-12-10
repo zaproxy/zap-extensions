@@ -144,6 +144,7 @@ public class HttpsInfoOutputPanel extends OutputPanel {
                         }
                         showGeneral();
                         showCipherSuites();
+                        showPkcCompliance();
                     }
                 };
         httpsInfoThread.start();
@@ -259,6 +260,16 @@ public class HttpsInfoOutputPanel extends OutputPanel {
             }
         }
         this.append(cs.toString());
+    }
+
+    private void showPkcCompliance() {
+        TlsInventory inventory =
+                TlsInventory.from(TlsInventory.toHostAndPort(getTarget()), getDvEng());
+        this.append(
+                NEWLINE
+                        + inventory.formatSummary()
+                        + inventory.formatChain()
+                        + TlsInventory.formatViolations(PkcPolicy.DEFAULT.check(inventory)));
     }
 
     /**

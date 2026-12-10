@@ -129,7 +129,7 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
 
         // Then
         assertThat(alerts, is(not(empty())));
-        assertThat(alerts, hasSize(2));
+        assertThat(alerts, hasSize(3));
 
         Alert infoAlert = alerts.get(0);
         assertThat(infoAlert.getAlertRef(), is(equalTo("10205-1")));
@@ -141,6 +141,23 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
         assertThat(failureAlert.getAlertRef(), is(equalTo("10205-2")));
         assertThat(failureAlert.getRisk(), is(equalTo(Alert.RISK_HIGH)));
         assertThat(failureAlert.getName(), is(notNullValue()));
+
+        Alert pkcAlert = alerts.get(2);
+        assertThat(pkcAlert.getAlertRef(), is(equalTo("10205-3")));
+        assertThat(pkcAlert.getRisk(), is(equalTo(Alert.RISK_INFO)));
+        assertThat(pkcAlert.getName(), is(equalTo("TLS Configuration and PKI Compliance Report")));
+        assertThat(pkcAlert.getOtherInfo(), startsWith("Host: example.com:443"));
+        assertThat(pkcAlert.getOtherInfo(), containsString("PKC Violations:"));
+        assertThat(
+                pkcAlert.getEvidence(),
+                is(
+                        equalTo(
+                                String.join(
+                                        System.lineSeparator(),
+                                        "Protocol not allowed: TLSv1.1",
+                                        "Cipher suite not allowed: TLS_RSA_WITH_AES_128_CBC_SHA",
+                                        "Certificate key too small: CN=Example CA (RSA 1024 bits, minimum 2048 bits)",
+                                        "Certificate signature algorithm not allowed: CN=Example CA (SHA1withRSA)"))));
     }
 
     @Test
@@ -197,8 +214,8 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
         rule.init(httpsMessage, parent);
         rule.scan();
 
-        // Then - info alert with cert details (may also have failure alert depending on DeepViolet)
-        assertThat(alertsRaised, hasSize(2));
+        // Then - info, failure and PKC alerts
+        assertThat(alertsRaised, hasSize(3));
         Alert infoAlert =
                 alertsRaised.stream()
                         .filter(a -> "10205-1".equals(a.getAlertRef()))
@@ -220,8 +237,8 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
         rule.init(httpsMessage, parent);
         rule.scan();
 
-        // Then - 2 alerts: info and failure (10205-2) for expired cert
-        assertThat(alertsRaised, hasSize(2));
+        // Then - 3 alerts: info, failure (10205-2) for expired cert and PKC
+        assertThat(alertsRaised, hasSize(3));
         Alert failureAlert =
                 alertsRaised.stream()
                         .filter(a -> "10205-2".equals(a.getAlertRef()))
@@ -243,8 +260,8 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
         rule.init(httpsMessage, parent);
         rule.scan();
 
-        // Then - 2 alerts: info and failure (10205-2) for revoked cert
-        assertThat(alertsRaised, hasSize(2));
+        // Then - 3 alerts: info, failure (10205-2) for revoked cert and PKC
+        assertThat(alertsRaised, hasSize(3));
         Alert failureAlert =
                 alertsRaised.stream()
                         .filter(a -> "10205-2".equals(a.getAlertRef()))
