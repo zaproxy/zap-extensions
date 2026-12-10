@@ -329,7 +329,6 @@ subprojects {
             }
         }
 
-        val crowdinUploadSourceFiles = if (useCrowdin) project.tasks.named("crowdinUploadSourceFiles") else null
         releaseAddOn {
             dependsOn(allJarsForBom)
             dependsOn(createReleaseAddOn)
@@ -338,8 +337,9 @@ subprojects {
             dependsOn(createPullRequestNextDevIter)
 
             if (useCrowdin) {
+                val crowdinUploadSourceFiles = project.tasks.named("crowdinUploadSourceFiles")
                 dependsOn(crowdinUploadSourceFiles)
-                if (crowdinUploadSourceFiles!!.isPresent) {
+                if (crowdinUploadSourceFiles.isPresent) {
                     crowdinUploadSourceFiles {
                         mustRunAfter(createPullRequestNextDevIter)
                     }
