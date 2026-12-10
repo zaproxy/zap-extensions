@@ -46,9 +46,11 @@ import org.zaproxy.addon.exim.Importer;
 import org.zaproxy.addon.exim.ImporterOptions;
 import org.zaproxy.addon.exim.ImporterResult;
 import org.zaproxy.addon.exim.ImporterType;
+import org.zaproxy.addon.exim.har.HarImporterType;
 import org.zaproxy.addon.exim.log.LogsImporter;
 import org.zaproxy.addon.exim.urls.UrlExporter;
 import org.zaproxy.addon.exim.urls.UrlsImporter;
+import org.zaproxy.zap.users.User;
 import org.zaproxy.zap.utils.Stats;
 import org.zaproxy.zap.utils.ThreadUtils;
 
@@ -61,6 +63,7 @@ public class ImportJob extends AutomationJob {
     private static final String PARAM_FILE_NAME = "fileName";
     private static final String PARAM_SEND_REQUESTS = "sendRequests";
     private static final String PARAM_MAX_MESSAGES = "maxMessages";
+    private static final String PARAM_USER = "user";
 
     /** Import type ID for ModSecurity2 logs. */
     static final String MODSEC2_TYPE = "modsec2";
@@ -95,6 +98,15 @@ public class ImportJob extends AutomationJob {
                 null,
                 progress);
 
+        String user = parameters.getUser();
+        verifyUser(user, progress);
+
+        if (StringUtils.isNotEmpty(user) && !isSendingRequests(parameters)) {
+            progress.warn(
+                    Constant.messages.getString(
+                            "exim.automation.import.warn.user", getName(), user));
+        }
+
         if (getParameters().getMaxMessages() < 0) {
             progress.warn(
                     Constant.messages.getString(
@@ -102,6 +114,13 @@ public class ImportJob extends AutomationJob {
                             getName(),
                             getParameters().getMaxMessages()));
         }
+    }
+
+    private static boolean isSendingRequests(Parameters parameters) {
+        String type = parameters.getType();
+        return UrlExporter.ID.equalsIgnoreCase(type)
+                || (HarImporterType.ID.equalsIgnoreCase(type)
+                        && Boolean.TRUE.equals(parameters.getSendRequests()));
     }
 
     @Override
@@ -116,11 +135,17 @@ public class ImportJob extends AutomationJob {
         map.put(PARAM_FILE_NAME, "");
         map.put(PARAM_SEND_REQUESTS, "false");
         map.put(PARAM_MAX_MESSAGES, "0");
+        map.put(PARAM_USER, "");
         return map;
     }
 
     @Override
     public void runJob(AutomationEnvironment env, AutomationProgress progress) {
+
+        User user = getUser(getParameters().getUser(), progress);
+        if (StringUtils.isNotBlank(getParameters().getUser()) && user == null) {
+            return;
+        }
 
         String type = this.getParameters().getType();
         String fileName = this.getParameters().getFileName();
@@ -141,6 +166,7 @@ public class ImportJob extends AutomationJob {
                                                     .setSendRequests(sendRequests)
                                                     .setMaxMessages(
                                                             getParameters().getMaxMessages())
+                                                    .setUser(user)
                                                     .setMessageHandler(
                                                             msg -> persistMessage(progress, msg))
                                                     .build());
@@ -161,7 +187,7 @@ public class ImportJob extends AutomationJob {
                                                 "exim.options.value.type.modsec2")));
                     }
                 } else if (UrlExporter.ID.equalsIgnoreCase(type)) {
-                    UrlsImporter urlsImporter = new UrlsImporter(file);
+                    UrlsImporter urlsImporter = new UrlsImporter(file, null, user);
                     if (!urlsImporter.isSuccess()) {
                         progress.error(
                                 Constant.messages.getString(
@@ -313,5 +339,6 @@ public class ImportJob extends AutomationJob {
         private String fileName;
         private Boolean sendRequests = false;
         private int maxMessages;
+        private String user = "";
     }
 }

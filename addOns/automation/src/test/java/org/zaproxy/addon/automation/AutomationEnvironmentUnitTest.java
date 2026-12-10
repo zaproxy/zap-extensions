@@ -247,6 +247,45 @@ class AutomationEnvironmentUnitTest extends TestUtils {
     }
 
     @Test
+    void shouldGetAllUserNamesWithEmptyFirst() {
+        // Given
+        AutomationEnvironment env = new AutomationEnvironment(new AutomationProgress());
+        env.setContexts(
+                List.of(
+                        contextWrapper("context 1", List.of("user 1")),
+                        contextWrapper("context 2", List.of("user 2"))));
+
+        // When
+        List<String> names = env.getAllUserNamesWithEmpty();
+
+        // Then
+        assertThat(names, contains("", "user 1", "user 2"));
+    }
+
+    @Test
+    void shouldGetOnlyEmptyUserNameWithoutContexts() {
+        // Given
+        AutomationEnvironment env = new AutomationEnvironment(new AutomationProgress());
+        env.setContexts(List.of());
+
+        // When
+        List<String> userNames = env.getAllUserNamesWithEmpty();
+
+        // Then
+        assertThat(userNames, contains(""));
+    }
+
+    private static ContextWrapper contextWrapper(String name, List<String> userNames) {
+        ContextWrapper.Data data = new ContextWrapper.Data();
+        data.setName(name);
+        ContextWrapper wrapper =
+                mock(ContextWrapper.class, withSettings().strictness(Strictness.LENIENT));
+        given(wrapper.getData()).willReturn(data);
+        given(wrapper.getUserNames()).willReturn(userNames);
+        return wrapper;
+    }
+
+    @Test
     void shouldSucceedWithValidContext() {
         // Given
         String contextName = "context 1";

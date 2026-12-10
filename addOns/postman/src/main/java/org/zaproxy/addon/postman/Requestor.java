@@ -27,6 +27,7 @@ import org.apache.logging.log4j.Logger;
 import org.parosproxy.paros.Constant;
 import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpSender;
+import org.zaproxy.zap.users.User;
 
 public class Requestor {
     private static final Logger LOGGER = LogManager.getLogger(Requestor.class);
@@ -39,6 +40,10 @@ public class Requestor {
         this.initiator = initiator;
         this.listener = listener;
         this.sender = new HttpSender(initiator);
+    }
+
+    public void setUser(User user) {
+        sender.setUser(user);
     }
 
     public String getResponseBody(URI uri) throws IOException {

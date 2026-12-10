@@ -1,0 +1,4 @@
+# A schema with one query, the endpoint is only accessible when authenticated.
+type Query {
+  test: String
+}

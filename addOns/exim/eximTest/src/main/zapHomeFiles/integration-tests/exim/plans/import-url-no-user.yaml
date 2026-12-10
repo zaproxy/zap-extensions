@@ -1,0 +1,61 @@
+---
+# Imports the URLs file of the simple auth test app without a user, then checks that none of the
+# requests to the endpoint(s) were authorised.
+env:
+  contexts:
+  - name: "exim-simple-auth"
+    urls:
+    - "http://localhost:9091/exim/simple-auth/"
+    includePaths:
+    - "http://localhost:9091/exim/simple-auth/.*"
+    authentication:
+      method: "json"
+      parameters:
+        loginPageUrl: "http://localhost:9091/exim/simple-auth/"
+        loginRequestUrl: "http://localhost:9091/exim/simple-auth/login"
+        loginRequestBody: '{"user":"{%username%}","password":"{%password%}"}'
+      verification:
+        method: "poll"
+        loggedInRegex: '\Q"result":"OK"\E'
+        loggedOutRegex: '\Q"result":"FAIL"\E'
+        pollFrequency: 60
+        pollUnits: "requests"
+        pollUrl: "http://localhost:9091/exim/simple-auth/user"
+        pollPostData: ""
+    sessionManagement:
+      method: "headers"
+      parameters:
+        Authorization: "{%json:accesstoken%}"
+    users:
+    - name: "test"
+      credentials:
+        username: "test@test.com"
+        password: "password123"
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    continueOnFailure: false
+    progressToStdout: true
+  vars: {}
+jobs:
+- type: "import"
+  name: "import"
+  parameters:
+    type: "url"
+    fileName: "test-api.txt"
+- type: "requestor"
+  name: "access counts"
+  requests:
+  - url: "http://localhost:9091/exim/simple-auth/counts"
+    method: "GET"
+    responseCode: 200
+  tests:
+  - name: "requests not authorised"
+    type: "url"
+    url: "http://localhost:9091/exim/simple-auth/counts"
+    operator: "and"
+    requestHeaderRegex: ""
+    requestBodyRegex: ""
+    responseHeaderRegex: "200 OK"
+    responseBodyRegex: '\Q{"authorised":0,"unauthorised":\E[1-9]\d*\Q}\E'
+    onFail: "error"
