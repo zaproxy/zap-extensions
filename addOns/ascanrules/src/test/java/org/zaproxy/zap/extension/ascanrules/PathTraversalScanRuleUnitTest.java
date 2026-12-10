@@ -21,17 +21,24 @@ package org.zaproxy.zap.extension.ascanrules;
 
 import static fi.iki.elonen.NanoHTTPD.newFixedLengthResponse;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 
 import fi.iki.elonen.NanoHTTPD;
 import fi.iki.elonen.NanoHTTPD.IHTTPSession;
 import fi.iki.elonen.NanoHTTPD.Response;
+import fi.iki.elonen.NanoHTTPD.Response.Status;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.ArrayUtils;
 import org.junit.jupiter.api.Test;
@@ -45,6 +52,7 @@ import org.parosproxy.paros.core.scanner.Alert;
 import org.parosproxy.paros.core.scanner.Plugin;
 import org.parosproxy.paros.core.scanner.Plugin.AlertThreshold;
 import org.parosproxy.paros.core.scanner.Plugin.AttackStrength;
+import org.parosproxy.paros.core.scanner.ScannerParam;
 import org.parosproxy.paros.network.HttpMalformedHeaderException;
 import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.addon.commonlib.CommonAlertTag;
@@ -127,22 +135,36 @@ class PathTraversalScanRuleUnitTest extends ActiveScannerTest<PathTraversalScanR
         assertThat(alert1.getRisk(), is(equalTo(Alert.RISK_HIGH)));
         assertThat(alert1.getConfidence(), is(equalTo(Alert.CONFIDENCE_MEDIUM)));
         assertThat(alert1.getAlertRef(), is(equalTo("6-1")));
+        assertThat(alert1.getEvidence(), is(equalTo("[drivers]")));
+        assertThat(alert1.getOtherInfo(), is(emptyString()));
         Alert alert2 = alerts.get(1);
         assertThat(alert2.getRisk(), is(equalTo(Alert.RISK_HIGH)));
         assertThat(alert2.getConfidence(), is(equalTo(Alert.CONFIDENCE_MEDIUM)));
         assertThat(alert2.getAlertRef(), is(equalTo("6-2")));
+        assertThat(alert2.getEvidence(), is(equalTo("root:x:0:0")));
+        assertThat(alert2.getOtherInfo(), is(emptyString()));
         Alert alert3 = alerts.get(2);
         assertThat(alert3.getRisk(), is(equalTo(Alert.RISK_HIGH)));
         assertThat(alert3.getConfidence(), is(equalTo(Alert.CONFIDENCE_MEDIUM)));
         assertThat(alert3.getAlertRef(), is(equalTo("6-3")));
+        assertThat(alert3.getEvidence(), is(equalTo("Windows")));
+        assertThat(
+                alert3.getOtherInfo(),
+                is(
+                        equalTo(
+                                "While the evidence field indicates Windows, the rule actually checked that the response contains matches for all of the following: Windows, Program Files.")));
         Alert alert4 = alerts.get(3);
         assertThat(alert4.getRisk(), is(equalTo(Alert.RISK_HIGH)));
         assertThat(alert4.getConfidence(), is(equalTo(Alert.CONFIDENCE_MEDIUM)));
         assertThat(alert4.getAlertRef(), is(equalTo("6-4")));
+        assertThat(alert4.getEvidence(), is(equalTo("</web-app>")));
+        assertThat(alert4.getOtherInfo(), is(emptyString()));
         Alert alert5 = alerts.get(4);
         assertThat(alert5.getRisk(), is(equalTo(Alert.RISK_HIGH)));
         assertThat(alert5.getConfidence(), is(equalTo(Alert.CONFIDENCE_LOW)));
         assertThat(alert5.getAlertRef(), is(equalTo("6-5")));
+        assertThat(alert5.getEvidence(), is(equalTo("HTTP/1.1 200 OK")));
+        assertThat(alert5.getOtherInfo(), is(not(emptyString())));
     }
 
     @Test
@@ -266,6 +288,43 @@ class PathTraversalScanRuleUnitTest extends ActiveScannerTest<PathTraversalScanR
         assertThat(alertsRaised, hasSize(0));
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "&lt;/web-app&gt;",
+                "&#60;/web-app&#62;",
+                "&#x3C;&#x2F;web-app&#x3E;",
+                "</web-app>"
+            })
+    void shouldUseEvidenceAsInRawHtmlResponse(String webAppEndTag) throws Exception {
+        // Given
+        nano.addHandler(
+                new NanoServerHandler("/") {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        return getFirstParamValue(session, "p").contains("WEB-INF")
+                                ? newFixedLengthResponse(
+                                        Status.OK,
+                                        NanoHTTPD.MIME_HTML,
+                                        "<html><body><pre>&lt;web-app&gt;"
+                                                + webAppEndTag
+                                                + "</pre></body></html>")
+                                : newFixedLengthResponse(
+                                        Status.NOT_FOUND, NanoHTTPD.MIME_HTML, "Not Found");
+                    }
+                });
+        rule.init(getHttpMessage("/?p=v"), parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+        assertThat(alertsRaised.get(0).getAlertRef(), is(equalTo("6-4")));
+        assertThat(alertsRaised.get(0).getEvidence(), is(equalTo(webAppEndTag)));
+        assertThat(
+                alertsRaised.get(0).getMessage().getResponseBody().toString(),
+                containsString(alertsRaised.get(0).getEvidence()));
+    }
+
     @Test
     void shouldNotAlertIfOriginalResponseAlreadyContainsTheEvidence() throws Exception {
         // Given
@@ -321,11 +380,68 @@ class PathTraversalScanRuleUnitTest extends ActiveScannerTest<PathTraversalScanR
         assertThat(alertsRaised.get(0).getOtherInfo(), is(emptyString()));
     }
 
+    @Test
+    void shouldAlertOnCheckFiveAtLowThresholdUnderValidConditions()
+            throws HttpMalformedHeaderException {
+        // Given
+        String path = "/file.ext";
+        HttpMessage msg = getHttpMessage(path + "?p=a");
+        rule.init(msg, parent);
+        nano.addHandler(new Check5Handler(path, "p", Check5Handler.GENERIC_CONTENT, true));
+        rule.setAlertThreshold(AlertThreshold.LOW);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+        assertThat(alertsRaised.get(0).getConfidence(), is(equalTo(Alert.CONFIDENCE_LOW)));
+        Alert alert = alertsRaised.get(0);
+        assertThat(alert.getAlertRef(), is(equalTo("6-5")));
+        assertThat(alert.getAttack(), is(equalTo("file.ext")));
+        assertThat(alert.getEvidence(), is(equalTo("HTTP/1.1 200 OK")));
+        assertThat(
+                alert.getOtherInfo(),
+                matchesPattern(
+                        Pattern.quote(
+                                        "The URL file name [file.ext] was used as the parameter value and the response had a 200 status code, with no \"Error\" or \"Exception\" text in the body. A request using the non-existent value [thishouldnotexistandhopefullyitwillnot] returned status code 200, with the response body containing [Error].\nA request using the similar but non-existent value [")
+                                + "[a-z]{4}\\.ext"
+                                + Pattern.quote(
+                                        "] returned status code 200, with the response body containing [Error].\nThis suggests the parameter may be used as a file name, but no file contents were matched, so this should be verified manually.")));
+    }
+
+    @Test
+    void shouldIncludeEvidenceAndOtherInfoOnCheckFiveWhenNonExistentFileReturnsNotFound()
+            throws HttpMalformedHeaderException {
+        // Given
+        String path = "/download/report.pdf";
+        HttpMessage msg = getHttpMessage(path + "?file=summary.pdf");
+        nano.addHandler(new FileDownloadHandler(path, "file", "report.pdf"));
+        rule.init(msg, parent);
+        rule.setAlertThreshold(AlertThreshold.LOW);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+        Alert alert = alertsRaised.get(0);
+        assertThat(alert.getAlertRef(), is(equalTo("6-5")));
+        assertThat(alert.getConfidence(), is(equalTo(Alert.CONFIDENCE_LOW)));
+        assertThat(alert.getParam(), is(equalTo("file")));
+        assertThat(alert.getAttack(), is(equalTo("report.pdf")));
+        assertThat(alert.getEvidence(), is(equalTo("HTTP/1.1 200 OK")));
+        assertThat(
+                alert.getOtherInfo(),
+                matchesPattern(
+                        Pattern.quote(
+                                        "The URL file name [report.pdf] was used as the parameter value and the response had a 200 status code, with no \"Error\" or \"Exception\" text in the body. A request using the non-existent value [thishouldnotexistandhopefullyitwillnot] returned status code 404.\nA request using the similar but non-existent value [")
+                                + "[a-z]{6}\\.pdf"
+                                + Pattern.quote(
+                                        "] returned status code 404.\nThis suggests the parameter may be used as a file name, but no file contents were matched, so this should be verified manually.")));
+    }
+
     @ParameterizedTest
     @EnumSource(
             value = Plugin.AlertThreshold.class,
-            names = {"LOW", "MEDIUM"})
-    void shouldAlertOnCheckFiveBelowHighThresholdUnderValidConditions(AlertThreshold alertThreshold)
+            names = {"MEDIUM", "HIGH"})
+    void shouldNotRunCheckFiveAboveLowThresholdUnderValidConditions(AlertThreshold alertThreshold)
             throws HttpMalformedHeaderException {
         // Given
         String path = "/file.ext";
@@ -336,25 +452,14 @@ class PathTraversalScanRuleUnitTest extends ActiveScannerTest<PathTraversalScanR
         // When
         rule.scan();
         // Then
-        assertThat(alertsRaised, hasSize(1));
-        assertThat(alertsRaised.get(0).getConfidence(), is(equalTo(Alert.CONFIDENCE_LOW)));
-        assertThat(alertsRaised.get(0).getAlertRef(), is(equalTo("6-5")));
-        assertThat(alertsRaised.get(0).getOtherInfo(), is(emptyString()));
-    }
-
-    @Test
-    void shouldNotAlertOnCheckFiveAtHighThresholdUnderValidConditions()
-            throws HttpMalformedHeaderException {
-        // Given
-        String path = "/file.ext";
-        HttpMessage msg = getHttpMessage(path + "?p=a");
-        rule.init(msg, parent);
-        nano.addHandler(new Check5Handler(path, "p", Check5Handler.GENERIC_CONTENT, true));
-        rule.setAlertThreshold(AlertThreshold.HIGH);
-        // When
-        rule.scan();
-        // Then
         assertThat(alertsRaised, hasSize(0));
+        assertThat(httpMessagesSent, hasSize(greaterThan(0)));
+        assertThat(
+                httpMessagesSent.stream()
+                        .map(m -> m.getRequestHeader().getURI().getEscapedQuery())
+                        .filter(q -> q.contains("thishouldnotexistandhopefullyitwillnot"))
+                        .count(),
+                is(equalTo(0L)));
     }
 
     @Test
@@ -388,12 +493,108 @@ class PathTraversalScanRuleUnitTest extends ActiveScannerTest<PathTraversalScanR
         assertThat(alertsRaised, hasSize(0));
     }
 
+    @Test
+    void shouldNotAlertOnCheckFiveForRestEndpointWithNumericIdPathSegments()
+            throws HttpMalformedHeaderException {
+        // Given
+        HttpMessage msg = getHttpMessage("/api/county/31003/business-line/10004");
+        nano.addHandler(new RestNumericIdHandler("/api/"));
+        scannerParam.setTargetParamsInjectable(ScannerParam.TARGET_URLPATH);
+        rule.init(msg, parent);
+        rule.setAlertThreshold(AlertThreshold.LOW);
+        // When
+        rule.scan();
+        // Then
+        // Check 5 swaps the URL "filename" (10004) into the county ID segment (31003). The API
+        // accepts any numeric ID so returns a 200 with normal business JSON - no traversal.
+        assertThat(alertsRaised, hasSize(0));
+    }
+
+    @Test
+    void shouldAlertOnCheckFiveWithoutSimilarValueIfFileNameHasNoAlphanumerics()
+            throws HttpMalformedHeaderException {
+        // Given
+        String path = "/-";
+        HttpMessage msg = getHttpMessage(path + "?p=a");
+        nano.addHandler(new Check5Handler(path, "p", Check5Handler.GENERIC_CONTENT, true));
+        rule.init(msg, parent);
+        rule.setAlertThreshold(AlertThreshold.LOW);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+        Alert alert = alertsRaised.get(0);
+        assertThat(alert.getAlertRef(), is(equalTo("6-5")));
+        assertThat(alert.getAttack(), is(equalTo("-")));
+        assertThat(
+                alert.getOtherInfo(),
+                is(
+                        equalTo(
+                                "The URL file name [-] was used as the parameter value and the response had a 200 status code, with no \"Error\" or \"Exception\" text in the body. A request using the non-existent value [thishouldnotexistandhopefullyitwillnot] returned status code 200, with the response body containing [Error].\nThis suggests the parameter may be used as a file name, but no file contents were matched, so this should be verified manually.")));
+    }
+
+    @Test
+    void shouldNotAlertOnCheckFiveIfSimilarValueAlsoAccepted() throws HttpMalformedHeaderException {
+        // Given
+        String path = "/view/page.php";
+        HttpMessage msg = getHttpMessage(path + "?id=a");
+        nano.addHandler(
+                new NanoServerHandler(path) {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        // Accepts any lowercase name with a .php extension
+                        return getFirstParamValue(session, "id").matches("[/\\\\]?[a-z]+\\.php")
+                                ? newFixedLengthResponse("<html>Some page</html>")
+                                : newFixedLengthResponse(Status.NOT_FOUND, NanoHTTPD.MIME_HTML, "");
+                    }
+                });
+        rule.init(msg, parent);
+        rule.setAlertThreshold(AlertThreshold.LOW);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(0));
+        assertThat(
+                httpMessagesSent.stream()
+                        .map(m -> m.getRequestHeader().getURI().getEscapedQuery())
+                        .filter(q -> q.matches("id=[a-z]{4}\\.php") && !q.equals("id=page.php"))
+                        .count(),
+                is(equalTo(1L)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "10004, '\\d{5}'",
+        "file.ext, '[a-z]{4}\\.ext'",
+        "Report-2024.PDF, '[A-Z][a-z]{5}-\\d{4}\\.PDF'",
+        ".htaccess, '\\.[a-z]{8}'",
+        "a_b.tar.gz, '[a-z]_[a-z]\\.[a-z]{3}\\.gz'"
+    })
+    void shouldCreateSimilarValueWithSameShape(String value, String expectedPattern) {
+        // Given
+        Random random = new Random(1);
+        // When
+        String similar = PathTraversalScanRule.createSimilarValue(value, random);
+        // Then
+        assertThat(similar, matchesPattern(expectedPattern));
+        assertThat(similar, is(not(equalTo(value))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-", "_.txt", "~~~"})
+    void shouldNotCreateSimilarValueWithoutAlphanumericsToReplace(String value) {
+        // Given / When
+        String similar = PathTraversalScanRule.createSimilarValue(value, new Random(1));
+        // Then
+        assertThat(similar, is(nullValue()));
+    }
+
     @ParameterizedTest
     @CsvSource({
         // Windows will always happen before ignoring Linux, if only Linux pre-check matches
-        "foo etc root tmp bin boot dev home mnt opt proc bar, 13",
-        "foo Program Files Users Windows bar, 13",
-        "foo etc root tmp bin boot dev home mnt opt proc Program Files Users Windows bar, 11"
+        "foo etc root tmp bin boot dev home mnt opt proc bar, 12",
+        "foo Program Files Users Windows bar, 12",
+        "foo etc root tmp bin boot dev home mnt opt proc Program Files Users Windows bar, 10"
     })
     void shouldSkipDirChecksIfResponseHasDirEvidenceToStartWith(String content, int expected)
             throws Exception {
@@ -610,11 +811,13 @@ class PathTraversalScanRuleUnitTest extends ActiveScannerTest<PathTraversalScanR
         private static final String GENERIC_CONTENT = "<HTML>Some Generic Content</HTML>";
 
         private final String param;
+        private final String fileName;
         private final String content;
         private final boolean passInitialCheck;
 
         public Check5Handler(String path, String param, String content, boolean passInitialCheck) {
             super(path);
+            this.fileName = path.substring(path.lastIndexOf('/') + 1);
             this.param = param;
             this.content = content;
             this.passInitialCheck = passInitialCheck;
@@ -623,10 +826,61 @@ class PathTraversalScanRuleUnitTest extends ActiveScannerTest<PathTraversalScanR
         @Override
         protected Response serve(IHTTPSession session) {
             String value = getFirstParamValue(session, param);
-            if (value.equals("thishouldnotexistandhopefullyitwillnot") && passInitialCheck) {
+            if (passInitialCheck && !value.endsWith(fileName)) {
                 return newFixedLengthResponse("Error");
             }
             return newFixedLengthResponse(content);
+        }
+    }
+
+    /**
+     * A REST API of the form {@code /api/county/{id}/business-line/{id}} which returns business
+     * JSON for any numeric IDs and a 400 for anything else.
+     */
+    private static class RestNumericIdHandler extends NanoServerHandler {
+
+        RestNumericIdHandler(String path) {
+            super(path);
+        }
+
+        @Override
+        protected Response serve(IHTTPSession session) {
+            String[] segments = session.getUri().split("/");
+            if (segments.length == 6
+                    && "api".equals(segments[1])
+                    && "county".equals(segments[2])
+                    && segments[3].matches("\\d+")
+                    && "business-line".equals(segments[4])
+                    && segments[5].matches("\\d+")) {
+                return newFixedLengthResponse(
+                        Status.OK,
+                        "application/json",
+                        "{\"county\":%s,\"businessLine\":%s,\"name\":\"Retail\"}"
+                                .formatted(segments[3], segments[5]));
+            }
+            return newFixedLengthResponse(
+                    Status.BAD_REQUEST, "application/json", "{\"message\":\"Invalid ID\"}");
+        }
+    }
+
+    /** Serves a file named by a parameter, returning a 404 for any unknown file. */
+    private static class FileDownloadHandler extends NanoServerHandler {
+
+        private final String param;
+        private final String existingFile;
+
+        FileDownloadHandler(String path, String param, String existingFile) {
+            super(path);
+            this.param = param;
+            this.existingFile = existingFile;
+        }
+
+        @Override
+        protected Response serve(IHTTPSession session) {
+            if (existingFile.equals(getFirstParamValue(session, param))) {
+                return newFixedLengthResponse(Status.OK, "application/pdf", "%PDF-1.4 report");
+            }
+            return newFixedLengthResponse(Status.NOT_FOUND, NanoHTTPD.MIME_HTML, "Not Found");
         }
     }
 }
