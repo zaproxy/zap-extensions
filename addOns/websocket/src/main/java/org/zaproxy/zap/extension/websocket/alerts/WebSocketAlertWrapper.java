@@ -144,7 +144,7 @@ public class WebSocketAlertWrapper {
         private HttpMessage handshakeMessage = null;
         private String uri = "";
         private String otherInfo = "";
-        private String additionalOtherInfo = "";
+        private String messageOtherInfo = "";
         private String solution = "";
         private String reference = "";
         private String evidence = "";
@@ -216,9 +216,10 @@ public class WebSocketAlertWrapper {
 
             this.webSocketMessageDTO = webSocketMessageDTO;
             try {
-                this.otherInfo = OTHER_INFO_LABEL + webSocketMessageDTO.getReadablePayload();
+                this.messageOtherInfo =
+                        OTHER_INFO_LABEL + webSocketMessageDTO.getReadablePayload();
             } catch (InvalidUtf8Exception e) {
-                this.otherInfo =
+                this.messageOtherInfo =
                         OTHER_INFO_LABEL
                                 + Constant.messages.getString("websocket.payload.invalid_utf8");
             }
@@ -234,7 +235,7 @@ public class WebSocketAlertWrapper {
          * @since 39
          */
         public WebSocketAlertBuilder setOtherInfo(String otherInfo) {
-            this.additionalOtherInfo = otherInfo != null ? otherInfo : "";
+            this.otherInfo = otherInfo != null ? otherInfo : "";
             return this;
         }
 
@@ -279,13 +280,13 @@ public class WebSocketAlertWrapper {
         }
 
         private String buildOtherInfo() {
-            if (additionalOtherInfo.isEmpty()) {
+            if (otherInfo.isEmpty()) {
+                return messageOtherInfo;
+            }
+            if (messageOtherInfo.isEmpty()) {
                 return otherInfo;
             }
-            if (otherInfo.isEmpty()) {
-                return additionalOtherInfo;
-            }
-            return additionalOtherInfo + "\n" + otherInfo;
+            return otherInfo + "\n\n" + messageOtherInfo;
         }
 
         /**

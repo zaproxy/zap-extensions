@@ -113,7 +113,6 @@ function getExampleAlerts() {
 
 function getOtherInfo(username, contextname, hashType) {
   return (
-    "A " +
     hashType +
     " hash of {" +
     username +

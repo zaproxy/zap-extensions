@@ -107,7 +107,7 @@ class WebSocketAlertRaiserUnitTest extends WebSocketTestUtils {
         // Then
         assertEquals("Static description", alertWrapper.getDescription());
         assertEquals(
-                "Instance details\n[WebSocket Message] payload",
+                "Instance details\n\n[WebSocket Message] payload",
                 alertWrapper.getAlert().getOtherInfo());
     }
 
