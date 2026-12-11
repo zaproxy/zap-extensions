@@ -53,12 +53,15 @@ import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.addon.automation.jobs.JobUtils;
 import org.zaproxy.zap.authentication.AuthenticationCredentials;
 import org.zaproxy.zap.authentication.AuthenticationMethod;
+import org.zaproxy.zap.authentication.AuthenticationMethod.AuthCheckingStrategy;
 import org.zaproxy.zap.authentication.AuthenticationMethodType;
 import org.zaproxy.zap.authentication.FormBasedAuthenticationMethodType;
 import org.zaproxy.zap.authentication.FormBasedAuthenticationMethodType.FormBasedAuthenticationMethod;
 import org.zaproxy.zap.authentication.HttpAuthenticationMethodType.HttpAuthenticationMethod;
 import org.zaproxy.zap.authentication.JsonBasedAuthenticationMethodType;
 import org.zaproxy.zap.authentication.JsonBasedAuthenticationMethodType.JsonBasedAuthenticationMethod;
+import org.zaproxy.zap.authentication.ManualAuthenticationMethodType;
+import org.zaproxy.zap.authentication.ManualAuthenticationMethodType.ManualAuthenticationMethod;
 import org.zaproxy.zap.authentication.ScriptBasedAuthenticationMethodType;
 import org.zaproxy.zap.authentication.ScriptBasedAuthenticationMethodType.AuthenticationScriptV2;
 import org.zaproxy.zap.authentication.ScriptBasedAuthenticationMethodType.ScriptBasedAuthenticationMethod;
@@ -112,6 +115,25 @@ class AuthenticationDataUnitTest extends TestUtils {
         assertThat(data.getVerification(), is(nullValue()));
         assertThat(data.getMethod(), is(nullValue()));
         assertThat(params.size(), is(equalTo(0)));
+    }
+
+    @Test
+    void shouldCreateDataFromContextWithManualAuth() {
+        // Given
+        ManualAuthenticationMethod manualAuthMethod =
+                new ManualAuthenticationMethodType().createAuthenticationMethod(0);
+        manualAuthMethod.setAuthCheckingStrategy(AuthCheckingStrategy.EACH_RESP);
+        Context context = mock(Context.class);
+        given(context.getAuthenticationMethod()).willReturn(manualAuthMethod);
+
+        // When
+        AuthenticationData data = new AuthenticationData(context);
+
+        // Then
+        assertThat(data.getMethod(), is(equalTo("manual")));
+        assertThat(data.getParameters().size(), is(equalTo(0)));
+        assertThat(data.getVerification(), is(notNullValue()));
+        assertThat(data.getVerification().getMethod(), is(equalTo("response")));
     }
 
     @Test

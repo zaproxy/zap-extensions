@@ -27,8 +27,8 @@ import org.zaproxy.addon.network.server.HttpMessageHandlerContext;
 
 /**
  * A page of a {@link TestAuthDirectory} which is only accessible with a valid token in the {@code
- * Authorization} header, it returns a 200 response with {@code {"result":"Success"}} if so,
- * otherwise a 403 response with {@code {"result":"FAIL"}}.
+ * Authorization} header, which the directory accepts, it returns a 200 response with {@code
+ * {"result":"Success"}} if so, otherwise a 403 response with {@code {"result":"FAIL"}}.
  *
  * <p>It counts the authorised and unauthorised requests, which can be checked with a {@link
  * TokenAccessCountsPage}.
@@ -58,7 +58,9 @@ public class TokenProtectedPage extends TestPage {
     @Override
     public void handleMessage(HttpMessageHandlerContext ctx, HttpMessage msg) {
         String user =
-                getParent().getUser(msg.getRequestHeader().getHeader(HttpHeader.AUTHORIZATION));
+                getParent()
+                        .getAcceptedUser(
+                                msg.getRequestHeader().getHeader(HttpHeader.AUTHORIZATION), true);
 
         JSONObject response = new JSONObject();
         if (user != null) {

@@ -65,7 +65,9 @@ public class AuthReportData implements Closeable {
         AF_PLAN_ERRORS("afplan.errors"),
         NO_SUCCESSFUL_LOGINS("no.successful.logins"),
         VERIF_IDENT("verif.failed"),
-        VERIF_FAILED("verification.failed");
+        VERIF_FAILED("verification.failed"),
+        REQUESTS_LOGGED_OUT("requests.loggedout"),
+        NO_AUTHENTICATED_REQUESTS("no.authenticated.requests");
 
         private final String key;
         private final String detail;
@@ -193,7 +195,12 @@ public class AuthReportData implements Closeable {
                 matches(authMethod.getLoggedOutIndicatorPattern(), content));
     }
 
-    private static List<String> getContentToTest(AuthCheckingStrategy strategy, HttpMessage msg) {
+    /**
+     * Gets the content of the message tested by the given verification strategy, empty if the
+     * strategy does not test the message (poll or auto-detect) or the message has no response when
+     * it is needed.
+     */
+    static List<String> getContentToTest(AuthCheckingStrategy strategy, HttpMessage msg) {
         List<String> request =
                 List.of(msg.getRequestHeader().toString(), msg.getRequestBody().toString());
         List<String> response =
@@ -213,7 +220,12 @@ public class AuthReportData implements Closeable {
         };
     }
 
-    private static Boolean matches(Pattern pattern, List<String> content) {
+    /**
+     * Tells whether the given pattern matches any of the given content.
+     *
+     * @return {@code null} if there is no pattern, otherwise whether it matches.
+     */
+    static Boolean matches(Pattern pattern, List<String> content) {
         if (pattern == null) {
             return null;
         }

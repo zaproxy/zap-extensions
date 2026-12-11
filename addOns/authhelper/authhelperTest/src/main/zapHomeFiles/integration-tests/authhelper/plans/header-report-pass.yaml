@@ -1,12 +1,13 @@
 ---
-# Checks the authentication report for header based authentication (a replacer rule adding the Authorization header),
-# when the token is accepted.
-# The report does not yet assess header based authentication, so there is no auth summary item and the check relies on
-# the connection summary and the diagnostics job recording the whole plan (the report has no statistics without an
-# authentication method either).
+# Checks the authentication report for header based authentication, with a replacer rule adding the Authorization
+# header (a long lived token), when the token is accepted.
+# The context has the manual authentication method, as there is no login, and verifies every response, the diagnostics
+# job records the whole plan with the session_status type, so the auth status of the report comes from whether the
+# requests made were authenticated (200 OK logged in, 401 Unauthorized logged out).
+# The requests are sent without a user, as there is nothing to log in to.
 # Needs ZAP to be run in dev mode, with the Dev add-on's test server running (http://localhost:9091).
 # The report is written next to the plan, the check script finds it from the running plan.
-# The expectations of the check script (auth-report-check.js) are in the vars.
+# The expectations of the shared check script (auth-report-check, added by this add-on) are in the vars.
 env:
   contexts:
     - name: "header-report-pass"
@@ -14,6 +15,12 @@ env:
         - "http://localhost:9091/auth/auth-report"
       includePaths:
         - 'http://localhost:9091/auth/auth-report.*'
+      authentication:
+        method: "manual"
+        verification:
+          method: "response"
+          loggedInRegex: '\Q 200 OK\E'
+          loggedOutRegex: '\Q 401 Unauthorized\E'
   parameters:
     failOnError: true
     failOnWarning: true
@@ -21,16 +28,20 @@ env:
     progressToStdout: true
   vars:
     checkSite: "http://localhost:9091"
-    checkValueItems: "connection_successes"
     checkDomain: "http://localhost:9091"
     checkMethod: "Diagnostics"
     checkSteps: "Diagnostics Recording"
-    checkResponses: "GET http://localhost:9091/auth/auth-report/data=200"
+    checkAuth: "true"
+    checkItems: "session, verif"
+    checkAfEnv: "method: manual, method: response"
+    checkMessages: "GET http://localhost:9091/auth/auth-report/data=200+auth@6, GET http://localhost:9091/auth/auth-report/user=200+auth@6"
+    checkValues: "requests_loggedin=2, requests_loggedout=0, requests_unknown=0"
 jobs:
   - type: "diagnostics"
     name: "record diagnostics"
     parameters:
       enabled: true
+      type: "session_status"
   - type: "replacer"
     name: "add auth header"
     parameters:
@@ -43,9 +54,12 @@ jobs:
         matchRegex: false
         replacementString: "Bearer zap-auth-report-static-token"
   - type: "requestor"
-    name: "protected resource"
+    name: "protected resources"
     requests:
       - url: "http://localhost:9091/auth/auth-report/data"
+        method: "GET"
+        responseCode: 200
+      - url: "http://localhost:9091/auth/auth-report/user"
         method: "GET"
         responseCode: 200
   - type: "replacer"
@@ -59,14 +73,6 @@ jobs:
     parameters:
       template: "auth-report-json"
       reportFile: "header-report-pass"
-  - type: "script"
-    name: "add check"
-    parameters:
-      action: "add"
-      type: "standalone"
-      engine: "ECMAScript : Graal.js"
-      name: "auth-report-check"
-      file: "auth-report-check.js"
   - type: "script"
     name: "check auth report"
     parameters:

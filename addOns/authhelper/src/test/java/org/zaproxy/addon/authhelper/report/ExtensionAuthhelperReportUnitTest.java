@@ -30,9 +30,12 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.withSettings;
 
 import java.io.File;
@@ -48,12 +51,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
 import org.mockito.quality.Strictness;
 import org.parosproxy.paros.Constant;
 import org.parosproxy.paros.control.Control;
 import org.parosproxy.paros.extension.ExtensionLoader;
 import org.parosproxy.paros.model.Model;
 import org.zaproxy.addon.authhelper.AuthUtils;
+import org.zaproxy.addon.authhelper.AuthenticationDiagnostics;
 import org.zaproxy.addon.authhelper.AutoDetectSessionManagementMethodType;
 import org.zaproxy.addon.authhelper.BrowserBasedAuthenticationMethodType;
 import org.zaproxy.addon.authhelper.BrowserBasedAuthenticationMethodType.BrowserBasedAuthenticationMethod;
@@ -129,6 +135,129 @@ class ExtensionAuthhelperReportUnitTest extends TestUtils {
         assertThat(
                 ExtensionAuthhelperReport.getHostName(regexStr),
                 is(equalTo("https://example.com")));
+    }
+
+    @Test
+    void shouldRemoveTheMessageAccessedConsumerAddedOnUnload() {
+        // Given
+        ExtensionLoader extensionLoader =
+                mock(ExtensionLoader.class, withSettings().strictness(Strictness.LENIENT));
+        Control.initSingletonForTesting(Model.getSingleton(), extensionLoader);
+        ExtensionAuthhelperReport extension = new ExtensionAuthhelperReport();
+        try (MockedStatic<AuthenticationDiagnostics> diags =
+                mockStatic(AuthenticationDiagnostics.class)) {
+            extension.init();
+            ArgumentCaptor<AuthenticationDiagnostics.MessageAccessedConsumer> added =
+                    ArgumentCaptor.forClass(
+                            AuthenticationDiagnostics.MessageAccessedConsumer.class);
+            diags.verify(
+                    () -> AuthenticationDiagnostics.addMessageAccessedConsumer(added.capture()));
+
+            // When
+            extension.unload();
+
+            // Then
+            diags.verify(
+                    () -> AuthenticationDiagnostics.addMessageAccessedConsumer(any()), times(1));
+            diags.verify(
+                    () ->
+                            AuthenticationDiagnostics.removeMessageAccessedConsumer(
+                                    added.getValue()));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "AUTO_DETECT, false, Verification URL not identified",
+        "POLL_URL, true, Verification URL identified",
+        "EACH_RESP, true, Verification method identified",
+        "EACH_REQ, true, Verification method identified",
+        "EACH_REQ_RESP, true, Verification method identified"
+    })
+    void shouldAddVerifSummaryItemForStrategy(
+            AuthCheckingStrategy strategy, boolean passed, String description) {
+        // Given
+        AuthReportData ard = new AuthReportData();
+
+        // When
+        ExtensionAuthhelperReport.addVerifSummaryItem(ard, strategy);
+
+        // Then
+        SummaryItem item = summaryItem(ard, "verif");
+        assertThat(item.passed(), is(equalTo(passed)));
+        assertThat(item.description(), is(equalTo(description)));
+    }
+
+    @Test
+    void shouldPassAuthWithSessionStatusWithOnlyLoggedInAndUnknownRequests() {
+        // Given
+        AuthReportData ard = new AuthReportData();
+
+        // When
+        ExtensionAuthhelperReport.AuthReportDataHandler.addSessionStatus(
+                ard, new SessionStatus.Counts(4, 0, 2), true, true, false);
+
+        // Then
+        assertThat(summaryItem(ard, "auth").passed(), is(equalTo(true)));
+        assertThat(summaryItem(ard, "requests_loggedin").value(), is(equalTo(4L)));
+        assertThat(summaryItem(ard, "requests_loggedout").value(), is(equalTo(0L)));
+        assertThat(summaryItem(ard, "requests_unknown").value(), is(equalTo(2L)));
+        assertThat(ard.hasFailureDetails(), is(equalTo(false)));
+    }
+
+    @Test
+    void shouldFailAuthWithSessionStatusWithLoggedOutRequests() {
+        // Given
+        AuthReportData ard = new AuthReportData();
+
+        // When
+        ExtensionAuthhelperReport.AuthReportDataHandler.addSessionStatus(
+                ard, new SessionStatus.Counts(4, 1, 0), true, true, false);
+
+        // Then
+        assertThat(summaryItem(ard, "auth").passed(), is(equalTo(false)));
+        assertThat(summaryItem(ard, "requests_loggedout").value(), is(equalTo(1L)));
+        assertThat(ard.getFailureDetails(), contains(FailureDetail.REQUESTS_LOGGED_OUT));
+    }
+
+    @Test
+    void shouldFailAuthWithSessionStatusWithoutLoggedInRequests() {
+        // Given
+        AuthReportData ard = new AuthReportData();
+
+        // When
+        ExtensionAuthhelperReport.AuthReportDataHandler.addSessionStatus(
+                ard, new SessionStatus.Counts(0, 0, 3), true, true, false);
+
+        // Then
+        assertThat(summaryItem(ard, "auth").passed(), is(equalTo(false)));
+        assertThat(ard.getFailureDetails(), contains(FailureDetail.NO_AUTHENTICATED_REQUESTS));
+    }
+
+    @Test
+    void shouldFailAuthWithSessionStatusWithOtherFailures() {
+        // Given
+        AuthReportData ard = new AuthReportData();
+
+        // When
+        ExtensionAuthhelperReport.AuthReportDataHandler.addSessionStatus(
+                ard, new SessionStatus.Counts(4, 0, 0), false, false, true);
+
+        // Then
+        assertThat(summaryItem(ard, "auth").passed(), is(equalTo(false)));
+        assertThat(
+                ard.getFailureDetails(),
+                contains(
+                        FailureDetail.SESSION_MGMT,
+                        FailureDetail.VERIF_IDENT,
+                        FailureDetail.AF_PLAN_ERRORS));
+    }
+
+    private static SummaryItem summaryItem(AuthReportData ard, String key) {
+        return ard.getSummaryItems().stream()
+                .filter(i -> i.key().equals("auth.summary." + key))
+                .findFirst()
+                .orElseThrow();
     }
 
     @Test
@@ -968,6 +1097,79 @@ class ExtensionAuthhelperReportUnitTest extends TestUtils {
         assertThat(
                 ard.getSummaryItems().get(1).description(),
                 is(equalTo("Communication or network failures")));
+    }
+
+    @Test
+    void shouldReportAuthWithManualAuthWithSessionStatus() {
+        // Given / When
+        AuthReportData ard = handleManualAuthSessionStatusReport(null);
+
+        // Then
+        assertThat(ard.isValidReport(), is(equalTo(true)));
+        assertThat(summaryItem(ard, "auth").passed(), is(equalTo(false)));
+        assertThat(summaryItem(ard, "requests_loggedin").value(), is(equalTo(0L)));
+        assertThat(summaryItem(ard, "session").passed(), is(equalTo(true)));
+        assertThat(
+                summaryItem(ard, "verif").description(),
+                is(equalTo("Verification method identified")));
+        assertThat(ard.getFailureDetails(), contains(FailureDetail.NO_AUTHENTICATED_REQUESTS));
+    }
+
+    @Test
+    void shouldReportAfPlanErrorsWithManualAuthWithSessionStatus() {
+        // Given
+        AutomationProgress afProg = new AutomationProgress();
+        afProg.error("It's all gone horribly wrong");
+
+        // When
+        AuthReportData ard = handleManualAuthSessionStatusReport(afProg);
+
+        // Then
+        assertThat(summaryItem(ard, "auth").passed(), is(equalTo(false)));
+        assertThat(ard.getAfPlanErrors(), hasItem("It's all gone horribly wrong"));
+        assertThat(
+                ard.getFailureDetails(),
+                contains(FailureDetail.AF_PLAN_ERRORS, FailureDetail.NO_AUTHENTICATED_REQUESTS));
+    }
+
+    private static AuthReportData handleManualAuthSessionStatusReport(AutomationProgress afProg) {
+        String site = "https://www.example.com";
+        ExtensionAuthhelperReport.AuthReportDataHandler dataHandler =
+                new ExtensionAuthhelperReport.AuthReportDataHandler();
+        ReportData reportData = new ReportData("auth-report-test");
+        if (afProg != null) {
+            reportData.addReportObjects("automation.progress", afProg);
+        }
+        Context context = mock(Context.class);
+
+        ManualAuthenticationMethod authMethod =
+                new ManualAuthenticationMethodType().createAuthenticationMethod(0);
+        authMethod.setAuthCheckingStrategy(AuthCheckingStrategy.EACH_RESP);
+        given(context.getAuthenticationMethod()).willReturn(authMethod);
+        given(context.getName()).willReturn("api-auth");
+        given(context.getIncludeInContextRegexs()).willReturn(List.of(site + ".*"));
+        given(context.getExcludeFromContextRegexs()).willReturn(List.of());
+        given(context.getDataDrivenNodes()).willReturn(List.of());
+
+        reportData.setContexts(List.of(context));
+
+        ExtensionLoader extensionLoader =
+                mock(ExtensionLoader.class, withSettings().strictness(Strictness.LENIENT));
+        ExtensionStats extStats =
+                mock(ExtensionStats.class, withSettings().strictness(Strictness.LENIENT));
+        given(extensionLoader.getExtension(ExtensionStats.class)).willReturn(extStats);
+        given(extStats.getInMemoryStats()).willReturn(new InMemoryStats());
+
+        Control.initSingletonForTesting(Model.getSingleton(), extensionLoader);
+        AuthenticationDiagnostics.setSessionStatusHook(
+                c -> "api-auth".equals(c) ? Instant.now() : null);
+
+        try {
+            dataHandler.handle(reportData);
+        } finally {
+            AuthenticationDiagnostics.setSessionStatusHook(null);
+        }
+        return (AuthReportData) reportData.getReportObject("authdata");
     }
 
     @Test
