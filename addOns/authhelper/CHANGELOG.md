@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - Report failed authentication verification, including the verification request, in the diagnostics and the Authentication Report.
 - Include the matching context and the logged in/out indicator matches for each message in the diagnostics of the Authentication Report.
+- The `session_status` type of the `diagnostics` job, which records the whole plan and gives the authentication status of the Authentication Report from whether the requests made (or the polls, with poll verification) were authenticated, instead of from the logins.
 
 ### Changed
 - Log when authenticating in existing browsers in Browser and Client Script Based Authentication.
@@ -16,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Report the pass count failure detail in the Authentication Report for browser based authentication, instead of for the other methods.
 - Client Script Authentication did not use the credentials to identify the authentication request, so in multi-step logins the first step could be used instead.
 - Browser and Client Script Based Authentication could not verify logins whose authentication request redirects, when verifying the responses.
+- The messages of imported diagnostics were all shown as proxied, the authentication and manual requests are now shown as such.
 
 ## [0.44.0] - 2026-11-03
 ### Added

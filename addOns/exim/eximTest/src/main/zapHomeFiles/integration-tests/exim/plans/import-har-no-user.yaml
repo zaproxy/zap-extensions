@@ -1,6 +1,6 @@
 ---
-# Imports the HAR file of the simple auth test app without a user, then checks that none of the
-# requests to the endpoint(s) were authorised.
+# Imports the HAR file of the simple auth test app (3 requests) without a user, then checks that none of the
+# requests to the endpoint were authorised.
 env:
   contexts:
   - name: "exim-simple-auth"
@@ -58,5 +58,5 @@ jobs:
     requestHeaderRegex: ""
     requestBodyRegex: ""
     responseHeaderRegex: "200 OK"
-    responseBodyRegex: '\Q{"authorised":0,"unauthorised":\E[1-9]\d*\Q}\E'
+    responseBodyRegex: '\Q{"authorised":0,"unauthorised":3}\E'
     onFail: "error"

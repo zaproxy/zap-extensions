@@ -24,12 +24,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Random pages (/rnd/simple) for testing spider scalability — configurable number of pages and links per page, generated on the fly.
 - Allow other add-ons to plug their own test apps into the dev server (`ExtensionDev.getTestServer()`, `TestProxyServer.addDirectory` / `removeDirectory`).
 - Allow test apps to stream responses, for example ones which trickle in or never finish, with a reusable `StreamPage`.
-- Reusable pages and directory for token based test apps (`JsonTokenLoginPage`, `TokenVerificationPage`, `TokenProtectedPage`, `TokenAccessCountsPage`, `TokenAuthDirectory`), used by the OpenAPI simple auth app and the test apps of other add-ons.
+- Reusable pages and directory for token based test apps (`JsonTokenLoginPage`, `TokenVerificationPage`, `TokenProtectedPage`, `TokenAccessCountsPage`, `TokenAuthDirectory`), used by the OpenAPI simple auth app and the test apps of other add-ons. The `TokenAuthDirectory` has a config page (`TokenAuthConfigPage`) to reject all of the tokens after a number of authorised requests.
 - Serve `.wsdl`, `.xml`, and `.graphql` static files with the appropriate content type.
 
 ### Changed
 - Update minimum ZAP version to 2.17.0.
 - The static files of the test apps are now in `<ZAP home>/addOnData/dev/server` instead of `<ZAP home>/dev-add-on`.
+- The OpenAPI simple auth app (`/api/openapi/simple-auth`) is a `TokenAuthDirectory`, with the access counts and config pages, and its definition has 3 operations (`GET`, `POST` and `PUT`).
 
 ## [0.10.0] - 2025-05-15
 ### Added

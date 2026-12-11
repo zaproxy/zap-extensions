@@ -5,6 +5,7 @@
 	xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
 	xmlns:tns="http://localhost:9091/soap/simple-auth/"
 	xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+	<!-- A service with three operations, one request each, the service is only accessible when authenticated. -->
 	<types>
 		<xsd:schema targetNamespace="http://localhost:9091/soap/simple-auth/" elementFormDefault="qualified">
 			<xsd:element name="TestRequest">
@@ -30,15 +31,41 @@
 		<part name="parameters" element="tns:TestResponse"/>
 	</message>
 	<portType name="TestPortType">
-		<operation name="Test">
+		<operation name="Test1">
+			<input message="tns:TestRequest"/>
+			<output message="tns:TestResponse"/>
+		</operation>
+		<operation name="Test2">
+			<input message="tns:TestRequest"/>
+			<output message="tns:TestResponse"/>
+		</operation>
+		<operation name="Test3">
 			<input message="tns:TestRequest"/>
 			<output message="tns:TestResponse"/>
 		</operation>
 	</portType>
 	<binding name="TestBinding" type="tns:TestPortType">
 		<soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
-		<operation name="Test">
-			<soap:operation soapAction="http://localhost:9091/soap/simple-auth/Test"/>
+		<operation name="Test1">
+			<soap:operation soapAction="http://localhost:9091/soap/simple-auth/Test1"/>
+			<input>
+				<soap:body use="literal"/>
+			</input>
+			<output>
+				<soap:body use="literal"/>
+			</output>
+		</operation>
+		<operation name="Test2">
+			<soap:operation soapAction="http://localhost:9091/soap/simple-auth/Test2"/>
+			<input>
+				<soap:body use="literal"/>
+			</input>
+			<output>
+				<soap:body use="literal"/>
+			</output>
+		</operation>
+		<operation name="Test3">
+			<soap:operation soapAction="http://localhost:9091/soap/simple-auth/Test3"/>
 			<input>
 				<soap:body use="literal"/>
 			</input>

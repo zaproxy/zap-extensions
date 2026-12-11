@@ -3,7 +3,7 @@
 # is on a different host to the target.
 # Needs ZAP to be run in dev mode, which provides the mock OAuth2 server.
 # The report is written next to the plan, the check script finds it from the running plan.
-# The expectations of the check script (auth-report-check.js) are in the vars.
+# The expectations of the shared check script (auth-report-check, added by this add-on) are in the vars.
 env:
   contexts:
     - name: "oauth2-report-pass"
@@ -61,14 +61,6 @@ jobs:
     parameters:
       template: "auth-report-json"
       reportFile: "oauth2-report-pass"
-  - type: "script"
-    name: "add check"
-    parameters:
-      action: "add"
-      type: "standalone"
-      engine: "ECMAScript : Graal.js"
-      name: "auth-report-check"
-      file: "auth-report-check.js"
   - type: "script"
     name: "check auth report"
     parameters:

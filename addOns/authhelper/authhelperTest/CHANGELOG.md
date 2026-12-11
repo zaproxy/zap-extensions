@@ -3,6 +3,16 @@ All notable changes to this add-on will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## Unreleased
+### Added
+- The script which checks the authentication reports is added to ZAP as `auth-report-check`, so plans of other test add-ons can run it by name.
+- The script can check the exact sequence of the messages in the diagnostics (`checkMessages`).
+- The script can check the exact values of summary items (`checkValues`), for example the requests counted by the `session_status` diagnostics type.
+
+### Changed
+- The authentication report plans run the shared script instead of adding it from a file.
+- The header authentication report plans use manual authentication, with every response verified, and the `session_status` diagnostics type, so the report has the auth status.
+
 ## 2026-12-09
 ### Added
 - A login test app for the authentication report tests (`/auth/auth-report`).

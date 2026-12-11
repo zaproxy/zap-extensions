@@ -1,0 +1,104 @@
+---
+# Imports the SOAP WSDL of the simple auth test app (3 requests) with the user,
+# recording the diagnostics with the session_status type, so the auth status comes from
+# the responses of the requests made (verified with every response),
+# with the test app configured to reject all of the tokens after 2 authorised requests (a revoked session which logging
+# in again does not fix), then checks the authentication report shows the authorised requests, the attempt to log in
+# again, the request which was rejected, and that the auth failed.
+# The rejected request is sent twice, as the core logs in again and sends it again when it is not authenticated, only
+# the second response is in the diagnostics, so the access counts show 2 unauthorised requests.
+# Needs ZAP to be run in dev mode, with the Dev add-on's test server running (http://localhost:9091).
+# The report is written next to the plan, the shared check script (auth-report-check, added by the Authentication
+# Helper test add-on) finds it from the running plan, its expectations are in the vars.
+# The context and user have their own names, as plans run in the same ZAP instance can otherwise get those of a previous plan.
+env:
+  contexts:
+    - name: "soap-diags-fail-after-2"
+      urls:
+        - "http://localhost:9091/soap/simple-auth/"
+      includePaths:
+        - "http://localhost:9091/soap/simple-auth/.*"
+      authentication:
+        method: "json"
+        parameters:
+          loginPageUrl: "http://localhost:9091/soap/simple-auth/"
+          loginRequestUrl: "http://localhost:9091/soap/simple-auth/login"
+          loginRequestBody: '{"user":"{%username%}","password":"{%password%}"}'
+        verification:
+          method: "response"
+          loggedInRegex: '\Q 200 OK\E'
+          loggedOutRegex: '\Q 403 Forbidden\E'
+      sessionManagement:
+        method: "headers"
+        parameters:
+          Authorization: "{%json:accesstoken%}"
+      users:
+        - name: "test-soap-diags-fail-after-2"
+          credentials:
+            username: "test@test.com"
+            password: "password123"
+  parameters:
+    failOnError: true
+    failOnWarning: true
+    continueOnFailure: false
+    progressToStdout: true
+  vars:
+    checkSite: "http://localhost:9091"
+    checkDomain: "http://localhost:9091"
+    checkMethod: "Diagnostics"
+    checkSteps: "Diagnostics Recording"
+    checkAuth: "false"
+    checkItems: "session, verif"
+    checkStats: "stats.auth.success@http://localhost:9091, stats.auth.state.loggedout@http://localhost:9091"
+    checkAfEnv: "method: json, name: test-soap-diags-fail-after-2"
+    checkMessages: "GET http://localhost:9091/soap/simple-auth/=200-auth@5, POST http://localhost:9091/soap/simple-auth/login=200-auth@5, GET http://localhost:9091/soap/simple-auth/service.wsdl=200+auth@6, POST http://localhost:9091/soap/simple-auth/service=200+auth@6, POST http://localhost:9091/soap/simple-auth/service=200+auth@6, GET http://localhost:9091/soap/simple-auth/=200-auth@5, POST http://localhost:9091/soap/simple-auth/login=200-auth@5, POST http://localhost:9091/soap/simple-auth/service=403+auth@6, GET http://localhost:9091/soap/simple-auth/counts=200-auth@6"
+    checkReasons: "auth.failure.requests_logged_out"
+    checkValues: "requests_loggedin=4, requests_loggedout=1, requests_unknown=0"
+jobs:
+  - type: "requestor"
+    name: "reject the tokens after 2 authorised requests"
+    requests:
+      - url: "http://localhost:9091/soap/simple-auth/config"
+        method: "POST"
+        data: "failAfter=2"
+        headers:
+          - "Content-Type: application/x-www-form-urlencoded"
+  - type: "diagnostics"
+    name: "record diagnostics"
+    parameters:
+      enabled: true
+      type: "session_status"
+  - type: "soap"
+    name: "soap"
+    parameters:
+      wsdlUrl: "http://localhost:9091/soap/simple-auth/service.wsdl"
+      maxMessages: 3
+      user: "test-soap-diags-fail-after-2"
+  - type: "requestor"
+    name: "access counts"
+    requests:
+      - url: "http://localhost:9091/soap/simple-auth/counts"
+        method: "GET"
+        responseCode: 200
+    tests:
+      - name: "access counts"
+        type: "url"
+        url: "http://localhost:9091/soap/simple-auth/counts"
+        operator: "and"
+        requestHeaderRegex: ""
+        requestBodyRegex: ""
+        responseHeaderRegex: "200 OK"
+        responseBodyRegex: '\Q{"authorised":2,"unauthorised":2}\E'
+        onFail: "error"
+  - type: "report"
+    name: "auth report"
+    parameters:
+      template: "auth-report-json"
+      reportFile: "soap-diags-fail-after-2"
+  - type: "script"
+    name: "check auth report"
+    parameters:
+      action: "run"
+      type: "standalone"
+      name: "auth-report-check"
+      failureLevel: "error"

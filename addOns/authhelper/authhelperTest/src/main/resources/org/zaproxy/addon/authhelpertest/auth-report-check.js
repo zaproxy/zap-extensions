@@ -1,4 +1,5 @@
-// Checks the auth report written by an auth report plan, shared by those plans.
+// Checks the auth report written by a plan, shared by the plans of the authhelperTest add-on and other
+// test add-ons, which add it to ZAP as the standalone script "auth-report-check", run by name.
 // The report is written next to the plan, with the same name, which is found from the running plan
 // whose script job is running, so other plans running at the same time are ignored.
 // The expectations are read from the plan's vars, all optional, lists are comma separated:
@@ -6,6 +7,7 @@
 //   checkAuth         - "true" or "false", the expected auth summary item, if not set there must be none.
 //   checkItems        - other summary items which must be present and have passed.
 //   checkValueItems   - summary items which must be present and have a value greater than zero.
+//   checkValues       - "<summary item>=<value>", each summary item must be present and have exactly the value.
 //   checkReasons      - failure reasons which must be present, there must be none if the auth passed.
 //   checkAfEnv        - strings which the AF env must contain, it must always contain the context name.
 //   checkStats        - stats which must be greater than zero, "key" for global or "key@site" for site stats.
@@ -17,11 +19,16 @@
 //   checkResponses    - "<request line prefix>=<status code>", each must be in a message of the diagnostics.
 //   checkIndicators   - "<request line prefix>=<logged in match>|<logged out match>", each must be in a message of the
 //                       diagnostics, in the plan's context, with those matches ("true", "false" or "null").
+//   checkMessages     - the exact messages of the diagnostics to checkSite (or all if not set), in order,
+//                       each "<method> <url>=<status code>[+auth|-auth][@<initiator>]", where +auth/-auth
+//                       is whether the request has the Authorization header, both optional.
 //   checkScript       - a string which the script of the diagnostics must contain.
 //   checkScreenshots  - "true" if a step of the diagnostics must have a screenshot.
 // The diagnostics checked are the last ones of the plan's context.
 var Files = Java.type("java.nio.file.Files");
 var File = Java.type("java.io.File");
+// A checkMessages entry, and the description of a message.
+var MESSAGE_ENTRY = /^(\S+ \S+=\d+)([+-]auth)?(?:@(\d+))?$/;
 
 var plan = null;
 control
@@ -109,6 +116,20 @@ getList("checkValueItems").forEach(function (key) {
     errors.push("Missing summary item " + key);
   } else if (!(item.value > 0)) {
     errors.push("Summary item " + key + " value=" + item.value);
+  }
+});
+
+getList("checkValues").forEach(function (entry) {
+  var sep = entry.lastIndexOf("=");
+  var key = entry.substring(0, sep);
+  var expected = entry.substring(sep + 1);
+  var item = findSummaryItem(key);
+  if (!item) {
+    errors.push("Missing summary item " + key);
+  } else if (String(item.value) !== expected) {
+    errors.push(
+      "Summary item " + key + " value=" + item.value + ", expected " + expected,
+    );
   }
 });
 
@@ -231,18 +252,15 @@ if (method !== "") {
         return;
       }
       var prefix = check.substring(0, sep);
-      var status = " " + check.substring(sep + 1);
+      var status = check.substring(sep + 1);
       var found = requests.some(function (r) {
-        return (
-          r.requestHeader.indexOf(prefix) === 0 &&
-          r.responseHeader.split("\r\n")[0].indexOf(status) !== -1
-        );
+        return r.requestHeader.indexOf(prefix) === 0 && getStatus(r) === status;
       });
       if (!found) {
         errors.push(
           "No diagnostics request starting with: " +
             prefix +
-            " with response status" +
+            " with response status " +
             status,
         );
       }
@@ -276,6 +294,8 @@ if (method !== "") {
       }
     });
 
+    checkMessages(requests);
+
     if (getVar("checkScreenshots") === "true") {
       var screenshots = steps.some(function (s) {
         return s.screenshot;
@@ -284,6 +304,75 @@ if (method !== "") {
         errors.push("No diagnostics screenshots");
       }
     }
+  }
+}
+
+// The status code of the response of the given diagnostics message.
+function getStatus(msg) {
+  return msg.responseHeader.split("\r\n")[0].split(" ")[1];
+}
+
+// Describes the given diagnostics message in the format of the checkMessages entries.
+function describeMessage(msg) {
+  var requestLine = msg.requestHeader.split("\r\n")[0].split(" ");
+  var auth = /\r\nAuthorization:/i.test(msg.requestHeader) ? "+auth" : "-auth";
+  return (
+    requestLine[0] +
+    " " +
+    requestLine[1] +
+    "=" +
+    getStatus(msg) +
+    auth +
+    "@" +
+    msg.initiator
+  );
+}
+
+// Tells if the description of a message matches the given checkMessages entry, whose header and
+// initiator parts are optional.
+function matchesMessage(description, entry) {
+  var expected = MESSAGE_ENTRY.exec(entry);
+  var actual = MESSAGE_ENTRY.exec(description);
+  return (
+    expected[1] === actual[1] &&
+    (expected[2] === undefined || expected[2] === actual[2]) &&
+    (expected[3] === undefined || expected[3] === actual[3])
+  );
+}
+
+function checkMessages(messages) {
+  var expected = getList("checkMessages");
+  if (expected.length === 0) {
+    return;
+  }
+  var invalid = expected.filter(function (entry) {
+    return !MESSAGE_ENTRY.test(entry);
+  });
+  if (invalid.length > 0) {
+    errors.push("Invalid checkMessages entries: " + invalid.join(", "));
+    return;
+  }
+  var site = getVar("checkSite");
+  var actual = messages
+    .filter(function (m) {
+      return (
+        site === "" || m.requestHeader.split(" ")[1].indexOf(site + "/") === 0
+      );
+    })
+    .map(describeMessage);
+  var matches =
+    actual.length === expected.length &&
+    actual.every(function (description, i) {
+      return matchesMessage(description, expected[i]);
+    });
+  if (!matches) {
+    errors.push(
+      "Unexpected diagnostics messages, expected [" +
+        expected.join(", ") +
+        "] got [" +
+        actual.join(", ") +
+        "]",
+    );
   }
 }
 

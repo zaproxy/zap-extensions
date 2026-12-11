@@ -53,13 +53,16 @@ public class DiagnosticsJobDialog extends StandardFieldsDialog {
         this.addTextField(NAME_PARAM, this.job.getData().getName());
         this.addCheckBoxField(ENABLED_PARAM, this.job.getParameters().isEnabled());
 
-        typeModel = new DefaultComboBoxModel<>(Mode.values());
+        // The failure retention types need the core support, the session status type does not.
+        typeModel =
+                new DefaultComboBoxModel<>(
+                        AuthDiagnosticsPolicy.isSupported()
+                                ? Mode.values()
+                                : new Mode[] {Mode.SESSION_STATUS});
         typeModel.insertElementAt(null, 0);
         typeModel.setSelectedItem(this.job.getParameters().getType());
 
-        if (AuthDiagnosticsPolicy.isSupported()) {
-            addTypeFields();
-        }
+        addTypeFields();
 
         this.addPadding();
     }
@@ -108,10 +111,8 @@ public class DiagnosticsJobDialog extends StandardFieldsDialog {
     public void save() {
         this.job.getData().setName(this.getStringValue(NAME_PARAM));
         this.job.getParameters().setEnabled(this.getBoolValue(ENABLED_PARAM));
-        if (AuthDiagnosticsPolicy.isSupported()) {
-            this.job.getParameters().setType((Mode) typeModel.getSelectedItem());
-            this.job.getParameters().setCount(this.getIntValue(COUNT_PARAM));
-        }
+        this.job.getParameters().setType((Mode) typeModel.getSelectedItem());
+        this.job.getParameters().setCount(this.getIntValue(COUNT_PARAM));
         this.job.resetAndSetChanged();
     }
 

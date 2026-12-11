@@ -60,9 +60,11 @@ with the verification step and its request, and the step before it). The report 
 
 These check that the generated `auth-report-json` report has the key information needed to debug authentication
 problems, for each authentication method, when it works (`-pass`) and when it fails (`-fail`, wrong password or token).
-They are all checked by the same Graal.js script, `auth-report-check.js`, whose expectations are in the vars of each plan
-(see the script for the vars): the summary items, the failure reasons, the AF plan errors and env, the statistics,
-the domains accessed and the diagnostics (method, user, script, steps, the login and verification requests, the context and logged in/out indicator matches of the messages, and screenshots).
+They are all checked by the same Graal.js script, `auth-report-check` (see [Shared check script](#shared-check-script)),
+whose expectations are in the vars of each plan (see the script for the vars): the summary items, the failure reasons,
+the AF plan errors and env, the statistics, the domains accessed and the diagnostics (method, user, script, steps, the
+login and verification requests, the exact sequence of messages, the context and logged in/out indicator matches of the
+messages, and screenshots).
 The report is written next to the plan, and the script finds it from the running plan, so the plans can be run from anywhere:
 
     zap.sh -dev -cmd -autorun <path to>/browser-report-pass.yaml
@@ -72,11 +74,33 @@ The report is written next to the plan, and the script finds it from the running
 | `browser-report-pass/fail.yaml` | Browser based | Firefox | `diagnostics: true` |
 | `client-report-pass/fail.yaml` | Client script (`auth-report-client.zst`) | Firefox | `diagnostics: true` |
 | `script-report-pass/fail.yaml` | Script (`auth-report-script.js`, Graal.js) | | `diagnostics` job |
-| `header-report-pass/fail.yaml` | Header (a replacer rule adding the `Authorization` header) | | `diagnostics` job |
+| `header-report-pass/fail.yaml` | Manual, with a replacer rule adding the `Authorization` header | | `diagnostics` job, `session_status` type |
 | `oauth2-report-pass/fail.yaml` | OAuth2, with the mock server of the Dev add-on | | `diagnostics: true` |
 
 All but the OAuth2 ones use the `auth-report` test app. The script authentication method does not record diagnostics
 itself, so those plans use the `diagnostics` job to record the whole plan. They use `response` verification, as the
 core polls before the session is set, so with `poll` verification the poll would not have the `Authorization` header.
-The report does not assess header based authentication yet, it has no `auth` summary item or statistics for it, so the
-header plans check the connection summary items and the response status of the request in the recorded diagnostics.
+The header plans have no login, so the context has the manual method with every response verified (`200 OK` logged
+in, `401 Unauthorized` logged out) and the diagnostics job has the `session_status` type, as the report only assesses
+manual authentication with it. The `auth` summary item comes from the requests made, sent without a user, with the
+static token (`zap-auth-report-static-token`, 2 logged in) or a wrong one (2 logged out, and the auth fails).
+
+## Shared check script
+
+This add-on adds the standalone Graal.js script `auth-report-check` to ZAP when it is installed (it is not saved in the
+configuration), so plans of this and other test add-ons can check an `auth-report-json` report by running it by name,
+with no need to add it from a file:
+
+```yaml
+  - type: "script"
+    name: "check auth report"
+    parameters:
+      action: "run"
+      type: "standalone"
+      name: "auth-report-check"
+      failureLevel: "error"
+```
+
+The report must be written next to the plan, with the same name as the plan (`reportFile`), and the expectations are
+the plan's vars, documented at the start of the script, `src/main/resources/org/zaproxy/addon/authhelpertest/auth-report-check.js`.
+Test add-ons which use it need to depend on this add-on.

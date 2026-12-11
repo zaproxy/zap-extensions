@@ -3,7 +3,7 @@
 # The script authentication method does not record diagnostics itself, so the diagnostics job records the whole plan.
 # Needs ZAP to be run in dev mode, with the Dev add-on's test server running (http://localhost:9091).
 # The report is written next to the plan, the check script finds it from the running plan.
-# The expectations of the check script (auth-report-check.js) are in the vars.
+# The expectations of the shared check script (auth-report-check, added by this add-on) are in the vars.
 env:
   contexts:
     - name: "script-report-fail"
@@ -66,14 +66,6 @@ jobs:
     parameters:
       template: "auth-report-json"
       reportFile: "script-report-fail"
-  - type: "script"
-    name: "add check"
-    parameters:
-      action: "add"
-      type: "standalone"
-      engine: "ECMAScript : Graal.js"
-      name: "auth-report-check"
-      file: "auth-report-check.js"
   - type: "script"
     name: "check auth report"
     parameters:

@@ -62,6 +62,7 @@ import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.view.View;
 import org.zaproxy.addon.authhelper.AuthhelperParam;
 import org.zaproxy.addon.authhelper.ExtensionAuthhelper;
+import org.zaproxy.addon.authhelper.internal.InitiatorHistoryType;
 import org.zaproxy.addon.authhelper.internal.db.Diagnostic;
 import org.zaproxy.addon.authhelper.internal.db.DiagnosticBrowserStorageItem;
 import org.zaproxy.addon.authhelper.internal.db.DiagnosticMessage;
@@ -564,13 +565,13 @@ public class AllDiagnosticsPanel extends AbstractPanel {
                 }
                 message.setResponseFromTargetHost(true);
 
+                Integer initiator = (Integer) messageData.get("initiator");
                 HistoryReference ref =
                         new HistoryReference(
                                 Model.getSingleton().getSession(),
-                                HistoryReference.TYPE_PROXIED,
+                                InitiatorHistoryType.getHistoryType(initiator),
                                 message);
 
-                Integer initiator = (Integer) messageData.get("initiator");
                 ref.setTags(
                         List.of(
                                 Constant.messages.getString(
