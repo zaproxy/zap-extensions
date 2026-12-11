@@ -62,7 +62,7 @@ These check that the generated `auth-report-json` report has the key information
 problems, for each authentication method, when it works (`-pass`) and when it fails (`-fail`, wrong password or token).
 They are all checked by the same Graal.js script, `auth-report-check.js`, whose expectations are in the vars of each plan
 (see the script for the vars): the summary items, the failure reasons, the AF plan errors and env, the statistics,
-the domains accessed and the diagnostics (method, user, script, steps, the login and verification requests, and screenshots).
+the domains accessed and the diagnostics (method, user, script, steps, the login and verification requests, the context and logged in/out indicator matches of the messages, and screenshots).
 The report is written next to the plan, and the script finds it from the running plan, so the plans can be run from anywhere:
 
     zap.sh -dev -cmd -autorun <path to>/browser-report-pass.yaml

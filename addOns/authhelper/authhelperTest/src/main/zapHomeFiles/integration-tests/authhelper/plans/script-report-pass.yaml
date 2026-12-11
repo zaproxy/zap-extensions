@@ -47,6 +47,7 @@ env:
     checkSteps: "Diagnostics Recording"
     checkRequests: "POST http://localhost:9091/auth/auth-report/login"
     checkResponses: "GET http://localhost:9091/auth/auth-report/data=200"
+    checkIndicators: "GET http://localhost:9091/auth/auth-report/data=true|false"
 jobs:
   - type: "diagnostics"
     name: "record diagnostics"

@@ -51,6 +51,7 @@ env:
     checkUser: "test-user-browser-report-fail"
     checkSteps: "URL Accessed, Auto Fill Username, Auto Fill Password, Auto Return, Click Button, Finished Steps, Authentication With Primary Message, Authentication Session Update, Unauthenticated Message"
     checkRequests: "POST http://localhost:9091/auth/auth-report/login"
+    checkIndicators: "GET http://localhost:9091/auth/auth-report/user=null|null"
     checkScreenshots: "true"
 jobs:
   - type: "requestor"
