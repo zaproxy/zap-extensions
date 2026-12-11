@@ -318,11 +318,14 @@
 </pre>
 
 	<H4>HTTP Messages for Diagnostics</H4>
-	When this section is enabled the step can, optionally, include HTTP messages that were sent during the step. Each message contains the request/response headers and bodies.
+	When this section is enabled the step can, optionally, include HTTP messages that were sent during the step. Each message contains the request/response headers and bodies, the name of the first context the message's URL matches, and whether the message matches that context's logged in and logged out indicators, tested as the context's verification strategy does (the request, the response, or both). The context and match fields are <code>null</code> when they could not be evaluated (no matching context, the indicator is not set, the verification is by polling or auto-detect, or the response is needed but missing).
 <pre>
 	"messages": [
 		{
 			"created": "0000-00-00T00:00:00.000000Z",
+			"context": "Context 1",
+			"loggedInMatch": true,
+			"loggedOutMatch": false,
 			"requestHeader": "GET http://example.com/login HTTP/1.1",
 			"requestBody": "",
 			"responseHeader": "HTTP/1.1 200 OK",

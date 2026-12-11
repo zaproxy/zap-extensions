@@ -15,6 +15,8 @@
 //   checkSteps        - the exact steps of the diagnostics, in order, required if checkMethod is set.
 //   checkRequests     - request line prefixes, each must be in a message of the diagnostics.
 //   checkResponses    - "<request line prefix>=<status code>", each must be in a message of the diagnostics.
+//   checkIndicators   - "<request line prefix>=<logged in match>|<logged out match>", each must be in a message of the
+//                       diagnostics, in the plan's context, with those matches ("true", "false" or "null").
 //   checkScript       - a string which the script of the diagnostics must contain.
 //   checkScreenshots  - "true" if a step of the diagnostics must have a screenshot.
 // The diagnostics checked are the last ones of the plan's context.
@@ -242,6 +244,34 @@ if (method !== "") {
             prefix +
             " with response status" +
             status,
+        );
+      }
+    });
+
+    getList("checkIndicators").forEach(function (check) {
+      var sep = check.lastIndexOf("=");
+      var matches = check.substring(sep + 1).split("|");
+      if (sep === -1 || matches.length !== 2) {
+        errors.push("Invalid checkIndicators entry: " + check);
+        return;
+      }
+      var prefix = check.substring(0, sep);
+      var found = requests.some(function (r) {
+        return (
+          r.requestHeader.indexOf(prefix) === 0 &&
+          r.context === contextName &&
+          String(r.loggedInMatch) === matches[0].trim() &&
+          String(r.loggedOutMatch) === matches[1].trim()
+        );
+      });
+      if (!found) {
+        errors.push(
+          "No diagnostics request starting with: " +
+            prefix +
+            " in context " +
+            contextName +
+            " with indicator matches " +
+            matches.join("|"),
         );
       }
     });

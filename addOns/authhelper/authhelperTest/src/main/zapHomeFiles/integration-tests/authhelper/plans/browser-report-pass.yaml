@@ -51,6 +51,7 @@ env:
     checkSteps: "URL Accessed, Auto Fill Username, Auto Fill Password, Auto Return, Finished Steps, Authentication With Primary Message, Authentication Session Update, Authenticated Message"
     checkRequests: "POST http://localhost:9091/auth/auth-report/login"
     checkResponses: "GET http://localhost:9091/auth/auth-report/user=200"
+    checkIndicators: "GET http://localhost:9091/auth/auth-report/user=null|null"
     checkScreenshots: "true"
 jobs:
   - type: "requestor"
