@@ -28,7 +28,7 @@ import org.zaproxy.addon.network.server.HttpMessageHandlerContext;
 
 /**
  * A verification page of a {@link TestAuthDirectory}, which returns JSON with the user of the token
- * in the {@code Authorization} header, always with a 200 response.
+ * in the {@code Authorization} header, if the directory accepts it, always with a 200 response.
  */
 public class TokenVerificationPage extends TestPage {
 
@@ -41,7 +41,7 @@ public class TokenVerificationPage extends TestPage {
     @Override
     public void handleMessage(HttpMessageHandlerContext ctx, HttpMessage msg) {
         String token = msg.getRequestHeader().getHeader(HttpHeader.AUTHORIZATION);
-        String user = getParent().getUser(token);
+        String user = getParent().getAcceptedUser(token, false);
         LOGGER.debug("Token: {} user: {}", token, user);
 
         JSONObject response = new JSONObject();

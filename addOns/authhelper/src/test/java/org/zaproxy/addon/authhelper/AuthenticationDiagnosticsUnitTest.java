@@ -44,6 +44,7 @@ import static org.mockito.Mockito.withSettings;
 
 import java.io.IOException;
 import java.net.SocketTimeoutException;
+import java.time.Instant;
 import java.util.stream.Stream;
 import javax.jdo.PersistenceManager;
 import javax.jdo.PersistenceManagerFactory;
@@ -51,6 +52,7 @@ import javax.jdo.Transaction;
 import org.apache.commons.httpclient.URI;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -60,6 +62,8 @@ import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.OutputType;
@@ -684,5 +688,36 @@ class AuthenticationDiagnosticsUnitTest extends TestUtils {
             assertThat(history.constructed(), hasSize(1));
         }
         assertThat(msg.getResponseHeader().getStatusCode(), is(equalTo(999)));
+    }
+
+    /** The session status hook, which does not use the stubs of the outer class. */
+    @Nested
+    @MockitoSettings(strictness = Strictness.LENIENT)
+    class SessionStatusHook {
+
+        @AfterEach
+        void tearDown() {
+            AuthenticationDiagnostics.setSessionStatusHook(null);
+        }
+
+        @Test
+        void shouldNotBeSessionStatusWithoutHook() {
+            assertThat(AuthenticationDiagnostics.isSessionStatus("context"), is(equalTo(false)));
+            assertThat(AuthenticationDiagnostics.getSessionStatusStart("context"), is(nullValue()));
+        }
+
+        @Test
+        void shouldUseHookForSessionStatus() {
+            // Given
+            Instant start = Instant.now();
+            AuthenticationDiagnostics.setSessionStatusHook(c -> "context".equals(c) ? start : null);
+
+            // When / Then
+            assertThat(AuthenticationDiagnostics.isSessionStatus("context"), is(equalTo(true)));
+            assertThat(
+                    AuthenticationDiagnostics.getSessionStatusStart("context"), is(equalTo(start)));
+            assertThat(AuthenticationDiagnostics.isSessionStatus("other"), is(equalTo(false)));
+            assertThat(AuthenticationDiagnostics.getSessionStatusStart("other"), is(nullValue()));
+        }
     }
 }
