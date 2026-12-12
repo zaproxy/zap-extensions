@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
 ### Fixed
+- Improve JavaScript processing performance of the Information Disclosure - Suspicious Comments scan rule while retaining its existing comment extraction.
 - Loosely Scoped Cookie scan rule no longer fails when the response also sets an invalid cookie or a cookie with the same name and no domain.
 
 ## [80] - 2026-12-02
