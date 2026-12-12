@@ -7,3 +7,7 @@ The following files were copied from the referenced repository:
  - [`JavaScriptLexer.g4`](src/main/antlr/org/zaproxy/zap/extension/pscanrules/antlr/JavaScriptLexer.g4);
 
 The lexer is automatically generated when the code is compiled through the [`antlr` Gradle plugin](https://docs.gradle.org/current/userguide/antlr_plugin.html).
+
+### Local grammar changes
+
+The `HashBangLine` and `TemplateCloseBrace` predicates follow their distinguishing literal characters so that ANTLR can cache the default-mode DFA start state. Placing either predicate at the beginning of its alternative prevents that caching for ordinary tokens. Both predicates read lexer object state that is unchanged by speculative consumption of those characters; their checks and the associated lexer actions are retained.
