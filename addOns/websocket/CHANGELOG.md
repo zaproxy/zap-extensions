@@ -4,8 +4,15 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Added
+- Allow passive scan scripts to set the Other Info of the alerts raised, which is shown before the WebSocket message details.
+
 ### Changed
 - Added OWASP Top Ten, WSTG and policy alert tags to the passive scan scripts, and include them in the alerts raised.
+- The Base64 Disclosure, PII Disclosure and Username Hash Found passive scan scripts now report the instance specific details in the alert's Other Info instead of its Description (Issue 8940).
+
+### Fixed
+- The PII Disclosure passive scan script did not include the detected credit card type in the alert.
 
 
 ## [38] - 2026-08-07

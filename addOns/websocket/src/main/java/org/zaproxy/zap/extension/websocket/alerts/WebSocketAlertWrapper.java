@@ -144,6 +144,7 @@ public class WebSocketAlertWrapper {
         private HttpMessage handshakeMessage = null;
         private String uri = "";
         private String otherInfo = "";
+        private String messageOtherInfo = "";
         private String solution = "";
         private String reference = "";
         private String evidence = "";
@@ -215,12 +216,26 @@ public class WebSocketAlertWrapper {
 
             this.webSocketMessageDTO = webSocketMessageDTO;
             try {
-                this.otherInfo = OTHER_INFO_LABEL + webSocketMessageDTO.getReadablePayload();
+                this.messageOtherInfo =
+                        OTHER_INFO_LABEL + webSocketMessageDTO.getReadablePayload();
             } catch (InvalidUtf8Exception e) {
-                this.otherInfo =
+                this.messageOtherInfo =
                         OTHER_INFO_LABEL
                                 + Constant.messages.getString("websocket.payload.invalid_utf8");
             }
+            return this;
+        }
+
+        /**
+         * Sets instance specific details of the alert, which are included in the alert's other info
+         * before the details of the WebSocket message.
+         *
+         * @param otherInfo the instance specific details, might be {@code null}.
+         * @return this builder.
+         * @since 39
+         */
+        public WebSocketAlertBuilder setOtherInfo(String otherInfo) {
+            this.otherInfo = otherInfo != null ? otherInfo : "";
             return this;
         }
 
@@ -264,6 +279,16 @@ public class WebSocketAlertWrapper {
             return this;
         }
 
+        private String buildOtherInfo() {
+            if (otherInfo.isEmpty()) {
+                return messageOtherInfo;
+            }
+            if (messageOtherInfo.isEmpty()) {
+                return otherInfo;
+            }
+            return otherInfo + "\n\n" + messageOtherInfo;
+        }
+
         /**
          * @throws IllegalStateException If Plugin ID, Alert Source or Name have not been set.
          */
@@ -282,7 +307,7 @@ public class WebSocketAlertWrapper {
                                 .setUri(uri)
                                 .setParam(param)
                                 .setAttack(attack)
-                                .setOtherInfo(otherInfo)
+                                .setOtherInfo(buildOtherInfo())
                                 .setSolution(solution)
                                 .setReference(reference)
                                 .setEvidence(evidence)
