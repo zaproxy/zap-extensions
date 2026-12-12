@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 ### Fixed
 - Loosely Scoped Cookie scan rule no longer fails when the response also sets an invalid cookie or a cookie with the same name and no domain.
+- HTTP Server Response Header scan rule: reduce false positives for Server headers that contain digits but no version number (e.g. `AmazonS3`, `CDN77-Turbo`).
 
 ## [80] - 2026-12-02
 ### Changed

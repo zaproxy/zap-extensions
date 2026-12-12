@@ -29,6 +29,8 @@ import java.util.Map;
 import org.apache.commons.httpclient.URI;
 import org.apache.commons.httpclient.URIException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.parosproxy.paros.core.scanner.Alert;
 import org.parosproxy.paros.core.scanner.Plugin.AlertThreshold;
 import org.parosproxy.paros.network.HttpMessage;
@@ -113,6 +115,55 @@ class ServerHeaderInfoLeakScanRuleUnitTest
         // Then
         assertThat(alertsRaised.size(), equalTo(1));
         assertEquals(bareApacheHeader, alertsRaised.get(0).getEvidence());
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "nginx/1.21.6",
+                "Microsoft-IIS/10.0",
+                "openresty/1.21.4.1",
+                "Jetty(9.4.z-SNAPSHOT)"
+            })
+    void shouldRaiseVersionAlertIfResponseHasVersionInHeader(String header) throws URIException {
+        // Given
+        HttpMessage msg = createMessage();
+        msg.getResponseHeader().addHeader(SERVER, header);
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised.size(), equalTo(1));
+        assertThat(alertsRaised.get(0).getAlertRef(), is(equalTo("10036-2")));
+        assertEquals(header, alertsRaised.get(0).getEvidence());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"AmazonS3", "CDN77-Turbo", "ECS (dcb/7F5B)"})
+    void shouldNotRaiseAlertIfResponseHasDigitsButNoVersionInHeader(String header)
+            throws URIException {
+        // Given - Default threshold (MEDIUM)
+        HttpMessage msg = createMessage();
+        msg.getResponseHeader().addHeader(SERVER, header);
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised.size(), equalTo(0));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"AmazonS3", "CDN77-Turbo", "ECS (dcb/7F5B)"})
+    void shouldRaiseHeaderAlertIfThresholdLowResponseHasDigitsButNoVersionInHeader(String header)
+            throws URIException {
+        // Given
+        HttpMessage msg = createMessage();
+        msg.getResponseHeader().addHeader(SERVER, header);
+        rule.setAlertThreshold(AlertThreshold.LOW);
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised.size(), equalTo(1));
+        assertThat(alertsRaised.get(0).getAlertRef(), is(equalTo("10036-1")));
+        assertEquals(header, alertsRaised.get(0).getEvidence());
     }
 
     @Test
