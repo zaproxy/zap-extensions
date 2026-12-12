@@ -21,6 +21,7 @@ package org.zaproxy.zap.extension.openapi.network;
 
 import static fi.iki.elonen.NanoHTTPD.newFixedLengthResponse;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
@@ -31,6 +32,7 @@ import fi.iki.elonen.NanoHTTPD;
 import fi.iki.elonen.NanoHTTPD.IHTTPSession;
 import fi.iki.elonen.NanoHTTPD.Response;
 import fi.iki.elonen.NanoHTTPD.Response.Status;
+import java.net.ServerSocket;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -40,6 +42,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpSender;
 import org.zaproxy.zap.extension.openapi.AbstractServerTest;
 import org.zaproxy.zap.testutils.NanoServerHandler;
@@ -127,6 +130,109 @@ class RequestorUnitTest extends AbstractServerTest {
         assertThat(messages.get(1), is(equalTo("GET /a A")));
         assertThat(messages.get(2), is(equalTo("GET /b B")));
         assertThat(messages.get(3), is(equalTo("GET /final Final")));
+    }
+
+    @Test
+    void shouldNotifyRequestCompletedOncePerRequestRegardlessOfRedirections() {
+        // Given
+        String baseUrl = "http://localhost:" + nano.getListeningPort();
+        this.nano.addHandler(
+                new NanoServerHandler("/") {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        switch (session.getUri()) {
+                            case "/redirected":
+                                return redirect("/a", "Root");
+                            case "/a":
+                                return redirect("/final", "A");
+                            default:
+                                return newFixedLengthResponse("Final");
+                        }
+                    }
+                });
+        List<String> completed = new ArrayList<>();
+        Requestor requestor = new Requestor(HttpSender.MANUAL_REQUEST_INITIATOR);
+        requestor.addListener(
+                new RequesterListener() {
+                    @Override
+                    public void handleMessage(HttpMessage message, int initiator) {}
+
+                    @Override
+                    public void requestCompleted(HttpMessage message, int initiator) {
+                        completed.add(message.getRequestHeader().getURI().getEscapedPath());
+                    }
+                });
+        // When
+        List<String> errors =
+                requestor.run(
+                        Arrays.asList(
+                                requestModel(RequestMethod.GET, baseUrl + "/redirected"),
+                                requestModel(RequestMethod.GET, baseUrl + "/plain")));
+        // Then
+        assertThat(errors, is(empty()));
+        assertThat(completed, contains("/redirected", "/plain"));
+    }
+
+    @Test
+    void shouldNotifyRequestCompletedWhenRedirectionsNeverEnd() {
+        // Given
+        String baseUrl = "http://localhost:" + nano.getListeningPort();
+        this.nano.addHandler(
+                new NanoServerHandler("/") {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        return redirect("/loop", "Loop");
+                    }
+                });
+        List<String> completed = new ArrayList<>();
+        Requestor requestor = new Requestor(HttpSender.MANUAL_REQUEST_INITIATOR);
+        requestor.addListener(
+                new RequesterListener() {
+                    @Override
+                    public void handleMessage(HttpMessage message, int initiator) {}
+
+                    @Override
+                    public void requestCompleted(HttpMessage message, int initiator) {
+                        completed.add(message.getRequestHeader().getURI().getEscapedPath());
+                    }
+                });
+        // When
+        List<String> errors =
+                requestor.run(Arrays.asList(requestModel(RequestMethod.GET, baseUrl + "/loop")));
+        // Then
+        assertThat(errors, is(empty()));
+        assertThat(completed, contains("/loop"));
+    }
+
+    @Test
+    void shouldNotNotifyRequestCompletedWhenRequestFails() throws Exception {
+        // Given
+        int unusedPort;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            unusedPort = socket.getLocalPort();
+        }
+        List<String> completed = new ArrayList<>();
+        Requestor requestor = new Requestor(HttpSender.MANUAL_REQUEST_INITIATOR);
+        requestor.addListener(
+                new RequesterListener() {
+                    @Override
+                    public void handleMessage(HttpMessage message, int initiator) {}
+
+                    @Override
+                    public void requestCompleted(HttpMessage message, int initiator) {
+                        completed.add(message.getRequestHeader().getURI().getEscapedPath());
+                    }
+                });
+        // When
+        List<String> errors =
+                requestor.run(
+                        Arrays.asList(
+                                requestModel(
+                                        RequestMethod.GET,
+                                        "http://localhost:" + unusedPort + "/")));
+        // Then
+        assertThat(errors, hasSize(1));
+        assertThat(completed, is(empty()));
     }
 
     private static RequestModel requestModel(RequestMethod method, String url) {
