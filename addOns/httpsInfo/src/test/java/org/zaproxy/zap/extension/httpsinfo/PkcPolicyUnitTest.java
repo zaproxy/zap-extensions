@@ -134,6 +134,36 @@ class PkcPolicyUnitTest extends TestUtils {
     }
 
     @Test
+    void shouldReportNegotiatedCipherSuiteNotAllowedEvenIfNotEnumerated() {
+        // Given
+        String name = "TLS_RSA_WITH_AES_128_CBC_SHA";
+        TlsInventory inventory =
+                new TlsInventory("example.com:443", "TLSv1.2", name, List.of(), List.of(), null);
+
+        // When
+        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
+
+        // Then
+        assertThat(violations, contains("Cipher suite not allowed: " + name));
+    }
+
+    @Test
+    void shouldNotReportCertificateKeyOfUnknownSize() {
+        // Given
+        TlsInventory inventory =
+                inventory(
+                        List.of(),
+                        List.of(cert("CN=leaf", "DSA", 0, "SHA256withDSA", false)),
+                        null);
+
+        // When
+        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
+
+        // Then
+        assertThat(violations, is(empty()));
+    }
+
+    @Test
     void shouldReportCertificateKeysTooSmall() {
         // Given
         TlsInventory inventory =

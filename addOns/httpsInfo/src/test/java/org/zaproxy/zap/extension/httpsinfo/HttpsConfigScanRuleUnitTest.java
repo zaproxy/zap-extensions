@@ -22,6 +22,8 @@ package org.zaproxy.zap.extension.httpsinfo;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.emptyOrNullString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -34,6 +36,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.net.HttpURLConnection;
+import java.util.List;
 import java.util.Map;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
@@ -145,19 +148,18 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
         Alert pkcAlert = alerts.get(2);
         assertThat(pkcAlert.getAlertRef(), is(equalTo("10205-3")));
         assertThat(pkcAlert.getRisk(), is(equalTo(Alert.RISK_INFO)));
-        assertThat(pkcAlert.getName(), is(equalTo("TLS Configuration and PKI Compliance Report")));
+        assertThat(pkcAlert.getName(), is(equalTo("TLS Configuration and PKC Compliance Report")));
         assertThat(pkcAlert.getOtherInfo(), startsWith("Host: example.com:443"));
-        assertThat(pkcAlert.getOtherInfo(), containsString("PKC Violations:"));
         assertThat(
-                pkcAlert.getEvidence(),
-                is(
-                        equalTo(
-                                String.join(
-                                        System.lineSeparator(),
+                pkcAlert.getOtherInfo(),
+                endsWith(
+                        TlsInventory.formatViolations(
+                                List.of(
                                         "Protocol not allowed: TLSv1.1",
                                         "Cipher suite not allowed: TLS_RSA_WITH_AES_128_CBC_SHA",
                                         "Certificate key too small: CN=Example CA (RSA 1024 bits, minimum 2048 bits)",
                                         "Certificate signature algorithm not allowed: CN=Example CA (SHA1withRSA)"))));
+        assertThat(pkcAlert.getEvidence(), is(emptyOrNullString()));
     }
 
     @Test

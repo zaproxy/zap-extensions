@@ -19,6 +19,7 @@
  */
 package org.zaproxy.zap.extension.httpsinfo;
 
+import static java.util.stream.Collectors.filtering;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.summarizingInt;
@@ -32,12 +33,16 @@ import com.mps.deepviolet.api.IX509Certificate;
 import com.mps.deepviolet.api.tls.ServerKeyExchange;
 import com.mps.deepviolet.api.tls.TlsMetadata;
 import java.net.URL;
+import java.security.cert.X509Certificate;
+import java.security.interfaces.DSAPublicKey;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.IntSummaryStatistics;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.apache.logging.log4j.LogManager;
@@ -47,15 +52,20 @@ import org.parosproxy.paros.Constant;
 /**
  * The TLS configuration of a server, as reported by DeepViolet.
  *
- * <p>Note that DeepViolet only enumerates the cipher suites of the highest protocol supported by
- * the server, so lower protocols also supported are not reported.
+ * <p>Note that DeepViolet (6.1.1) offers {@code TLS_FALLBACK_SCSV} when probing the protocols
+ * supported, so servers that implement RFC 7507 reject all but their highest protocol, and the
+ * lower protocols (and their cipher suites) are not reported. See
+ * https://github.com/spoofzu/DeepViolet/issues/422
  *
  * @param hostAndPort the host and port of the server.
  * @param negotiatedProtocol the negotiated protocol, might be {@code null}.
  * @param negotiatedCipherSuite the negotiated cipher suite, might be {@code null}.
  * @param cipherSuites the supported cipher suites.
  * @param certificateChain the certificate chain, in the order sent by the server.
- * @param keyExchange the negotiated key exchange, might be {@code null}.
+ * @param keyExchange the negotiated key exchange (the named group for TLS 1.3), might be {@code
+ *     null}.
+ * @param certificate the server certificate, as obtained from the engine, to not fetch it again
+ *     (each fetch connects to the server), might be {@code null}.
  */
 record TlsInventory(
         String hostAndPort,
@@ -63,16 +73,57 @@ record TlsInventory(
         String negotiatedCipherSuite,
         List<CipherSuite> cipherSuites,
         List<ChainCertificate> certificateChain,
-        KeyExchange keyExchange) {
+        KeyExchange keyExchange,
+        IX509Certificate certificate) {
+
+    /** Creates an inventory without the server certificate, as used by the example alerts. */
+    TlsInventory(
+            String hostAndPort,
+            String negotiatedProtocol,
+            String negotiatedCipherSuite,
+            List<CipherSuite> cipherSuites,
+            List<ChainCertificate> certificateChain,
+            KeyExchange keyExchange) {
+        this(
+                hostAndPort,
+                negotiatedProtocol,
+                negotiatedCipherSuite,
+                cipherSuites,
+                certificateChain,
+                keyExchange,
+                null);
+    }
 
     private static final Logger LOGGER = LogManager.getLogger(TlsInventory.class);
     private static final String MESSAGE_PREFIX = "httpsinfo.pkc.";
     private static final String NEWLINE = System.lineSeparator();
     private static final String INDENT = "  ";
     private static final Pattern CIPHER_SUITE_ID = Pattern.compile("\\s*\\(0x[0-9a-fA-F]+\\)$");
+    private static final String DSA = "DSA";
+
+    /** The TLS 1.3 named groups that use (EC)DHE, the hybrid ones also use ML-KEM. */
+    private static final Map<Integer, String> TLS13_EC_GROUPS =
+            Map.of(
+                    0x0017, "secp256r1",
+                    0x0018, "secp384r1",
+                    0x0019, "secp521r1",
+                    0x001d, "x25519",
+                    0x001e, "x448",
+                    0x11eb, "SecP256r1MLKEM768",
+                    0x11ec, "X25519MLKEM768",
+                    0x11ed, "SecP384r1MLKEM1024");
+
+    /** The TLS 1.3 finite field DHE named groups, with their sizes. */
+    private static final Map<Integer, Integer> TLS13_FFDHE_GROUPS =
+            Map.of(0x0100, 2048, 0x0101, 3072, 0x0102, 4096, 0x0103, 6144, 0x0104, 8192);
 
     record CipherSuite(String name, String strength, String protocol) {}
 
+    /**
+     * A certificate of the chain.
+     *
+     * @param keySize the size of the key, {@code 0} if not known.
+     */
     record ChainCertificate(
             String subjectDn,
             String issuerDn,
@@ -84,7 +135,10 @@ record TlsInventory(
             String notValidAfter) {
 
         String formatKey() {
-            String key = keyAlgorithm + " " + keySize;
+            String key =
+                    keyAlgorithm
+                            + " "
+                            + (keySize > 0 ? String.valueOf(keySize) : getNotAvailable());
             return keyCurve == null || keyCurve.isEmpty() ? key : key + " (" + keyCurve + ")";
         }
     }
@@ -103,13 +157,17 @@ record TlsInventory(
      * @return the inventory, never {@code null}.
      */
     static TlsInventory from(String hostAndPort, IEngine engine) {
+        TlsMetadata metadata = getTlsMetadata(engine);
+        IX509Certificate certificate = getCertificate(engine);
         return new TlsInventory(
                 hostAndPort,
                 getSessionProperty(engine, SESSION_PROPERTIES.NEGOTIATED_PROTOCOL),
-                stripCipherSuiteId(getSessionProperty(engine, SESSION_PROPERTIES.NEGOTIATED_CIPHER_SUITE)),
+                stripCipherSuiteId(
+                        getSessionProperty(engine, SESSION_PROPERTIES.NEGOTIATED_CIPHER_SUITE)),
                 getCipherSuites(engine),
-                getCertificateChain(engine),
-                getKeyExchange(engine));
+                getCertificateChain(certificate, metadata),
+                getKeyExchange(metadata),
+                certificate);
     }
 
     static String toHostAndPort(URL url) {
@@ -147,51 +205,107 @@ record TlsInventory(
         }
     }
 
-    private static List<ChainCertificate> getCertificateChain(IEngine engine) {
+    private static TlsMetadata getTlsMetadata(IEngine engine) {
         try {
-            IX509Certificate cert = engine.getCertificate();
-            if (cert == null) {
-                return List.of();
-            }
+            return engine.getTlsMetadata();
+        } catch (DeepVioletException e) {
+            LOGGER.debug("Failed to get the TLS metadata: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private static IX509Certificate getCertificate(IEngine engine) {
+        try {
+            return engine.getCertificate();
+        } catch (DeepVioletException e) {
+            LOGGER.debug("Failed to get the certificate: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private static List<ChainCertificate> getCertificateChain(
+            IX509Certificate cert, TlsMetadata metadata) {
+        if (cert == null) {
+            return List.of();
+        }
+        try {
             IX509Certificate[] chain = cert.getCertificateChain();
             if (chain == null || chain.length == 0) {
                 chain = new IX509Certificate[] {cert};
             }
-            return Arrays.stream(chain).map(TlsInventory::toChainCertificate).toList();
+            Map<String, Integer> dsaKeySizes = getDsaKeySizes(metadata);
+            return Arrays.stream(chain)
+                    .map(chainCert -> toChainCertificate(chainCert, dsaKeySizes))
+                    .toList();
         } catch (DeepVioletException e) {
             LOGGER.debug("Failed to get the certificate chain: {}", e.getMessage());
             return List.of();
         }
     }
 
-    private static ChainCertificate toChainCertificate(IX509Certificate cert) {
+    /**
+     * Gets the sizes of the DSA keys, by subject, from the certificates in the TLS metadata.
+     * DeepViolet (6.1.1) reports the size of the encoded key for DSA, not the size of the key.
+     */
+    private static Map<String, Integer> getDsaKeySizes(TlsMetadata metadata) {
+        if (metadata == null) {
+            return Map.of();
+        }
+        Map<String, Integer> sizes = new HashMap<>();
+        for (X509Certificate cert : metadata.getCertificateChain()) {
+            if (cert.getPublicKey() instanceof DSAPublicKey key && key.getParams() != null) {
+                sizes.putIfAbsent(
+                        cert.getSubjectX500Principal().toString(),
+                        key.getParams().getP().bitLength());
+            }
+        }
+        return sizes;
+    }
+
+    private static ChainCertificate toChainCertificate(
+            IX509Certificate cert, Map<String, Integer> dsaKeySizes) {
+        String keyAlgorithm = Objects.requireNonNullElse(cert.getPublicKeyAlgorithm(), "UNKNOWN");
         return new ChainCertificate(
                 cert.getSubjectDN(),
                 cert.getIssuerDN(),
-                Objects.requireNonNullElse(cert.getPublicKeyAlgorithm(), "UNKNOWN"),
-                cert.getPublicKeySize(),
+                keyAlgorithm,
+                DSA.equals(keyAlgorithm)
+                        ? dsaKeySizes.getOrDefault(cert.getSubjectDN(), 0)
+                        : cert.getPublicKeySize(),
                 cert.getPublicKeyCurve(),
                 cert.getSigningAlgorithm(),
                 cert.isSelfSignedCertificate(),
                 cert.getNotValidAfter());
     }
 
-    private static KeyExchange getKeyExchange(IEngine engine) {
-        try {
-            TlsMetadata metadata = engine.getTlsMetadata();
-            ServerKeyExchange keyExchange =
-                    metadata != null ? metadata.getServerKeyExchange() : null;
-            if (keyExchange == null) {
-                return null;
-            }
-            return new KeyExchange(
-                    String.valueOf(keyExchange.getKexType()),
-                    keyExchange.getDhPrimeSizeBits(),
-                    keyExchange.getEcCurveName());
-        } catch (DeepVioletException e) {
-            LOGGER.debug("Failed to get the key exchange: {}", e.getMessage());
+    private static KeyExchange getKeyExchange(TlsMetadata metadata) {
+        if (metadata == null) {
             return null;
         }
+        if (metadata.isTLS13()) {
+            return getTls13KeyExchange(metadata.getServerHello().getKeyShareGroup());
+        }
+        ServerKeyExchange keyExchange = metadata.getServerKeyExchange();
+        if (keyExchange == null) {
+            return null;
+        }
+        return new KeyExchange(
+                Objects.toString(keyExchange.getKexType(), null),
+                keyExchange.getDhPrimeSizeBits(),
+                keyExchange.getEcCurveName());
+    }
+
+    private static KeyExchange getTls13KeyExchange(int group) {
+        String ecGroup = TLS13_EC_GROUPS.get(group);
+        if (ecGroup != null) {
+            return new KeyExchange(KeyExchange.ECDHE, 0, ecGroup);
+        }
+        Integer dhKeySize = TLS13_FFDHE_GROUPS.get(group);
+        if (dhKeySize != null) {
+            return new KeyExchange(KeyExchange.DHE, dhKeySize, null);
+        }
+        LOGGER.debug("Unknown TLS 1.3 key share group: {}", group);
+        return null;
     }
 
     /**
@@ -200,13 +314,23 @@ record TlsInventory(
      * @return the protocols of the negotiated connection and of the cipher suites.
      */
     List<String> protocols() {
-        return Stream.concat(
-                        Stream.ofNullable(negotiatedProtocol),
-                        cipherSuites.stream().map(CipherSuite::protocol))
+        return withNegotiated(negotiatedProtocol, CipherSuite::protocol).sorted().toList();
+    }
+
+    /**
+     * Gets the names of the cipher suites detected.
+     *
+     * @return the names of the negotiated cipher suite and of the cipher suites, distinct.
+     */
+    List<String> cipherSuiteNames() {
+        return withNegotiated(negotiatedCipherSuite, CipherSuite::name).toList();
+    }
+
+    private Stream<String> withNegotiated(
+            String negotiated, Function<CipherSuite, String> property) {
+        return Stream.concat(Stream.ofNullable(negotiated), cipherSuites.stream().map(property))
                 .filter(Objects::nonNull)
-                .distinct()
-                .sorted()
-                .toList();
+                .distinct();
     }
 
     String formatReport() {
@@ -292,16 +416,22 @@ record TlsInventory(
                                 groupingBy(
                                         ChainCertificate::keyAlgorithm,
                                         LinkedHashMap::new,
-                                        summarizingInt(ChainCertificate::keySize)));
+                                        filtering(
+                                                cert -> cert.keySize() > 0,
+                                                summarizingInt(ChainCertificate::keySize))));
         return sizes.entrySet().stream()
                 .map(
                         entry -> {
                             IntSummaryStatistics stats = entry.getValue();
-                            return entry.getKey()
-                                    + " "
-                                    + (stats.getMin() == stats.getMax()
-                                            ? String.valueOf(stats.getMin())
-                                            : stats.getMin() + "-" + stats.getMax());
+                            String size;
+                            if (stats.getCount() == 0) {
+                                size = getNotAvailable();
+                            } else if (stats.getMin() == stats.getMax()) {
+                                size = String.valueOf(stats.getMin());
+                            } else {
+                                size = stats.getMin() + "-" + stats.getMax();
+                            }
+                            return entry.getKey() + " " + size;
                         })
                 .collect(joining(", "));
     }

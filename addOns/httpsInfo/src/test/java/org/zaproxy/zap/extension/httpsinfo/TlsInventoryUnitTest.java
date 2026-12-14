@@ -26,9 +26,11 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.zaproxy.zap.extension.httpsinfo.PkcPolicyUnitTest.cert;
 import static org.zaproxy.zap.extension.httpsinfo.PkcPolicyUnitTest.cipher;
 import static org.zaproxy.zap.extension.httpsinfo.PkcPolicyUnitTest.inventory;
@@ -39,12 +41,23 @@ import com.mps.deepviolet.api.IEngine;
 import com.mps.deepviolet.api.ISession;
 import com.mps.deepviolet.api.ISession.SESSION_PROPERTIES;
 import com.mps.deepviolet.api.IX509Certificate;
+import com.mps.deepviolet.api.tls.ServerHello;
 import com.mps.deepviolet.api.tls.ServerKeyExchange;
 import com.mps.deepviolet.api.tls.TlsMetadata;
+import java.math.BigInteger;
 import java.net.URI;
+import java.security.PublicKey;
+import java.security.cert.X509Certificate;
+import java.security.interfaces.DSAParams;
+import java.security.interfaces.DSAPublicKey;
+import java.security.interfaces.RSAPublicKey;
 import java.util.List;
+import javax.security.auth.x500.X500Principal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.ChainCertificate;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.CipherSuite;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.KeyExchange;
@@ -120,6 +133,77 @@ class TlsInventoryUnitTest extends TestUtils {
                                 false,
                                 "2030")));
         assertThat(inventory.keyExchange(), is(equalTo(new KeyExchange("DHE", 1024, null))));
+        assertThat(inventory.certificate(), is(sameInstance(leaf)));
+        verify(engine).getCertificate();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "0x001d, ECDHE, 0, x25519",
+        "0x0017, ECDHE, 0, secp256r1",
+        "0x11ec, ECDHE, 0, X25519MLKEM768",
+        "0x0100, DHE, 2048, ",
+        "0x0104, DHE, 8192, "
+    })
+    void shouldGetTls13KeyExchangeFromKeyShareGroup(
+            String group, String type, int dhKeySize, String ecCurve) throws Exception {
+        // Given
+        TlsMetadata metadata = tls13Metadata(Integer.decode(group));
+        given(engine.getTlsMetadata()).willReturn(metadata);
+
+        // When
+        TlsInventory inventory = TlsInventory.from("example.com:443", engine);
+
+        // Then
+        assertThat(inventory.keyExchange(), is(equalTo(new KeyExchange(type, dhKeySize, ecCurve))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 0x0201, 0x6399})
+    void shouldNotGetTls13KeyExchangeForUnknownKeyShareGroup(int group) throws Exception {
+        // Given
+        TlsMetadata metadata = tls13Metadata(group);
+        given(engine.getTlsMetadata()).willReturn(metadata);
+
+        // When
+        TlsInventory inventory = TlsInventory.from("example.com:443", engine);
+
+        // Then
+        assertThat(inventory.keyExchange(), is(nullValue()));
+    }
+
+    @Test
+    void shouldGetDsaKeySizeFromTlsMetadataCertificates() throws Exception {
+        // Given
+        IX509Certificate leaf = certificate("CN=leaf", "DSA", 3552, null, false);
+        given(engine.getCertificate()).willReturn(leaf);
+        TlsMetadata metadata = mock();
+        X509Certificate otherCert = x509Certificate("CN=other", mock(RSAPublicKey.class));
+        X509Certificate leafCert = x509Certificate("CN=leaf", dsaPublicKey(1024));
+        given(metadata.getCertificateChain()).willReturn(List.of(otherCert, leafCert));
+        given(engine.getTlsMetadata()).willReturn(metadata);
+
+        // When
+        TlsInventory inventory = TlsInventory.from("example.com:443", engine);
+
+        // Then
+        assertThat(inventory.certificateChain().get(0).keySize(), is(equalTo(1024)));
+    }
+
+    @Test
+    void shouldNotUseDeepVioletDsaKeySizeIfNotInTlsMetadata() throws Exception {
+        // Given
+        IX509Certificate leaf = certificate("CN=leaf", "DSA", 3552, null, false);
+        IX509Certificate intermediate = certificate("CN=ca", "RSA", 2048, null, false);
+        given(leaf.getCertificateChain()).willReturn(new IX509Certificate[] {leaf, intermediate});
+        given(engine.getCertificate()).willReturn(leaf);
+
+        // When
+        TlsInventory inventory = TlsInventory.from("example.com:443", engine);
+
+        // Then
+        assertThat(inventory.certificateChain().get(0).keySize(), is(equalTo(0)));
+        assertThat(inventory.certificateChain().get(1).keySize(), is(equalTo(2048)));
     }
 
     @Test
@@ -153,6 +237,7 @@ class TlsInventoryUnitTest extends TestUtils {
         assertThat(inventory.certificateChain(), is(empty()));
         assertThat(inventory.keyExchange(), is(nullValue()));
         assertThat(inventory.protocols(), is(empty()));
+        assertThat(inventory.certificate(), is(nullValue()));
     }
 
     @Test
@@ -175,6 +260,28 @@ class TlsInventoryUnitTest extends TestUtils {
 
         // Then
         assertThat(protocols, contains("TLSv1.1", "TLSv1.2", "TLSv1.3"));
+    }
+
+    @Test
+    void shouldGetDistinctCipherSuiteNamesIncludingNegotiated() {
+        // Given
+        TlsInventory inventory =
+                new TlsInventory(
+                        "example.com:443",
+                        null,
+                        "C",
+                        List.of(
+                                cipher("A", "TLSv1.2"),
+                                cipher("B", "TLSv1.1"),
+                                cipher("A", "TLSv1.3")),
+                        List.of(),
+                        null);
+
+        // When
+        List<String> names = inventory.cipherSuiteNames();
+
+        // Then
+        assertThat(names, contains("C", "A", "B"));
     }
 
     @Test
@@ -252,6 +359,28 @@ class TlsInventoryUnitTest extends TestUtils {
     }
 
     @Test
+    void shouldFormatUnknownKeySizes() {
+        // Given
+        TlsInventory inventory =
+                inventory(
+                        List.of(),
+                        List.of(
+                                cert("CN=leaf", "DSA", 0, "SHA256withDSA", false),
+                                cert("CN=ca", "RSA", 2048, "SHA256withRSA", false)),
+                        null);
+
+        // When
+        String report = inventory.formatReport();
+
+        // Then
+        assertThat(
+                report, containsString("Certificate Key Sizes: DSA Not available, RSA 2048" + NL));
+        assertThat(
+                report,
+                containsString("Subject: CN=leaf, Issuer: CN=issuer, Key: DSA Not available,"));
+    }
+
+    @Test
     void shouldFormatDheKeyExchange() {
         // Given
         TlsInventory inventory =
@@ -282,13 +411,38 @@ class TlsInventoryUnitTest extends TestUtils {
         return cipher;
     }
 
+    private static TlsMetadata tls13Metadata(int keyShareGroup) {
+        ServerHello serverHello = mock();
+        given(serverHello.getKeyShareGroup()).willReturn(keyShareGroup);
+        TlsMetadata metadata = mock();
+        given(metadata.isTLS13()).willReturn(true);
+        given(metadata.getServerHello()).willReturn(serverHello);
+        return metadata;
+    }
+
+    private static X509Certificate x509Certificate(String subject, PublicKey key) {
+        X509Certificate cert = mock();
+        lenient().when(cert.getSubjectX500Principal()).thenReturn(new X500Principal(subject));
+        given(cert.getPublicKey()).willReturn(key);
+        return cert;
+    }
+
+    private static DSAPublicKey dsaPublicKey(int size) {
+        DSAParams params = mock();
+        given(params.getP()).willReturn(BigInteger.ONE.shiftLeft(size - 1));
+        DSAPublicKey key = mock();
+        given(key.getParams()).willReturn(params);
+        return key;
+    }
+
     private static IX509Certificate certificate(
             String subject, String keyAlgorithm, int keySize, String curve, boolean selfSigned) {
         IX509Certificate cert = mock();
         given(cert.getSubjectDN()).willReturn(subject);
         given(cert.getIssuerDN()).willReturn("CN=issuer");
         given(cert.getPublicKeyAlgorithm()).willReturn(keyAlgorithm);
-        given(cert.getPublicKeySize()).willReturn(keySize);
+        // Not used for DSA, the size is obtained from the TLS metadata.
+        lenient().when(cert.getPublicKeySize()).thenReturn(keySize);
         given(cert.getPublicKeyCurve()).willReturn(curve);
         given(cert.getSigningAlgorithm()).willReturn("SHA256withRSA");
         given(cert.isSelfSignedCertificate()).willReturn(selfSigned);

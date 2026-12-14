@@ -27,7 +27,6 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.parosproxy.paros.Constant;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.ChainCertificate;
-import org.zaproxy.zap.extension.httpsinfo.TlsInventory.CipherSuite;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.KeyExchange;
 
 /**
@@ -40,7 +39,8 @@ import org.zaproxy.zap.extension.httpsinfo.TlsInventory.KeyExchange;
  *
  * @param allowedProtocols the protocols that may be supported, any others are violations.
  * @param deniedCipherSuites the patterns of the (IANA) names of the cipher suites not allowed.
- * @param minKeySizes the minimum certificate key size, by key algorithm.
+ * @param minKeySizes the minimum certificate key size, by key algorithm, unknown sizes are not
+ *     checked.
  * @param deniedSignatureAlgorithms the patterns of the certificate signature algorithms not
  *     allowed, self-signed certificates are not checked.
  * @param minDhKeySize the minimum size of the negotiated DHE key exchange.
@@ -86,14 +86,12 @@ record PkcPolicy(
         inventory.protocols().stream()
                 .filter(protocol -> !allowedProtocols.contains(protocol))
                 .forEach(protocol -> violations.add(getMessage("protocol", protocol)));
-        inventory.cipherSuites().stream()
-                .map(CipherSuite::name)
-                .distinct()
+        inventory.cipherSuiteNames().stream()
                 .filter(name -> matchesAny(deniedCipherSuites, name))
                 .forEach(name -> violations.add(getMessage("cipher", name)));
         for (ChainCertificate cert : inventory.certificateChain()) {
             Integer minKeySize = minKeySizes.get(cert.keyAlgorithm());
-            if (minKeySize != null && cert.keySize() < minKeySize) {
+            if (minKeySize != null && cert.keySize() > 0 && cert.keySize() < minKeySize) {
                 violations.add(
                         getMessage(
                                 "keysize",

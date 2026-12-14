@@ -194,18 +194,18 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
     }
 
     private AlertBuilder buildInfoAlert(HttpMessage message, String uri, String configReport) {
-        var alertBuilder = newAlert()
+        var builder =
+                newAlert()
                         .setAlertRef(ALERT_REF_INFO)
                         .setRisk(Alert.RISK_INFO)
                         .setConfidence(Alert.CONFIDENCE_HIGH)
                         .setOtherInfo(configReport);
-        return setTarget(alertBuilder, message, uri);
+        return setTarget(builder, message, uri);
     }
 
     private AlertBuilder buildPkcAlert(HttpMessage message, String uri, TlsInventory inventory) {
-        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
-        
-        var alert = newAlert()
+        var builder =
+                newAlert()
                         .setAlertRef(ALERT_REF_PKC)
                         .setRisk(Alert.RISK_INFO)
                         .setConfidence(Alert.CONFIDENCE_HIGH)
@@ -213,15 +213,17 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
                         .setDescription(Constant.messages.getString(MESSAGE_PREFIX + "pkc.desc"))
                         .setSolution(Constant.messages.getString(MESSAGE_PREFIX + "pkc.soln"))
                         .setReference(Constant.messages.getString(MESSAGE_PREFIX + "pkc.refs"))
-                        .setOtherInfo(inventory.formatReport() + TlsInventory.formatViolations(violations))
-                        .setEvidence(String.join(System.lineSeparator(), violations));
-        return setTarget(alert, message, uri);
+                        .setOtherInfo(
+                                inventory.formatReport()
+                                        + TlsInventory.formatViolations(
+                                                PkcPolicy.DEFAULT.check(inventory)));
+        return setTarget(builder, message, uri);
     }
 
     private AlertBuilder buildFailureAlert(
             HttpMessage message, String uri, String failureReport, int riskLevel) {
-
-        var alert = newAlert()
+        var builder =
+                newAlert()
                         .setAlertRef(ALERT_REF_FAILURE)
                         .setRisk(riskLevel)
                         .setConfidence(Alert.CONFIDENCE_HIGH)
@@ -231,7 +233,7 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
                         .setSolution(Constant.messages.getString(MESSAGE_PREFIX + "failure.soln"))
                         .setReference(Constant.messages.getString(MESSAGE_PREFIX + "failure.refs"))
                         .setOtherInfo(failureReport);
-        return setTarget(alert, message, uri);
+        return setTarget(builder, message, uri);
     }
 
     private static AlertBuilder setTarget(AlertBuilder builder, HttpMessage message, String uri) {
@@ -285,15 +287,14 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
                 return;
             }
 
-            IX509Certificate cert = null;
+            TlsInventory inventory = TlsInventory.from(TlsInventory.toHostAndPort(target), engine);
             ICipherSuite[] ciphers = null;
             try {
-                cert = engine.getCertificate();
                 ciphers = engine.getCipherSuites();
             } catch (DeepVioletException e) {
                 LOGGER.debug("Failed to get engine data: {}", e.getMessage());
             }
-            String report = buildConfigReport(target.getHost(), cert, ciphers);
+            String report = buildConfigReport(target.getHost(), inventory.certificate(), ciphers);
 
             buildInfoAlert(baseMsg, null, report).raise();
 
@@ -307,11 +308,7 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
                 return;
             }
 
-            buildPkcAlert(
-                            baseMsg,
-                            null,
-                            TlsInventory.from(TlsInventory.toHostAndPort(target), engine))
-                    .raise();
+            buildPkcAlert(baseMsg, null, inventory).raise();
 
         } catch (DeepVioletException e) {
             LOGGER.warn("HTTPS configuration scan failed for {}: {}", target, e.getMessage(), e);
