@@ -30,7 +30,7 @@ import org.zaproxy.zap.extension.httpsinfo.TlsInventory.ChainCertificate;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.KeyExchange;
 
 /**
- * The Public Key Cryptography (PKC) requirements a {@link TlsInventory} is checked against.
+ * The Post Quantum Cryptography (PQC) requirements a {@link TlsInventory} is checked against.
  *
  * <p>The {@link #DEFAULT} policy is based on the Java 21 {@code jdk.tls.disabledAlgorithms} and
  * {@code jdk.certpath.disabledAlgorithms} values, with stricter RSA and DSA key sizes. Those
@@ -45,17 +45,17 @@ import org.zaproxy.zap.extension.httpsinfo.TlsInventory.KeyExchange;
  *     allowed, self-signed certificates are not checked.
  * @param minDhKeySize the minimum size of the negotiated DHE key exchange.
  */
-record PkcPolicy(
+record PqcPolicy(
         Set<String> allowedProtocols,
         List<Pattern> deniedCipherSuites,
         Map<String, Integer> minKeySizes,
         List<Pattern> deniedSignatureAlgorithms,
         int minDhKeySize) {
 
-    private static final String MESSAGE_PREFIX = "httpsinfo.pkc.violation.";
+    private static final String MESSAGE_PREFIX = "httpsinfo.pqc.violation.";
 
-    static final PkcPolicy DEFAULT =
-            new PkcPolicy(
+    static final PqcPolicy DEFAULT =
+            new PqcPolicy(
                     Set.of("TLSv1.2", "TLSv1.3"),
                     patterns(
                             "TLS_RSA_.*",

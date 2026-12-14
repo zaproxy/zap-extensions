@@ -145,13 +145,13 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
         assertThat(failureAlert.getRisk(), is(equalTo(Alert.RISK_HIGH)));
         assertThat(failureAlert.getName(), is(notNullValue()));
 
-        Alert pkcAlert = alerts.get(2);
-        assertThat(pkcAlert.getAlertRef(), is(equalTo("10205-3")));
-        assertThat(pkcAlert.getRisk(), is(equalTo(Alert.RISK_INFO)));
-        assertThat(pkcAlert.getName(), is(equalTo("TLS Configuration and PKC Compliance Report")));
-        assertThat(pkcAlert.getOtherInfo(), startsWith("Host: example.com:443"));
+        Alert pqcAlert = alerts.get(2);
+        assertThat(pqcAlert.getAlertRef(), is(equalTo("10205-3")));
+        assertThat(pqcAlert.getRisk(), is(equalTo(Alert.RISK_INFO)));
+        assertThat(pqcAlert.getName(), is(equalTo("TLS Configuration and PQC Compliance Report")));
+        assertThat(pqcAlert.getOtherInfo(), startsWith("Host: example.com:443"));
         assertThat(
-                pkcAlert.getOtherInfo(),
+                pqcAlert.getOtherInfo(),
                 endsWith(
                         TlsInventory.formatViolations(
                                 List.of(
@@ -159,7 +159,7 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
                                         "Cipher suite not allowed: TLS_RSA_WITH_AES_128_CBC_SHA",
                                         "Certificate key too small: CN=Example CA (RSA 1024 bits, minimum 2048 bits)",
                                         "Certificate signature algorithm not allowed: CN=Example CA (SHA1withRSA)"))));
-        assertThat(pkcAlert.getEvidence(), is(emptyOrNullString()));
+        assertThat(pqcAlert.getEvidence(), is(emptyOrNullString()));
     }
 
     @Test
@@ -216,7 +216,7 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
         rule.init(httpsMessage, parent);
         rule.scan();
 
-        // Then - info, failure and PKC alerts
+        // Then - info, failure and PQC alerts
         assertThat(alertsRaised, hasSize(3));
         Alert infoAlert =
                 alertsRaised.stream()
@@ -239,7 +239,7 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
         rule.init(httpsMessage, parent);
         rule.scan();
 
-        // Then - 3 alerts: info, failure (10205-2) for expired cert and PKC
+        // Then - 3 alerts: info, failure (10205-2) for expired cert and PQC
         assertThat(alertsRaised, hasSize(3));
         Alert failureAlert =
                 alertsRaised.stream()
@@ -262,7 +262,7 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
         rule.init(httpsMessage, parent);
         rule.scan();
 
-        // Then - 3 alerts: info, failure (10205-2) for revoked cert and PKC
+        // Then - 3 alerts: info, failure (10205-2) for revoked cert and PQC
         assertThat(alertsRaised, hasSize(3));
         Alert failureAlert =
                 alertsRaised.stream()

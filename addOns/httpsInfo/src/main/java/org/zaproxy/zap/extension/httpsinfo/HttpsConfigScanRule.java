@@ -52,7 +52,7 @@ import org.zaproxy.zap.extension.httpsinfo.TlsInventory.KeyExchange;
 /**
  * Active scan rule that performs HTTPS configuration analysis per host. Skips HTTP sites and raises
  * an info-level alert with certificate and cipher suite details for HTTPS sites, and an info-level
- * alert with the TLS inventory and the {@link PkcPolicy} violations.
+ * alert with the TLS inventory and the {@link PqcPolicy} violations.
  */
 public class HttpsConfigScanRule extends AbstractHostPlugin {
 
@@ -62,7 +62,7 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
 
     private static final String ALERT_REF_INFO = PLUGIN_ID + "-1";
     private static final String ALERT_REF_FAILURE = PLUGIN_ID + "-2";
-    private static final String ALERT_REF_PKC = PLUGIN_ID + "-3";
+    private static final String ALERT_REF_PQC = PLUGIN_ID + "-3";
 
     private static final Map<String, String> ALERT_TAGS;
 
@@ -185,7 +185,7 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
         return List.of(
                 buildInfoAlert(null, exampleUri, exampleConfigReport).build(),
                 buildFailureAlert(null, exampleUri, exampleFailureReport, Alert.RISK_HIGH).build(),
-                buildPkcAlert(null, exampleUri, exampleInventory).build());
+                buildPqcAlert(null, exampleUri, exampleInventory).build());
     }
 
     public String getCodeLink() {
@@ -203,20 +203,20 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
         return setTarget(builder, message, uri);
     }
 
-    private AlertBuilder buildPkcAlert(HttpMessage message, String uri, TlsInventory inventory) {
+    private AlertBuilder buildPqcAlert(HttpMessage message, String uri, TlsInventory inventory) {
         var builder =
                 newAlert()
-                        .setAlertRef(ALERT_REF_PKC)
+                        .setAlertRef(ALERT_REF_PQC)
                         .setRisk(Alert.RISK_INFO)
                         .setConfidence(Alert.CONFIDENCE_HIGH)
-                        .setName(Constant.messages.getString(MESSAGE_PREFIX + "pkc.name"))
-                        .setDescription(Constant.messages.getString(MESSAGE_PREFIX + "pkc.desc"))
-                        .setSolution(Constant.messages.getString(MESSAGE_PREFIX + "pkc.soln"))
-                        .setReference(Constant.messages.getString(MESSAGE_PREFIX + "pkc.refs"))
+                        .setName(Constant.messages.getString(MESSAGE_PREFIX + "pqc.name"))
+                        .setDescription(Constant.messages.getString(MESSAGE_PREFIX + "pqc.desc"))
+                        .setSolution(Constant.messages.getString(MESSAGE_PREFIX + "pqc.soln"))
+                        .setReference(Constant.messages.getString(MESSAGE_PREFIX + "pqc.refs"))
                         .setOtherInfo(
                                 inventory.formatReport()
                                         + TlsInventory.formatViolations(
-                                                PkcPolicy.DEFAULT.check(inventory)));
+                                                PqcPolicy.DEFAULT.check(inventory)));
         return setTarget(builder, message, uri);
     }
 
@@ -308,7 +308,7 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
                 return;
             }
 
-            buildPkcAlert(baseMsg, null, inventory).raise();
+            buildPqcAlert(baseMsg, null, inventory).raise();
 
         } catch (DeepVioletException e) {
             LOGGER.warn("HTTPS configuration scan failed for {}: {}", target, e.getMessage(), e);

@@ -149,7 +149,7 @@ public class HttpsInfoOutputPanel extends OutputPanel {
                                         TlsInventory.toHostAndPort(getTarget()), getDvEng());
                         showGeneral();
                         showCipherSuites();
-                        showPkcCompliance();
+                        showPqcCompliance();
                     }
                 };
         httpsInfoThread.start();
@@ -260,13 +260,13 @@ public class HttpsInfoOutputPanel extends OutputPanel {
         this.append(cs.toString());
     }
 
-    private void showPkcCompliance() {
+    private void showPqcCompliance() {
         TlsInventory inventory = getInventory();
         this.append(
                 NEWLINE
                         + inventory.formatSummary()
                         + inventory.formatChain()
-                        + TlsInventory.formatViolations(PkcPolicy.DEFAULT.check(inventory)));
+                        + TlsInventory.formatViolations(PqcPolicy.DEFAULT.check(inventory)));
     }
 
     /**

@@ -31,9 +31,9 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.zaproxy.zap.extension.httpsinfo.PkcPolicyUnitTest.cert;
-import static org.zaproxy.zap.extension.httpsinfo.PkcPolicyUnitTest.cipher;
-import static org.zaproxy.zap.extension.httpsinfo.PkcPolicyUnitTest.inventory;
+import static org.zaproxy.zap.extension.httpsinfo.PqcPolicyUnitTest.cert;
+import static org.zaproxy.zap.extension.httpsinfo.PqcPolicyUnitTest.cipher;
+import static org.zaproxy.zap.extension.httpsinfo.PqcPolicyUnitTest.inventory;
 
 import com.mps.deepviolet.api.DeepVioletException;
 import com.mps.deepviolet.api.ICipherSuite;
@@ -397,10 +397,10 @@ class TlsInventoryUnitTest extends TestUtils {
     void shouldFormatViolations() {
         assertThat(
                 TlsInventory.formatViolations(List.of("A", "B")),
-                is(equalTo("PKC Violations:" + NL + "  - A" + NL + "  - B" + NL)));
+                is(equalTo("PQC Violations:" + NL + "  - A" + NL + "  - B" + NL)));
         assertThat(
                 TlsInventory.formatViolations(List.of()),
-                is(equalTo("PKC Violations:" + NL + "  None" + NL)));
+                is(equalTo("PQC Violations:" + NL + "  None" + NL)));
     }
 
     private static ICipherSuite cipherSuite(String name, String strength, String protocol) {

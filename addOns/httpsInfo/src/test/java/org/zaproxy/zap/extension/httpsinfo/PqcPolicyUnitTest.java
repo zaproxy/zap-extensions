@@ -34,8 +34,8 @@ import org.zaproxy.zap.extension.httpsinfo.TlsInventory.CipherSuite;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.KeyExchange;
 import org.zaproxy.zap.testutils.TestUtils;
 
-/** Unit tests for {@link PkcPolicy}. */
-class PkcPolicyUnitTest extends TestUtils {
+/** Unit tests for {@link PqcPolicy}. */
+class PqcPolicyUnitTest extends TestUtils {
 
     private static final String COMPLIANT_CIPHER = "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256";
 
@@ -56,7 +56,7 @@ class PkcPolicyUnitTest extends TestUtils {
                         new KeyExchange(KeyExchange.ECDHE, 0, "secp256r1"));
 
         // When
-        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
         assertThat(violations, is(empty()));
@@ -70,7 +70,7 @@ class PkcPolicyUnitTest extends TestUtils {
                 inventory(List.of(cipher(COMPLIANT_CIPHER, protocol)), List.of(), null);
 
         // When
-        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
         assertThat(violations, contains("Protocol not allowed: " + protocol));
@@ -93,7 +93,7 @@ class PkcPolicyUnitTest extends TestUtils {
         TlsInventory inventory = inventory(List.of(cipher(name, "TLSv1.2")), List.of(), null);
 
         // When
-        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
         assertThat(violations, contains("Cipher suite not allowed: " + name));
@@ -112,7 +112,7 @@ class PkcPolicyUnitTest extends TestUtils {
         TlsInventory inventory = inventory(List.of(cipher(name, "TLSv1.2")), List.of(), null);
 
         // When
-        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
         assertThat(violations, is(empty()));
@@ -127,7 +127,7 @@ class PkcPolicyUnitTest extends TestUtils {
                         List.of(cipher(name, "TLSv1.2"), cipher(name, "TLSv1.3")), List.of(), null);
 
         // When
-        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
         assertThat(violations, contains("Cipher suite not allowed: " + name));
@@ -141,7 +141,7 @@ class PkcPolicyUnitTest extends TestUtils {
                 new TlsInventory("example.com:443", "TLSv1.2", name, List.of(), List.of(), null);
 
         // When
-        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
         assertThat(violations, contains("Cipher suite not allowed: " + name));
@@ -157,7 +157,7 @@ class PkcPolicyUnitTest extends TestUtils {
                         null);
 
         // When
-        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
         assertThat(violations, is(empty()));
@@ -176,7 +176,7 @@ class PkcPolicyUnitTest extends TestUtils {
                         null);
 
         // When
-        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
         assertThat(
@@ -200,7 +200,7 @@ class PkcPolicyUnitTest extends TestUtils {
                         null);
 
         // When
-        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
         assertThat(violations, is(empty()));
@@ -214,7 +214,7 @@ class PkcPolicyUnitTest extends TestUtils {
                 inventory(List.of(), List.of(cert("CN=leaf", "RSA", 2048, algorithm, false)), null);
 
         // When
-        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
         assertThat(
@@ -235,7 +235,7 @@ class PkcPolicyUnitTest extends TestUtils {
                         null);
 
         // When
-        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
         assertThat(violations, is(empty()));
@@ -248,7 +248,7 @@ class PkcPolicyUnitTest extends TestUtils {
                 inventory(List.of(), List.of(), new KeyExchange(KeyExchange.DHE, 512, null));
 
         // When
-        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
         assertThat(violations, contains("DHE key exchange too small: 512 bits, minimum 1024 bits"));
@@ -261,7 +261,7 @@ class PkcPolicyUnitTest extends TestUtils {
                 inventory(List.of(), List.of(), new KeyExchange(KeyExchange.DHE, 1024, null));
 
         // When
-        List<String> violations = PkcPolicy.DEFAULT.check(inventory);
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
         assertThat(violations, is(empty()));

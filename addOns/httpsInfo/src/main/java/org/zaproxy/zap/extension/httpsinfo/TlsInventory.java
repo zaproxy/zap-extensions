@@ -95,7 +95,7 @@ record TlsInventory(
     }
 
     private static final Logger LOGGER = LogManager.getLogger(TlsInventory.class);
-    private static final String MESSAGE_PREFIX = "httpsinfo.pkc.";
+    private static final String MESSAGE_PREFIX = "httpsinfo.pqc.";
     private static final String NEWLINE = System.lineSeparator();
     private static final String INDENT = "  ";
     private static final Pattern CIPHER_SUITE_ID = Pattern.compile("\\s*\\(0x[0-9a-fA-F]+\\)$");
@@ -393,7 +393,7 @@ record TlsInventory(
     /**
      * Formats the given violations as a block, for inclusion after the report.
      *
-     * @param violations the violations, from {@link PkcPolicy#check(TlsInventory)}.
+     * @param violations the violations, from {@link PqcPolicy#check(TlsInventory)}.
      * @return the formatted violations.
      */
     static String formatViolations(List<String> violations) {

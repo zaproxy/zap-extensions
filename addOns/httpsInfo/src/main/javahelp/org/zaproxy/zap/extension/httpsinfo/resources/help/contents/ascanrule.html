@@ -41,7 +41,7 @@ Raised when DeepViolet's TLS risk scoring identifies one or more security issues
 The alert includes the risk score, letter grade, detailed findings with rule IDs, and the full configuration report.
 </p>
 
-<H3>10205-3: TLS Configuration and PKC Compliance Report (Info)</H3>
+<H3>10205-3: TLS Configuration and PQC Compliance Report (Info)</H3>
 <p>
 Raised for HTTPS sites, once per host and port, unless the scan is stopped or the TLS connection to the server fails.
 The Other Info contains:
@@ -52,10 +52,10 @@ The Other Info contains:
 <li>The range of certificate key sizes, per key algorithm</li>
 <li>The negotiated key exchange (DHE size or ECDHE curve, the named group for TLS 1.3)</li>
 <li>The certificate chain, in the order sent by the server</li>
-<li>The Public Key Cryptography (PKC) violations</li>
+<li>The Post Quantum Cryptography (PQC) violations</li>
 </ul>
 <p>
-The PKC requirements are based on the Java 21 <code>jdk.tls.disabledAlgorithms</code> and
+The PQC requirements are based on the Java 21 <code>jdk.tls.disabledAlgorithms</code> and
 <code>jdk.certpath.disabledAlgorithms</code> security properties, with stricter RSA and DSA key sizes.
 They are independent of the security properties of the Java runtime used by ZAP. The following are reported as violations:
 </p>
@@ -68,8 +68,8 @@ They are independent of the security properties of the Java runtime used by ZAP.
 <li>DHE key exchange smaller than 1024 bits</li>
 </ul>
 <p>
-Note that servers which implement RFC 7507 (<code>TLS_FALLBACK_SCSV</code>) only respond to the highest protocol they support,
-so the lower protocols also supported (and their cipher suites) are not detected, see
+Note that DeepViolet offers <code>TLS_FALLBACK_SCSV</code> when probing the protocols supported, so servers which implement
+RFC 7507 reject all but their highest protocol, and the lower protocols also supported (and their cipher suites) are not detected, see
 <a href="https://github.com/spoofzu/DeepViolet/issues/422">DeepViolet issue 422</a>.
 The negotiated cipher suite is always checked. DSA key sizes are only checked if the certificates could be obtained
 from the TLS handshake. Also, the server can only be analysed if the Java runtime is able to connect to it,
