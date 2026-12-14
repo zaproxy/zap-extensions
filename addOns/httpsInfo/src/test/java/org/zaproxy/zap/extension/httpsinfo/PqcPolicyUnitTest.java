@@ -31,13 +31,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.ChainCertificate;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.CipherSuite;
-import org.zaproxy.zap.extension.httpsinfo.TlsInventory.KeyExchange;
+import org.zaproxy.zap.extension.httpsinfo.TlsInventory.PqKeyExchange;
 import org.zaproxy.zap.testutils.TestUtils;
 
 /** Unit tests for {@link PqcPolicy}. */
 class PqcPolicyUnitTest extends TestUtils {
 
-    private static final String COMPLIANT_CIPHER = "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256";
+    private static final String TLS13_SUITE = "TLS_AES_128_GCM_SHA256";
+    private static final PqKeyExchange PQ_PREFERRED =
+            new PqKeyExchange(List.of("X25519MLKEM768"), true, "X25519MLKEM768");
 
     @BeforeEach
     void setUp() {
@@ -45,15 +47,15 @@ class PqcPolicyUnitTest extends TestUtils {
     }
 
     @Test
-    void shouldHaveNoViolationsForCompliantConfiguration() {
+    void shouldHaveNoViolationsForPqcConfiguration() {
         // Given
         TlsInventory inventory =
                 inventory(
                         List.of(
-                                cipher(COMPLIANT_CIPHER, "TLSv1.2"),
+                                cipher(TLS13_SUITE, "TLSv1.3"),
                                 cipher("TLS_AES_256_GCM_SHA384", "TLSv1.3")),
-                        List.of(cert("CN=leaf", "RSA", 2048, "SHA256withRSA", false)),
-                        new KeyExchange(KeyExchange.ECDHE, 0, "secp256r1"));
+                        List.of(cert("CN=leaf", "ML-DSA-65", 0)),
+                        PQ_PREFERRED);
 
         // When
         List<String> violations = PqcPolicy.DEFAULT.check(inventory);
@@ -63,53 +65,117 @@ class PqcPolicyUnitTest extends TestUtils {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"SSLv3", "TLSv1", "TLSv1.0", "TLSv1.1"})
-    void shouldReportProtocolNotAllowed(String protocol) {
+    @ValueSource(strings = {"SSLv3", "TLSv1", "TLSv1.1", "TLSv1.2"})
+    void shouldReportProtocolWithoutPqcKeyExchange(String protocol) {
         // Given
         TlsInventory inventory =
-                inventory(List.of(cipher(COMPLIANT_CIPHER, protocol)), List.of(), null);
+                inventory(List.of(cipher(TLS13_SUITE, protocol)), List.of(), PQ_PREFERRED);
 
         // When
         List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
-        assertThat(violations, contains("Protocol not allowed: " + protocol));
+        assertThat(violations, contains("Protocol without PQC key exchange: " + protocol));
+    }
+
+    @Test
+    void shouldReportNoPqcKeyExchangeSupported() {
+        // Given
+        TlsInventory inventory =
+                inventory(List.of(), List.of(), new PqKeyExchange(List.of(), false, "X25519"));
+
+        // When
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
+
+        // Then
+        assertThat(
+                violations,
+                contains("No PQC key exchange group supported (for example, X25519MLKEM768)"));
+    }
+
+    @Test
+    void shouldReportClassicalKeyExchangePreferred() {
+        // Given
+        TlsInventory inventory =
+                inventory(
+                        List.of(),
+                        List.of(),
+                        new PqKeyExchange(
+                                List.of("X25519MLKEM768", "SecP256r1MLKEM768"), false, "X25519"));
+
+        // When
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
+
+        // Then
+        assertThat(
+                violations,
+                contains(
+                        "Classical key exchange group preferred: X25519 (PQC groups supported: X25519MLKEM768, SecP256r1MLKEM768)"));
+    }
+
+    @Test
+    void shouldNotReportPqcKeyExchangeSupportedIfPreferenceNotKnown() {
+        // Given
+        TlsInventory inventory =
+                inventory(
+                        List.of(),
+                        List.of(),
+                        new PqKeyExchange(List.of("X25519MLKEM768"), null, null));
+
+        // When
+        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
+
+        // Then
+        assertThat(violations, is(empty()));
+    }
+
+    @Test
+    void shouldNotReportPqcKeyExchangeIfNotKnown() {
+        // Given
+        TlsInventory pqNotProbed = inventory(List.of(), List.of(), null);
+        TlsInventory pqInconclusive =
+                inventory(List.of(), List.of(), new PqKeyExchange(null, null, null));
+
+        // When / Then
+        assertThat(PqcPolicy.DEFAULT.check(pqNotProbed), is(empty()));
+        assertThat(PqcPolicy.DEFAULT.check(pqInconclusive), is(empty()));
     }
 
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "TLS_RSA_WITH_AES_128_GCM_SHA256",
-                "TLS_ECDH_RSA_WITH_AES_128_CBC_SHA",
-                "TLS_ECDHE_RSA_WITH_RC4_128_SHA",
+                "TLS_ECDHE_ECDSA_WITH_NULL_SHA",
+                "TLS_RSA_EXPORT_WITH_RC4_40_MD5",
                 "TLS_RSA_EXPORT_WITH_DES40_CBC_SHA",
                 "TLS_DHE_RSA_WITH_DES_CBC_SHA",
-                "TLS_ECDHE_RSA_WITH_3DES_EDE_CBC_SHA",
-                "TLS_DH_anon_WITH_AES_128_CBC_SHA",
-                "TLS_ECDHE_ECDSA_WITH_NULL_SHA"
+                "TLS_ECDHE_RSA_WITH_3DES_EDE_CBC_SHA"
             })
-    void shouldReportCipherSuiteNotAllowed(String name) {
+    void shouldReportCipherSuiteWithSymmetricKeySmallerThan128Bits(String name) {
         // Given
-        TlsInventory inventory = inventory(List.of(cipher(name, "TLSv1.2")), List.of(), null);
+        TlsInventory inventory =
+                inventory(List.of(cipher(name, "TLSv1.3")), List.of(), PQ_PREFERRED);
 
         // When
         List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
-        assertThat(violations, contains("Cipher suite not allowed: " + name));
+        assertThat(
+                violations,
+                contains("Cipher suite with a symmetric key smaller than 128 bits: " + name));
     }
 
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
-                "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
-                "TLS_DHE_RSA_WITH_AES_128_GCM_SHA256",
-                "TLS_CHACHA20_POLY1305_SHA256"
+                "TLS_AES_128_GCM_SHA256",
+                "TLS_AES_256_GCM_SHA384",
+                "TLS_CHACHA20_POLY1305_SHA256",
+                "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
             })
-    void shouldNotReportCipherSuiteAllowed(String name) {
+    void shouldNotReportCipherSuiteWithSymmetricKeyOf128BitsOrMore(String name) {
         // Given
-        TlsInventory inventory = inventory(List.of(cipher(name, "TLSv1.2")), List.of(), null);
+        TlsInventory inventory =
+                inventory(List.of(cipher(name, "TLSv1.3")), List.of(), PQ_PREFERRED);
 
         // When
         List<String> violations = PqcPolicy.DEFAULT.check(inventory);
@@ -119,61 +185,40 @@ class PqcPolicyUnitTest extends TestUtils {
     }
 
     @Test
-    void shouldReportCipherSuiteOnlyOnceIfSupportedByMultipleProtocols() {
+    void shouldReportNegotiatedCipherSuiteEvenIfNotEnumerated() {
         // Given
-        String name = "TLS_RSA_WITH_AES_128_CBC_SHA";
+        String name = "TLS_RSA_WITH_3DES_EDE_CBC_SHA";
         TlsInventory inventory =
-                inventory(
-                        List.of(cipher(name, "TLSv1.2"), cipher(name, "TLSv1.3")), List.of(), null);
-
-        // When
-        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
-
-        // Then
-        assertThat(violations, contains("Cipher suite not allowed: " + name));
-    }
-
-    @Test
-    void shouldReportNegotiatedCipherSuiteNotAllowedEvenIfNotEnumerated() {
-        // Given
-        String name = "TLS_RSA_WITH_AES_128_CBC_SHA";
-        TlsInventory inventory =
-                new TlsInventory("example.com:443", "TLSv1.2", name, List.of(), List.of(), null);
-
-        // When
-        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
-
-        // Then
-        assertThat(violations, contains("Cipher suite not allowed: " + name));
-    }
-
-    @Test
-    void shouldNotReportCertificateKeyOfUnknownSize() {
-        // Given
-        TlsInventory inventory =
-                inventory(
+                new TlsInventory(
+                        "example.com:443",
+                        "TLSv1.3",
+                        name,
                         List.of(),
-                        List.of(cert("CN=leaf", "DSA", 0, "SHA256withDSA", false)),
-                        null);
+                        List.of(),
+                        null,
+                        PQ_PREFERRED);
 
         // When
         List<String> violations = PqcPolicy.DEFAULT.check(inventory);
 
         // Then
-        assertThat(violations, is(empty()));
+        assertThat(
+                violations,
+                contains("Cipher suite with a symmetric key smaller than 128 bits: " + name));
     }
 
     @Test
-    void shouldReportCertificateKeysTooSmall() {
+    void shouldReportQuantumVulnerableCertificateKeysRegardlessOfSize() {
         // Given
         TlsInventory inventory =
                 inventory(
                         List.of(),
                         List.of(
-                                cert("CN=leaf", "EC", 192, "SHA256withECDSA", false),
-                                cert("CN=intermediate", "RSA", 1024, "SHA256withRSA", false),
-                                cert("CN=root", "DSA", 1024, "SHA256withDSA", true)),
-                        null);
+                                cert("CN=leaf", "EC", 384),
+                                cert("CN=intermediate", "RSA", 4096),
+                                cert("CN=other", "Ed25519", 0),
+                                cert("CN=root", "DSA", 3072)),
+                        PQ_PREFERRED);
 
         // When
         List<String> violations = PqcPolicy.DEFAULT.check(inventory);
@@ -182,57 +227,18 @@ class PqcPolicyUnitTest extends TestUtils {
         assertThat(
                 violations,
                 contains(
-                        "Certificate key too small: CN=leaf (EC 192 bits, minimum 224 bits)",
-                        "Certificate key too small: CN=intermediate (RSA 1024 bits, minimum 2048 bits)",
-                        "Certificate key too small: CN=root (DSA 1024 bits, minimum 2048 bits)"));
-    }
-
-    @Test
-    void shouldNotReportCertificateKeysWithMinimumSizeOrUnknownAlgorithm() {
-        // Given
-        TlsInventory inventory =
-                inventory(
-                        List.of(),
-                        List.of(
-                                cert("CN=leaf", "EC", 224, "SHA256withECDSA", false),
-                                cert("CN=intermediate", "RSA", 2048, "SHA256withRSA", false),
-                                cert("CN=other", "Ed25519", 255, "Ed25519", false)),
-                        null);
-
-        // When
-        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
-
-        // Then
-        assertThat(violations, is(empty()));
+                        "Quantum-vulnerable certificate key: CN=leaf (EC 384)",
+                        "Quantum-vulnerable certificate key: CN=intermediate (RSA 4096)",
+                        "Quantum-vulnerable certificate key: CN=other (Ed25519 Not available)",
+                        "Quantum-vulnerable certificate key: CN=root (DSA 3072)"));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"SHA1withRSA", "sha1withECDSA", "MD5withRSA", "MD2withRSA"})
-    void shouldReportSignatureAlgorithmNotAllowed(String algorithm) {
+    @ValueSource(strings = {"ML-DSA", "ML-DSA-87", "SLH-DSA-SHA2-128s", "UNKNOWN"})
+    void shouldNotReportPqcOrUnknownCertificateKeys(String keyAlgorithm) {
         // Given
         TlsInventory inventory =
-                inventory(List.of(), List.of(cert("CN=leaf", "RSA", 2048, algorithm, false)), null);
-
-        // When
-        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
-
-        // Then
-        assertThat(
-                violations,
-                contains(
-                        "Certificate signature algorithm not allowed: CN=leaf ("
-                                + algorithm
-                                + ")"));
-    }
-
-    @Test
-    void shouldNotReportSignatureAlgorithmOfSelfSignedCertificate() {
-        // Given
-        TlsInventory inventory =
-                inventory(
-                        List.of(),
-                        List.of(cert("CN=root", "RSA", 2048, "SHA1withRSA", true)),
-                        null);
+                inventory(List.of(), List.of(cert("CN=leaf", keyAlgorithm, 0)), PQ_PREFERRED);
 
         // When
         List<String> violations = PqcPolicy.DEFAULT.check(inventory);
@@ -241,39 +247,20 @@ class PqcPolicyUnitTest extends TestUtils {
         assertThat(violations, is(empty()));
     }
 
-    @Test
-    void shouldReportDheKeyExchangeTooSmall() {
-        // Given
-        TlsInventory inventory =
-                inventory(List.of(), List.of(), new KeyExchange(KeyExchange.DHE, 512, null));
-
-        // When
-        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
-
-        // Then
-        assertThat(violations, contains("DHE key exchange too small: 512 bits, minimum 1024 bits"));
-    }
-
-    @Test
-    void shouldNotReportDheKeyExchangeWithMinimumSize() {
-        // Given
-        TlsInventory inventory =
-                inventory(List.of(), List.of(), new KeyExchange(KeyExchange.DHE, 1024, null));
-
-        // When
-        List<String> violations = PqcPolicy.DEFAULT.check(inventory);
-
-        // Then
-        assertThat(violations, is(empty()));
-    }
-
-    static TlsInventory inventory(
-            List<CipherSuite> cipherSuites, List<ChainCertificate> chain, KeyExchange keyExchange) {
-        return new TlsInventory("example.com:443", null, null, cipherSuites, chain, keyExchange);
+    private static TlsInventory inventory(
+            List<CipherSuite> cipherSuites,
+            List<ChainCertificate> chain,
+            PqKeyExchange pqKeyExchange) {
+        return new TlsInventory(
+                "example.com:443", null, null, cipherSuites, chain, null, pqKeyExchange);
     }
 
     static CipherSuite cipher(String name, String protocol) {
         return new CipherSuite(name, "MEDIUM", protocol);
+    }
+
+    private static ChainCertificate cert(String subject, String keyAlgorithm, int keySize) {
+        return cert(subject, keyAlgorithm, keySize, "SHA256withRSA", false);
     }
 
     static ChainCertificate cert(

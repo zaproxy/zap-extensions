@@ -155,10 +155,12 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
                 endsWith(
                         TlsInventory.formatViolations(
                                 List.of(
-                                        "Protocol not allowed: TLSv1.1",
-                                        "Cipher suite not allowed: TLS_RSA_WITH_AES_128_CBC_SHA",
-                                        "Certificate key too small: CN=Example CA (RSA 1024 bits, minimum 2048 bits)",
-                                        "Certificate signature algorithm not allowed: CN=Example CA (SHA1withRSA)"))));
+                                        "Protocol without PQC key exchange: TLSv1.1",
+                                        "Protocol without PQC key exchange: TLSv1.2",
+                                        "No PQC key exchange group supported (for example, X25519MLKEM768)",
+                                        "Cipher suite with a symmetric key smaller than 128 bits: TLS_RSA_WITH_3DES_EDE_CBC_SHA",
+                                        "Quantum-vulnerable certificate key: CN=example.com (RSA 2048)",
+                                        "Quantum-vulnerable certificate key: CN=Example CA (RSA 1024)"))));
         assertThat(pqcAlert.getEvidence(), is(emptyOrNullString()));
     }
 

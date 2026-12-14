@@ -30,6 +30,8 @@ import com.mps.deepviolet.api.IEngine;
 import com.mps.deepviolet.api.ISession;
 import com.mps.deepviolet.api.ISession.SESSION_PROPERTIES;
 import com.mps.deepviolet.api.IX509Certificate;
+import com.mps.deepviolet.api.tls.NamedGroup;
+import com.mps.deepviolet.api.tls.ServerHello;
 import com.mps.deepviolet.api.tls.ServerKeyExchange;
 import com.mps.deepviolet.api.tls.TlsMetadata;
 import java.net.URL;
@@ -63,6 +65,8 @@ import org.parosproxy.paros.Constant;
  * @param cipherSuites the supported cipher suites.
  * @param certificateChain the certificate chain, in the order sent by the server.
  * @param keyExchange the negotiated key exchange (the named group for TLS 1.3), might be {@code
+ *     null}. DeepViolet does not offer PQC groups when negotiating, see {@code pqKeyExchange}.
+ * @param pqKeyExchange the PQC key exchange support, as probed by DeepViolet, might be {@code
  *     null}.
  * @param certificate the server certificate, as obtained from the engine, to not fetch it again
  *     (each fetch connects to the server), might be {@code null}.
@@ -74,6 +78,7 @@ record TlsInventory(
         List<CipherSuite> cipherSuites,
         List<ChainCertificate> certificateChain,
         KeyExchange keyExchange,
+        PqKeyExchange pqKeyExchange,
         IX509Certificate certificate) {
 
     /** Creates an inventory without the server certificate, as used by the example alerts. */
@@ -83,7 +88,8 @@ record TlsInventory(
             String negotiatedCipherSuite,
             List<CipherSuite> cipherSuites,
             List<ChainCertificate> certificateChain,
-            KeyExchange keyExchange) {
+            KeyExchange keyExchange,
+            PqKeyExchange pqKeyExchange) {
         this(
                 hostAndPort,
                 negotiatedProtocol,
@@ -91,6 +97,7 @@ record TlsInventory(
                 cipherSuites,
                 certificateChain,
                 keyExchange,
+                pqKeyExchange,
                 null);
     }
 
@@ -101,17 +108,14 @@ record TlsInventory(
     private static final Pattern CIPHER_SUITE_ID = Pattern.compile("\\s*\\(0x[0-9a-fA-F]+\\)$");
     private static final String DSA = "DSA";
 
-    /** The TLS 1.3 named groups that use (EC)DHE, the hybrid ones also use ML-KEM. */
+    /** The TLS 1.3 named groups that use (classical) ECDHE. */
     private static final Map<Integer, String> TLS13_EC_GROUPS =
             Map.of(
                     0x0017, "secp256r1",
                     0x0018, "secp384r1",
                     0x0019, "secp521r1",
                     0x001d, "x25519",
-                    0x001e, "x448",
-                    0x11eb, "SecP256r1MLKEM768",
-                    0x11ec, "X25519MLKEM768",
-                    0x11ed, "SecP384r1MLKEM1024");
+                    0x001e, "x448");
 
     /** The TLS 1.3 finite field DHE named groups, with their sizes. */
     private static final Map<Integer, Integer> TLS13_FFDHE_GROUPS =
@@ -143,10 +147,27 @@ record TlsInventory(
         }
     }
 
-    record KeyExchange(String type, int dhKeySize, String ecCurve) {
+    /**
+     * A key exchange.
+     *
+     * @param group the curve (ECDHE) or the named group (PQC), might be {@code null}.
+     */
+    record KeyExchange(String type, int dhKeySize, String group) {
         static final String DHE = ServerKeyExchange.KexType.DHE.name();
         static final String ECDHE = ServerKeyExchange.KexType.ECDHE.name();
+        static final String PQC = "PQC";
     }
+
+    /**
+     * The PQC key exchange support of the server.
+     *
+     * @param groups the PQC (hybrid or pure ML-KEM) groups supported, {@code null} if not known
+     *     (e.g. server without TLS 1.3).
+     * @param preferred whether or not the server prefers a PQC group when offered both PQC and
+     *     classical groups, {@code null} if not known.
+     * @param preferredGroup the group the server prefers, {@code null} if not known.
+     */
+    record PqKeyExchange(List<String> groups, Boolean preferred, String preferredGroup) {}
 
     /**
      * Creates the inventory from the data gathered by the given engine. Data that cannot be
@@ -167,6 +188,7 @@ record TlsInventory(
                 getCipherSuites(engine),
                 getCertificateChain(certificate, metadata),
                 getKeyExchange(metadata),
+                getPqKeyExchange(engine),
                 certificate);
     }
 
@@ -214,6 +236,22 @@ record TlsInventory(
         }
     }
 
+    /**
+     * Gets the PQC key exchange support. The results are cached by the engine, which also uses them
+     * for the risk scoring.
+     */
+    private static PqKeyExchange getPqKeyExchange(IEngine engine) {
+        try {
+            return new PqKeyExchange(
+                    engine.getPqKeyExchangeGroups(),
+                    engine.getPqKeyExchangePreferred(),
+                    engine.getPqPreferredGroup());
+        } catch (DeepVioletException e) {
+            LOGGER.debug("Failed to get the PQC key exchange support: {}", e.getMessage());
+            return null;
+        }
+    }
+
     private static IX509Certificate getCertificate(IEngine engine) {
         try {
             return engine.getCertificate();
@@ -248,7 +286,7 @@ record TlsInventory(
      * DeepViolet (6.1.1) reports the size of the encoded key for DSA, not the size of the key.
      */
     private static Map<String, Integer> getDsaKeySizes(TlsMetadata metadata) {
-        if (metadata == null) {
+        if (metadata == null || metadata.getCertificateChain() == null) {
             return Map.of();
         }
         Map<String, Integer> sizes = new HashMap<>();
@@ -283,7 +321,8 @@ record TlsInventory(
             return null;
         }
         if (metadata.isTLS13()) {
-            return getTls13KeyExchange(metadata.getServerHello().getKeyShareGroup());
+            ServerHello serverHello = metadata.getServerHello();
+            return serverHello != null ? getTls13KeyExchange(serverHello.getKeyShareGroup()) : null;
         }
         ServerKeyExchange keyExchange = metadata.getServerKeyExchange();
         if (keyExchange == null) {
@@ -296,6 +335,9 @@ record TlsInventory(
     }
 
     private static KeyExchange getTls13KeyExchange(int group) {
+        if (NamedGroup.isPostQuantum(group)) {
+            return new KeyExchange(KeyExchange.PQC, 0, NamedGroup.getName(group));
+        }
         String ecGroup = TLS13_EC_GROUPS.get(group);
         if (ecGroup != null) {
             return new KeyExchange(KeyExchange.ECDHE, 0, ecGroup);
@@ -348,7 +390,8 @@ record TlsInventory(
                         "protocols",
                         protocols.isEmpty() ? getNotAvailable() : String.join(", ", protocols))
                 + getLine("keysizes", formatKeySizes())
-                + getLine("keyexchange", formatKeyExchange());
+                + getLine("keyexchange", formatKeyExchange())
+                + formatPqKeyExchange();
     }
 
     String formatCipherSuites() {
@@ -384,8 +427,8 @@ record TlsInventory(
                                     cert.subjectDn(),
                                     cert.issuerDn(),
                                     cert.formatKey(),
-                                    cert.signatureAlgorithm(),
-                                    cert.notValidAfter()));
+                                    orNotAvailable(cert.signatureAlgorithm()),
+                                    orNotAvailable(cert.notValidAfter())));
         }
         return sb.toString();
     }
@@ -444,9 +487,27 @@ record TlsInventory(
             return getMessage("keyexchange.dhe", String.valueOf(keyExchange.dhKeySize()));
         }
         if (KeyExchange.ECDHE.equals(keyExchange.type())) {
-            return getMessage("keyexchange.ecdhe", orNotAvailable(keyExchange.ecCurve()));
+            return getMessage("keyexchange.ecdhe", orNotAvailable(keyExchange.group()));
+        }
+        if (KeyExchange.PQC.equals(keyExchange.type())) {
+            return getMessage("keyexchange.pqc", orNotAvailable(keyExchange.group()));
         }
         return getNotAvailable();
+    }
+
+    private String formatPqKeyExchange() {
+        PqKeyExchange pq =
+                Objects.requireNonNullElse(pqKeyExchange, new PqKeyExchange(null, null, null));
+        String groups;
+        if (pq.groups() == null) {
+            groups = getNotAvailable();
+        } else if (pq.groups().isEmpty()) {
+            groups = getMessage("pqkeyexchange.none");
+        } else {
+            groups = String.join(", ", pq.groups());
+        }
+        return getLine("pqkeyexchange", groups)
+                + getLine("pqkeyexchange.preferred", orNotAvailable(pq.preferredGroup()));
     }
 
     private static String orNotAvailable(String value) {

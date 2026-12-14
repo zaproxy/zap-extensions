@@ -48,6 +48,7 @@ import org.zaproxy.addon.commonlib.PolicyTag;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.ChainCertificate;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.CipherSuite;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.KeyExchange;
+import org.zaproxy.zap.extension.httpsinfo.TlsInventory.PqKeyExchange;
 
 /**
  * Active scan rule that performs HTTPS configuration analysis per host. Skips HTTP sites and raises
@@ -157,7 +158,7 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
                         "TLSv1.2",
                         "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
                         List.of(
-                                new CipherSuite("TLS_RSA_WITH_AES_128_CBC_SHA", "WEAK", "TLSv1.1"),
+                                new CipherSuite("TLS_RSA_WITH_3DES_EDE_CBC_SHA", "WEAK", "TLSv1.1"),
                                 new CipherSuite(
                                         "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
                                         "MEDIUM",
@@ -181,7 +182,8 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
                                         "SHA1withRSA",
                                         false,
                                         "2030-01-01")),
-                        new KeyExchange(KeyExchange.ECDHE, 0, "secp256r1"));
+                        new KeyExchange(KeyExchange.ECDHE, 0, "secp256r1"),
+                        new PqKeyExchange(List.of(), false, "X25519"));
         return List.of(
                 buildInfoAlert(null, exampleUri, exampleConfigReport).build(),
                 buildFailureAlert(null, exampleUri, exampleFailureReport, Alert.RISK_HIGH).build(),

@@ -33,7 +33,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.zaproxy.zap.extension.httpsinfo.PqcPolicyUnitTest.cert;
 import static org.zaproxy.zap.extension.httpsinfo.PqcPolicyUnitTest.cipher;
-import static org.zaproxy.zap.extension.httpsinfo.PqcPolicyUnitTest.inventory;
 
 import com.mps.deepviolet.api.DeepVioletException;
 import com.mps.deepviolet.api.ICipherSuite;
@@ -61,6 +60,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.ChainCertificate;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.CipherSuite;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.KeyExchange;
+import org.zaproxy.zap.extension.httpsinfo.TlsInventory.PqKeyExchange;
 import org.zaproxy.zap.testutils.TestUtils;
 
 /** Unit tests for {@link TlsInventory}. */
@@ -98,6 +98,9 @@ class TlsInventoryUnitTest extends TestUtils {
         TlsMetadata metadata = mock();
         given(metadata.getServerKeyExchange()).willReturn(keyExchange);
         given(engine.getTlsMetadata()).willReturn(metadata);
+        given(engine.getPqKeyExchangeGroups()).willReturn(List.of("X25519MLKEM768"));
+        given(engine.getPqKeyExchangePreferred()).willReturn(false);
+        given(engine.getPqPreferredGroup()).willReturn("X25519");
 
         // When
         TlsInventory inventory = TlsInventory.from("example.com:443", engine);
@@ -133,6 +136,9 @@ class TlsInventoryUnitTest extends TestUtils {
                                 false,
                                 "2030")));
         assertThat(inventory.keyExchange(), is(equalTo(new KeyExchange("DHE", 1024, null))));
+        assertThat(
+                inventory.pqKeyExchange(),
+                is(equalTo(new PqKeyExchange(List.of("X25519MLKEM768"), false, "X25519"))));
         assertThat(inventory.certificate(), is(sameInstance(leaf)));
         verify(engine).getCertificate();
     }
@@ -141,7 +147,8 @@ class TlsInventoryUnitTest extends TestUtils {
     @CsvSource({
         "0x001d, ECDHE, 0, x25519",
         "0x0017, ECDHE, 0, secp256r1",
-        "0x11ec, ECDHE, 0, X25519MLKEM768",
+        "0x11ec, PQC, 0, X25519MLKEM768",
+        "0x0201, PQC, 0, MLKEM768",
         "0x0100, DHE, 2048, ",
         "0x0104, DHE, 8192, "
     })
@@ -159,7 +166,7 @@ class TlsInventoryUnitTest extends TestUtils {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {-1, 0x0201, 0x6399})
+    @ValueSource(ints = {-1, 0x6399})
     void shouldNotGetTls13KeyExchangeForUnknownKeyShareGroup(int group) throws Exception {
         // Given
         TlsMetadata metadata = tls13Metadata(group);
@@ -227,6 +234,7 @@ class TlsInventoryUnitTest extends TestUtils {
         given(engine.getCipherSuites()).willThrow(new DeepVioletException("cipher suites"));
         given(engine.getCertificate()).willThrow(new DeepVioletException("certificate"));
         given(engine.getTlsMetadata()).willThrow(new DeepVioletException("metadata"));
+        given(engine.getPqKeyExchangeGroups()).willThrow(new DeepVioletException("pq"));
 
         // When
         TlsInventory inventory = TlsInventory.from("example.com:443", engine);
@@ -236,6 +244,7 @@ class TlsInventoryUnitTest extends TestUtils {
         assertThat(inventory.cipherSuites(), is(empty()));
         assertThat(inventory.certificateChain(), is(empty()));
         assertThat(inventory.keyExchange(), is(nullValue()));
+        assertThat(inventory.pqKeyExchange(), is(nullValue()));
         assertThat(inventory.protocols(), is(empty()));
         assertThat(inventory.certificate(), is(nullValue()));
     }
@@ -253,6 +262,7 @@ class TlsInventoryUnitTest extends TestUtils {
                                 cipher("B", "TLSv1.1"),
                                 cipher("C", "TLSv1.2")),
                         List.of(),
+                        null,
                         null);
 
         // When
@@ -275,6 +285,7 @@ class TlsInventoryUnitTest extends TestUtils {
                                 cipher("B", "TLSv1.1"),
                                 cipher("A", "TLSv1.3")),
                         List.of(),
+                        null,
                         null);
 
         // When
@@ -307,7 +318,8 @@ class TlsInventoryUnitTest extends TestUtils {
                                 cert("CN=leaf", "RSA", 2048, "SHA256withRSA", false),
                                 cert("CN=ca", "RSA", 4096, "SHA256withRSA", false),
                                 cert("CN=other", "EC", 256, "SHA256withECDSA", false)),
-                        new KeyExchange(KeyExchange.ECDHE, 0, "secp256r1"));
+                        new KeyExchange(KeyExchange.ECDHE, 0, "secp256r1"),
+                        new PqKeyExchange(List.of("X25519MLKEM768"), true, "X25519MLKEM768"));
 
         // When
         String report = inventory.formatReport();
@@ -326,6 +338,10 @@ class TlsInventoryUnitTest extends TestUtils {
                                         + "Certificate Key Sizes: RSA 2048-4096, EC 256"
                                         + NL
                                         + "Key Exchange: ECDHE secp256r1"
+                                        + NL
+                                        + "PQC Key Exchange Groups Supported: X25519MLKEM768"
+                                        + NL
+                                        + "Key Exchange Group Preferred (PQC and classical offered): X25519MLKEM768"
                                         + NL
                                         + "Cipher Suites:"
                                         + NL
@@ -354,6 +370,12 @@ class TlsInventoryUnitTest extends TestUtils {
         assertThat(report, containsString("Protocols Detected: Not available" + NL));
         assertThat(report, containsString("Certificate Key Sizes: Not available" + NL));
         assertThat(report, containsString("Key Exchange: Not available" + NL));
+        assertThat(report, containsString("PQC Key Exchange Groups Supported: Not available" + NL));
+        assertThat(
+                report,
+                containsString(
+                        "Key Exchange Group Preferred (PQC and classical offered): Not available"
+                                + NL));
         assertThat(report, containsString("Cipher Suites:" + NL + "  Not available" + NL));
         assertThat(report, containsString("  Certificate chain not available." + NL));
     }
@@ -394,6 +416,31 @@ class TlsInventoryUnitTest extends TestUtils {
     }
 
     @Test
+    void shouldFormatPqcKeyExchange() {
+        // Given
+        TlsInventory inventory =
+                new TlsInventory(
+                        "example.com:443",
+                        null,
+                        null,
+                        List.of(),
+                        List.of(),
+                        new KeyExchange(KeyExchange.PQC, 0, "X25519MLKEM768"),
+                        new PqKeyExchange(List.of(), false, "X25519"));
+
+        // When
+        String summary = inventory.formatSummary();
+
+        // Then
+        assertThat(summary, containsString("Key Exchange: PQC X25519MLKEM768" + NL));
+        assertThat(summary, containsString("PQC Key Exchange Groups Supported: None" + NL));
+        assertThat(
+                summary,
+                containsString(
+                        "Key Exchange Group Preferred (PQC and classical offered): X25519" + NL));
+    }
+
+    @Test
     void shouldFormatViolations() {
         assertThat(
                 TlsInventory.formatViolations(List.of("A", "B")),
@@ -401,6 +448,12 @@ class TlsInventoryUnitTest extends TestUtils {
         assertThat(
                 TlsInventory.formatViolations(List.of()),
                 is(equalTo("PQC Violations:" + NL + "  None" + NL)));
+    }
+
+    private static TlsInventory inventory(
+            List<CipherSuite> cipherSuites, List<ChainCertificate> chain, KeyExchange keyExchange) {
+        return new TlsInventory(
+                "example.com:443", null, null, cipherSuites, chain, keyExchange, null);
     }
 
     private static ICipherSuite cipherSuite(String name, String strength, String protocol) {

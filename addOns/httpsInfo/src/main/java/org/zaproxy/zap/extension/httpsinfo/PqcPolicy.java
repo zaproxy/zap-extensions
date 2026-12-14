@@ -22,52 +22,43 @@ package org.zaproxy.zap.extension.httpsinfo;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.parosproxy.paros.Constant;
-import org.zaproxy.zap.extension.httpsinfo.TlsInventory.ChainCertificate;
-import org.zaproxy.zap.extension.httpsinfo.TlsInventory.KeyExchange;
+import org.zaproxy.zap.extension.httpsinfo.TlsInventory.PqKeyExchange;
 
 /**
  * The Post Quantum Cryptography (PQC) requirements a {@link TlsInventory} is checked against.
  *
- * <p>The {@link #DEFAULT} policy is based on the Java 21 {@code jdk.tls.disabledAlgorithms} and
- * {@code jdk.certpath.disabledAlgorithms} values, with stricter RSA and DSA key sizes. Those
- * security properties are deliberately not read at runtime, as they are often changed to allow
- * connecting to (and reporting on) servers with legacy configurations.
+ * <p>The {@link #DEFAULT} policy is based on:
  *
- * @param allowedProtocols the protocols that may be supported, any others are violations.
- * @param deniedCipherSuites the patterns of the (IANA) names of the cipher suites not allowed.
- * @param minKeySizes the minimum certificate key size, by key algorithm, unknown sizes are not
- *     checked.
- * @param deniedSignatureAlgorithms the patterns of the certificate signature algorithms not
- *     allowed, self-signed certificates are not checked.
- * @param minDhKeySize the minimum size of the negotiated DHE key exchange.
+ * <ul>
+ *   <li>NIST IR 8547, which classifies RSA, ECDSA, EdDSA, DSA and (EC)DH as quantum-vulnerable
+ *       (deprecated after 2030, disallowed after 2035) and keeps AES (128 bits or more) as
+ *       approved;
+ *   <li>FIPS 203 (ML-KEM), FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA), the PQC replacements;
+ *   <li>draft-ietf-tls-ecdhe-mlkem, which defines the hybrid ML-KEM key exchange groups (e.g.
+ *       {@code X25519MLKEM768}) for TLS 1.3 only.
+ * </ul>
+ *
+ * @param pqcProtocols the protocols that support PQC key exchange, any others are violations.
+ * @param deniedCipherSuites the patterns of the (IANA) names of the cipher suites not allowed,
+ *     those with symmetric keys smaller than 128 bits.
+ * @param quantumVulnerableKeyAlgorithms the (Java) names of the certificate key algorithms that are
+ *     quantum-vulnerable, unknown algorithms are not checked.
  */
 record PqcPolicy(
-        Set<String> allowedProtocols,
+        Set<String> pqcProtocols,
         List<Pattern> deniedCipherSuites,
-        Map<String, Integer> minKeySizes,
-        List<Pattern> deniedSignatureAlgorithms,
-        int minDhKeySize) {
+        Set<String> quantumVulnerableKeyAlgorithms) {
 
     private static final String MESSAGE_PREFIX = "httpsinfo.pqc.violation.";
 
     static final PqcPolicy DEFAULT =
             new PqcPolicy(
-                    Set.of("TLSv1.2", "TLSv1.3"),
-                    patterns(
-                            "TLS_RSA_.*",
-                            "TLS_ECDH_.*",
-                            ".*_RC4_.*",
-                            ".*_DES(40)?_.*",
-                            ".*_3DES_EDE_CBC_.*",
-                            ".*_anon_.*",
-                            ".*_NULL_.*"),
-                    Map.of("RSA", 2048, "RSASSA-PSS", 2048, "DSA", 2048, "EC", 224),
-                    patterns("(MD2|MD5|SHA1)with.*"),
-                    1024);
+                    Set.of("TLSv1.3"),
+                    patterns(".*_NULL_.*", ".*_EXPORT.*", ".*_DES(40)?_.*", ".*_3DES_.*"),
+                    Set.of("RSA", "RSASSA-PSS", "EC", "DSA", "EdDSA", "Ed25519", "Ed448"));
 
     private static List<Pattern> patterns(String... regexes) {
         return Arrays.stream(regexes)
@@ -84,40 +75,29 @@ record PqcPolicy(
     List<String> check(TlsInventory inventory) {
         List<String> violations = new ArrayList<>();
         inventory.protocols().stream()
-                .filter(protocol -> !allowedProtocols.contains(protocol))
+                .filter(protocol -> !pqcProtocols.contains(protocol))
                 .forEach(protocol -> violations.add(getMessage("protocol", protocol)));
+        PqKeyExchange pqKeyExchange = inventory.pqKeyExchange();
+        if (pqKeyExchange != null && pqKeyExchange.groups() != null) {
+            if (pqKeyExchange.groups().isEmpty()) {
+                violations.add(getMessage("kex.unsupported"));
+            } else if (Boolean.FALSE.equals(pqKeyExchange.preferred())) {
+                violations.add(
+                        getMessage(
+                                "kex.notpreferred",
+                                pqKeyExchange.preferredGroup(),
+                                String.join(", ", pqKeyExchange.groups())));
+            }
+        }
         inventory.cipherSuiteNames().stream()
                 .filter(name -> matchesAny(deniedCipherSuites, name))
                 .forEach(name -> violations.add(getMessage("cipher", name)));
-        for (ChainCertificate cert : inventory.certificateChain()) {
-            Integer minKeySize = minKeySizes.get(cert.keyAlgorithm());
-            if (minKeySize != null && cert.keySize() > 0 && cert.keySize() < minKeySize) {
-                violations.add(
-                        getMessage(
-                                "keysize",
-                                cert.subjectDn(),
-                                cert.keyAlgorithm(),
-                                String.valueOf(cert.keySize()),
-                                String.valueOf(minKeySize)));
-            }
-            if (!cert.selfSigned()
-                    && cert.signatureAlgorithm() != null
-                    && matchesAny(deniedSignatureAlgorithms, cert.signatureAlgorithm())) {
-                violations.add(
-                        getMessage("signature", cert.subjectDn(), cert.signatureAlgorithm()));
-            }
-        }
-        KeyExchange keyExchange = inventory.keyExchange();
-        if (keyExchange != null
-                && KeyExchange.DHE.equals(keyExchange.type())
-                && keyExchange.dhKeySize() > 0
-                && keyExchange.dhKeySize() < minDhKeySize) {
-            violations.add(
-                    getMessage(
-                            "dh",
-                            String.valueOf(keyExchange.dhKeySize()),
-                            String.valueOf(minDhKeySize)));
-        }
+        inventory.certificateChain().stream()
+                .filter(cert -> quantumVulnerableKeyAlgorithms.contains(cert.keyAlgorithm()))
+                .forEach(
+                        cert ->
+                                violations.add(
+                                        getMessage("certkey", cert.subjectDn(), cert.formatKey())));
         return violations;
     }
 
