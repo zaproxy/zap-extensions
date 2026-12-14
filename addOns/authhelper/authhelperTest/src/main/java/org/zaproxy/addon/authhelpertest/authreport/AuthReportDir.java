@@ -41,6 +41,7 @@ public class AuthReportDir extends TestAuthDirectory {
         addPage(new JsonLoginPage(server));
         addPage(new AuthReportProtectedPage(server, "user"));
         addPage(new AuthReportProtectedPage(server, "data"));
+        addPage(new AuthReportSlowPage(server, "slow"));
     }
 
     @Override

@@ -1,4 +1,6 @@
-# A schema with one query, the endpoint is only accessible when authenticated.
+# A schema with three queries, one request each, the endpoint is only accessible when authenticated.
 type Query {
-  test: String
+  test1: String
+  test2: String
+  test3: String
 }

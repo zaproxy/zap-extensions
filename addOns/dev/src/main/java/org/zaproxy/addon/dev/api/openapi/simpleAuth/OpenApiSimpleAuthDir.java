@@ -19,23 +19,22 @@
  */
 package org.zaproxy.addon.dev.api.openapi.simpleAuth;
 
-import org.zaproxy.addon.dev.JsonTokenLoginPage;
-import org.zaproxy.addon.dev.TestAuthDirectory;
 import org.zaproxy.addon.dev.TestProxyServer;
-import org.zaproxy.addon.dev.TokenProtectedPage;
-import org.zaproxy.addon.dev.TokenVerificationPage;
+import org.zaproxy.addon.dev.TokenAuthDirectory;
 
 /**
  * A directory which contains an OpenAPI spec. The spec is available unauthenticated but the
  * endpoint it describes can only be accessed when a valid Authentication header is supplied. The
  * login page uses one JSON request to login endpoint. The token is returned in a standard field.
+ *
+ * <p>It has the {@code counts} and {@code config} pages of a {@link TokenAuthDirectory}, used by
+ * the integration tests of the OpenAPI add-on.
  */
-public class OpenApiSimpleAuthDir extends TestAuthDirectory {
+public class OpenApiSimpleAuthDir extends TokenAuthDirectory {
+
+    public static final String TEST_API_PAGE = "test-api";
 
     public OpenApiSimpleAuthDir(TestProxyServer server, String name) {
-        super(server, name);
-        this.addPage(new JsonTokenLoginPage(server, "login"));
-        this.addPage(new TokenVerificationPage(server, "user"));
-        this.addPage(new TokenProtectedPage(server, "test-api"));
+        super(server, name, TEST_API_PAGE);
     }
 }

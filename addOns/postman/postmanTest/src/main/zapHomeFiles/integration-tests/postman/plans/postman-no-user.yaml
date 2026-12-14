@@ -56,5 +56,5 @@ jobs:
     requestHeaderRegex: ""
     requestBodyRegex: ""
     responseHeaderRegex: "200 OK"
-    responseBodyRegex: '\Q{"authorised":0,"unauthorised":\E[1-9]\d*\Q}\E'
+    responseBodyRegex: '\Q{"authorised":0,"unauthorised":3}\E'
     onFail: "error"

@@ -48,6 +48,7 @@ import org.zaproxy.zap.authentication.FormBasedAuthenticationMethodType.FormBase
 import org.zaproxy.zap.authentication.HttpAuthenticationMethodType.HttpAuthenticationMethod;
 import org.zaproxy.zap.authentication.JsonBasedAuthenticationMethodType;
 import org.zaproxy.zap.authentication.JsonBasedAuthenticationMethodType.JsonBasedAuthenticationMethod;
+import org.zaproxy.zap.authentication.ManualAuthenticationMethodType.ManualAuthenticationMethod;
 import org.zaproxy.zap.authentication.ScriptBasedAuthenticationMethodType;
 import org.zaproxy.zap.authentication.ScriptBasedAuthenticationMethodType.ScriptBasedAuthenticationMethod;
 import org.zaproxy.zap.extension.authentication.ExtensionAuthentication;
@@ -143,6 +144,8 @@ public class AuthenticationData extends AutomationData {
             JobUtils.addPrivateField(parameters, PARAM_REALM, httpAuthMethod);
             JobUtils.addPrivateField(parameters, PARAM_HOSTNAME, httpAuthMethod);
             JobUtils.addPrivateField(parameters, PARAM_PORT, httpAuthMethod);
+        } else if (authMethod instanceof ManualAuthenticationMethod) {
+            setMethod(AuthenticationData.METHOD_MANUAL);
         } else if (authMethod instanceof FormBasedAuthenticationMethod) {
             FormBasedAuthenticationMethod formAuthMethod =
                     (FormBasedAuthenticationMethod) authMethod;
