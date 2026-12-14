@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
 
+### Fixed
+- False positives in the Path Traversal scan rule's URL file name check (alertRef 6-5) when the parameter accepts any value of the right format, for example numeric IDs in REST APIs. That check also now only runs at Low Alert Threshold, and includes evidence and other info in alerts.
 
 ## [85] - 2026-12-02
 ### Changed

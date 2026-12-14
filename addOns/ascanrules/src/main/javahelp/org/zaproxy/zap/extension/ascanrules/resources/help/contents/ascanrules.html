@@ -282,11 +282,11 @@ Alert ID: <a href="https://www.zaproxy.org/docs/alerts/40008/">40008</a>.
 
 This rule attempts to access files and directories outside of the web document root by constructing various combinations of pathname prefixes
 and local file targets for Windows and *NIX systems as well as Java servlets. If the body of the response matches a pattern corresponding to the
-current target file an alert is raised and the scanner returns immediately. If none of the common local file targets succeed, path traversal is 
-attempted using the filename in the URL. As long as submitting an arbitrary filename does not return an OK status code but the real filename does, an alert is raised
-and the scanner returns immediately.
+current target file an alert is raised and the scanner returns immediately. If none of the common local file targets succeed and the Alert Threshold is Low,
+path traversal is attempted using the filename in the URL. As long as submitting an arbitrary filename, and a random filename similar to the real one,
+do not return an OK status code but the real filename does, an alert is raised and the scanner returns immediately.
 <p>
-Note: This scan rule has one check that is excluded at High Alert Threshold.
+Note: This scan rule has one check, the URL filename check (alertRef 6-5), that is only run at Low Alert Threshold.
 <p>
 Latest code: <a href="https://github.com/zaproxy/zap-extensions/blob/main/addOns/ascanrules/src/main/java/org/zaproxy/zap/extension/ascanrules/PathTraversalScanRule.java">PathTraversalScanRule.java</a>
 <br>

@@ -24,13 +24,16 @@ import static org.zaproxy.zap.extension.ascanrules.utils.Constants.NULL_BYTE_CHA
 import java.io.IOException;
 import java.net.SocketException;
 import java.net.UnknownHostException;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.random.RandomGenerator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.apache.commons.httpclient.URIException;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
@@ -195,6 +198,11 @@ public class PathTraversalScanRule extends AbstractAppParamPlugin
      * Standard local file prefixes
      */
     private static final String[] LOCAL_FILE_RELATIVE_PREFIXES = {"", "/", "\\"};
+
+    private static final Pattern ERROR_PATTERN =
+            Pattern.compile("Exception|Error", Pattern.CASE_INSENSITIVE);
+
+    private static final RandomGenerator RANDOM = new SecureRandom();
 
     private static final List<String> DIR_EVIDENCE_LIST =
             List.of(NIX_DIR_EVIDENCE, WIN_DIR_EVIDENCE);
@@ -433,10 +441,11 @@ public class PathTraversalScanRule extends AbstractAppParamPlugin
                 }
             }
 
-            if (getAlertThreshold().equals(AlertThreshold.LOW)
-                    || getAlertThreshold().equals(AlertThreshold.MEDIUM)) {
+            if (AlertThreshold.LOW.equals(getAlertThreshold())) {
                 // Check 5: try a local file Path Traversal on the file name of the URL (which
                 // obviously will not be in the target list above).
+                // Only run at LOW threshold as it does not match any file contents, so is more
+                // prone to false positives.
                 // first send a query for a random parameter value, and see if we get a 200 back
                 // if 200 is returned, abort this check (on the url filename itself), because it
                 // would be unreliable.
@@ -444,36 +453,18 @@ public class PathTraversalScanRule extends AbstractAppParamPlugin
                 // something!
                 // this logic is all about avoiding false positives, while still attempting to match
                 // on actual vulnerabilities
-                msg = getNewMsg();
-                setParameter(msg, param, NON_EXISTANT_FILENAME);
-
-                // send the modified message (with a hopefully non-existent filename), and see what
-                // we get back
-                try {
-                    sendAndReceive(msg);
-
-                } catch (SocketException
-                        | IllegalStateException
-                        | UnknownHostException
-                        | IllegalArgumentException
-                        | URIException ex) {
-                    LOGGER.debug(
-                            "Caught {} {} when accessing: {}",
-                            ex.getClass().getName(),
-                            ex.getMessage(),
-                            msg.getRequestHeader().getURI());
-
+                msg = sendWithParamValue(param, NON_EXISTANT_FILENAME);
+                if (msg == null) {
                     return; // Something went wrong, no point continuing
                 }
 
-                // do some pattern matching on the results.
-                Pattern errorPattern = Pattern.compile("Exception|Error", Pattern.CASE_INSENSITIVE);
-                Matcher errorMatcher = errorPattern.matcher(msg.getResponseBody().toString());
+                ControlResult control = ControlResult.of(NON_EXISTANT_FILENAME, msg);
 
                 String urlfilename = msg.getRequestHeader().getURI().getName();
 
                 // url file name may be empty, i.e. there is no file name for next check
-                if (!StringUtils.isEmpty(urlfilename) && (!isPage200(msg) || errorMatcher.find())) {
+                if (!StringUtils.isEmpty(urlfilename)
+                        && (!isPage200(msg) || control.errorText() != null)) {
 
                     LOGGER.debug(
                             "It is possible to check for local file Path Traversal on the url filename on [{}] [{}], [{}]",
@@ -481,52 +472,57 @@ public class PathTraversalScanRule extends AbstractAppParamPlugin
                             msg.getRequestHeader().getURI(),
                             param);
 
-                    String prefixedUrlfilename;
-
                     // for the url filename, try each of the prefixes in turn
                     for (String prefix : LOCAL_FILE_RELATIVE_PREFIXES) {
                         if (isStop()) {
                             return;
                         }
 
-                        prefixedUrlfilename = prefix + urlfilename;
-                        msg = getNewMsg();
-                        setParameter(msg, param, prefixedUrlfilename);
-
-                        // send the modified message (with the url filename), and see what we get
-                        // back
-                        try {
-                            sendAndReceive(msg);
-
-                        } catch (SocketException
-                                | IllegalStateException
-                                | UnknownHostException
-                                | IllegalArgumentException
-                                | URIException ex) {
-                            LOGGER.debug(
-                                    "Caught {} {} when accessing: {}",
-                                    ex.getClass().getName(),
-                                    ex.getMessage(),
-                                    msg.getRequestHeader().getURI());
-
-                            continue; // Something went wrong, move to the next prefix in the loop
+                        String prefixedUrlfilename = prefix + urlfilename;
+                        msg = sendWithParamValue(param, prefixedUrlfilename);
+                        if (msg == null || !isSuccessWithoutError(msg)) {
+                            continue;
                         }
 
-                        // did we get an Exception or an Error?
-                        errorMatcher = errorPattern.matcher(msg.getResponseBody().toString());
-                        if (isPage200(msg) && (!errorMatcher.find())) {
-
-                            // if it returns OK, and the random string above did NOT return ok, then
-                            // raise an alert since the filename has likely been picked up and used
-                            // as a file name from the parameter
-                            createUnmatchedAlert(param, prefixedUrlfilename)
-                                    .setMessage(msg)
-                                    .raise();
-
-                            // All done. No need to look for vulnerabilities on subsequent
-                            // parameters on the same request (to reduce performance impact)
+                        // The url filename was accepted, but so might any value of the same shape
+                        // (e.g. any numeric ID in a REST API), so check that a similar value which
+                        // should not exist is rejected.
+                        String similarValue = createSimilarValue(urlfilename, RANDOM);
+                        if (similarValue == null) {
+                            // Cannot create a similar value, fall back to the original behaviour
+                            raiseUnmatchedAlert(param, prefixedUrlfilename, msg, control, null);
                             return;
                         }
+                        String prefixedSimilarValue = prefix + similarValue;
+                        HttpMessage similarMsg = sendWithParamValue(param, prefixedSimilarValue);
+                        if (isStop()) {
+                            return;
+                        }
+                        if (similarMsg == null) {
+                            continue;
+                        }
+                        if (isSuccessWithoutError(similarMsg)) {
+                            LOGGER.debug(
+                                    "Similar value [{}] also accepted, the parameter is unlikely to be a file name: {}",
+                                    similarValue,
+                                    similarMsg.getRequestHeader().getURI());
+                            // Other prefixes would be expected to behave the same way
+                            break;
+                        }
+
+                        // if it returns OK, and the random string above and the similar value did
+                        // NOT return ok, then raise an alert since the filename has likely been
+                        // picked up and used as a file name from the parameter
+                        raiseUnmatchedAlert(
+                                param,
+                                prefixedUrlfilename,
+                                msg,
+                                control,
+                                ControlResult.of(prefixedSimilarValue, similarMsg));
+
+                        // All done. No need to look for vulnerabilities on subsequent
+                        // parameters on the same request (to reduce performance impact)
+                        return;
                     }
                 }
             }
@@ -575,33 +571,15 @@ public class PathTraversalScanRule extends AbstractAppParamPlugin
             return false;
         }
 
-        // get a new copy of the original message (request only)
-        // and set the specific pattern
-        HttpMessage msg = getNewMsg();
-        setParameter(msg, param, newValue);
-
         LOGGER.debug(
                 "Checking [{}] [{}], parameter [{}] for Windows Path Traversal (local file) with value [{}]",
-                msg.getRequestHeader().getMethod(),
-                msg.getRequestHeader().getURI(),
+                getBaseMsg().getRequestHeader().getMethod(),
+                getBaseMsg().getRequestHeader().getURI(),
                 param,
                 newValue);
 
-        // send the modified request, and see what we get back
-        try {
-            sendAndReceive(msg);
-
-        } catch (SocketException
-                | IllegalStateException
-                | UnknownHostException
-                | IllegalArgumentException
-                | URIException ex) {
-            LOGGER.debug(
-                    "Caught {} {} when accessing: {}",
-                    ex.getClass().getName(),
-                    ex.getMessage(),
-                    msg.getRequestHeader().getURI());
-
+        HttpMessage msg = sendWithParamValue(param, newValue);
+        if (msg == null) {
             return false; // Something went wrong, no point continuing
         }
 
@@ -610,7 +588,10 @@ public class PathTraversalScanRule extends AbstractAppParamPlugin
 
         // if the output matches, and we get a 200
         if (isPage200(msg) && match != null) {
-            createMatchedAlert(param, newValue, match, check).setMessage(msg).raise();
+            createMatchedAlert(param, newValue, match, check)
+                    .setEvidence(getRawEvidence(msg, match))
+                    .setMessage(msg)
+                    .raise();
 
             // All done. No need to look for vulnerabilities on subsequent parameters
             // on the same request (to reduce performance impact)
@@ -618,6 +599,39 @@ public class PathTraversalScanRule extends AbstractAppParamPlugin
         }
 
         return false;
+    }
+
+    /**
+     * Gets the evidence as it appears in the response. For HTML responses the match is done on the
+     * unescaped body, so the matched text might be HTML escaped in the actual response.
+     *
+     * @param msg the message with the response.
+     * @param match the text that was matched.
+     * @return the matched text as it appears in the response, or the match itself if not found.
+     */
+    private static String getRawEvidence(HttpMessage msg, String match) {
+        if (!msg.getResponseHeader().isHtml()) {
+            return match;
+        }
+        String body = msg.getResponseBody().toString();
+        if (body.contains(match)) {
+            return match;
+        }
+        String escapedPattern =
+                match.chars()
+                        .mapToObj(
+                                c ->
+                                        "(?:"
+                                                + Pattern.quote(Character.toString(c))
+                                                + "|&#?\\w{1,8};)")
+                        .collect(Collectors.joining());
+        Matcher matcher = Pattern.compile(escapedPattern).matcher(body);
+        while (matcher.find()) {
+            if (StringEscapeUtils.unescapeHtml4(matcher.group()).equals(match)) {
+                return matcher.group();
+            }
+        }
+        return match;
     }
 
     private static String getContentsToMatch(HttpMessage message) {
@@ -646,12 +660,132 @@ public class PathTraversalScanRule extends AbstractAppParamPlugin
         return 33;
     }
 
-    private AlertBuilder createUnmatchedAlert(String param, String attack) {
+    private HttpMessage sendWithParamValue(String param, String value) throws IOException {
+        HttpMessage msg = getNewMsg();
+        setParameter(msg, param, value);
+        try {
+            sendAndReceive(msg);
+            return msg;
+        } catch (SocketException
+                | IllegalStateException
+                | UnknownHostException
+                | IllegalArgumentException
+                | URIException ex) {
+            LOGGER.debug(
+                    "Caught {} {} when accessing: {}",
+                    ex.getClass().getName(),
+                    ex.getMessage(),
+                    msg.getRequestHeader().getURI());
+            return null;
+        }
+    }
+
+    private static String findErrorText(HttpMessage msg) {
+        Matcher errorMatcher = ERROR_PATTERN.matcher(msg.getResponseBody().toString());
+        return errorMatcher.find() ? errorMatcher.group() : null;
+    }
+
+    private boolean isSuccessWithoutError(HttpMessage msg) {
+        return isPage200(msg) && findErrorText(msg) == null;
+    }
+
+    /**
+     * Creates a value with the same shape as the given one, each digit and ASCII letter replaced by
+     * a random one of the same type, keeping any other characters and the file extension.
+     *
+     * @param value the value to base the new value on.
+     * @param random the source of randomness.
+     * @return the similar value, or {@code null} if a different value could not be created.
+     */
+    static String createSimilarValue(String value, RandomGenerator random) {
+        int extIdx = value.lastIndexOf('.');
+        int end = extIdx > 0 ? extIdx : value.length();
+        if (value.substring(0, end).chars().noneMatch(PathTraversalScanRule::isAsciiAlphanumeric)) {
+            return null;
+        }
+        for (int attempt = 0; attempt < 10; attempt++) {
+            StringBuilder sb = new StringBuilder(value.length());
+            for (int i = 0; i < end; i++) {
+                sb.append(randomCharOfSameType(value.charAt(i), random));
+            }
+            String similar = sb.append(value, end, value.length()).toString();
+            if (!similar.equals(value)) {
+                return similar;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isAsciiAlphanumeric(int c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    }
+
+    private static char randomCharOfSameType(char c, RandomGenerator random) {
+        if (c >= '0' && c <= '9') {
+            return (char) ('0' + random.nextInt(10));
+        }
+        if (c >= 'a' && c <= 'z') {
+            return (char) ('a' + random.nextInt(26));
+        }
+        if (c >= 'A' && c <= 'Z') {
+            return (char) ('A' + random.nextInt(26));
+        }
+        return c;
+    }
+
+    private void raiseUnmatchedAlert(
+            String param,
+            String attack,
+            HttpMessage msg,
+            ControlResult control,
+            ControlResult similarControl) {
+        createUnmatchedAlert(
+                        param,
+                        attack,
+                        msg.getResponseHeader().getPrimeHeader(),
+                        control,
+                        similarControl)
+                .setMessage(msg)
+                .raise();
+    }
+
+    private AlertBuilder createUnmatchedAlert(
+            String param,
+            String attack,
+            String evidence,
+            ControlResult control,
+            ControlResult similarControl) {
+        String otherInfo =
+                similarControl == null
+                        ? Constant.messages.getString(
+                                MESSAGE_PREFIX + "unmatched.otherinfo",
+                                attack,
+                                control.value(),
+                                getResponseInfo(control))
+                        : Constant.messages.getString(
+                                MESSAGE_PREFIX + "unmatched.otherinfo.similar",
+                                attack,
+                                control.value(),
+                                getResponseInfo(control),
+                                similarControl.value(),
+                                getResponseInfo(similarControl));
         return newAlert()
                 .setConfidence(Alert.CONFIDENCE_LOW)
                 .setParam(param)
                 .setAttack(attack)
+                .setEvidence(evidence)
+                .setOtherInfo(otherInfo)
                 .setAlertRef(getId() + "-" + 5);
+    }
+
+    private static String getResponseInfo(ControlResult control) {
+        return control.errorText() == null
+                ? Constant.messages.getString(
+                        MESSAGE_PREFIX + "unmatched.otherinfo.response", control.statusCode())
+                : Constant.messages.getString(
+                        MESSAGE_PREFIX + "unmatched.otherinfo.response.error",
+                        control.statusCode(),
+                        control.errorText());
     }
 
     private AlertBuilder createMatchedAlert(
@@ -680,13 +814,30 @@ public class PathTraversalScanRule extends AbstractAppParamPlugin
         String param = "query";
         List<Alert> list = new ArrayList<>(5);
         list.add(
-                createMatchedAlert(param, "file:///c:/Windows/system.ini", "\\[drivers\\]", 1)
-                        .build());
-        list.add(createMatchedAlert(param, "/etc/passwd", "root:.:0:0", 2).build());
-        list.add(createMatchedAlert(param, "c:\\", "Program\\sFiles", 3).build());
+                createMatchedAlert(param, "file:///c:/Windows/system.ini", "[drivers]", 1).build());
+        list.add(createMatchedAlert(param, "/etc/passwd", "root:x:0:0", 2).build());
+        list.add(createMatchedAlert(param, "c:\\", WIN_DIR_EVIDENCE, 3).build());
         list.add(createMatchedAlert(param, "WEB-INF/web.xml", "</web-app>", 4).build());
-        list.add(createUnmatchedAlert(param, "C:/").build());
+        list.add(
+                createUnmatchedAlert(
+                                param,
+                                "C:/",
+                                "HTTP/1.1 200 OK",
+                                new ControlResult(NON_EXISTANT_FILENAME, "404", null),
+                                new ControlResult("A:/", "404", null))
+                        .build());
         return list;
+    }
+
+    /** The result of a request sent with a value which is not expected to exist. */
+    private record ControlResult(String value, String statusCode, String errorText) {
+
+        static ControlResult of(String value, HttpMessage msg) {
+            return new ControlResult(
+                    value,
+                    String.valueOf(msg.getResponseHeader().getStatusCode()),
+                    findErrorText(msg));
+        }
     }
 
     private interface ContentsMatcher {
