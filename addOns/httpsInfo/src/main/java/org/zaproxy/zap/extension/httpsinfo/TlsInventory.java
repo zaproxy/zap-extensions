@@ -54,11 +54,6 @@ import org.parosproxy.paros.Constant;
 /**
  * The TLS configuration of a server, as reported by DeepViolet.
  *
- * <p>Note that DeepViolet (6.1.1) offers {@code TLS_FALLBACK_SCSV} when probing the protocols
- * supported, so servers that implement RFC 7507 reject all but their highest protocol, and the
- * lower protocols (and their cipher suites) are not reported. See
- * https://github.com/spoofzu/DeepViolet/issues/422
- *
  * @param hostAndPort the host and port of the server.
  * @param negotiatedProtocol the negotiated protocol, might be {@code null}.
  * @param negotiatedCipherSuite the negotiated cipher suite, might be {@code null}.

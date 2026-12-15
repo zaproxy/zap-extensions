@@ -84,9 +84,6 @@ DeepViolet risk scoring rules <code>SYS-0001100</code> (PQC supported but classi
 are not PQC violations, they are reported by the 10205-2 alert.
 </p>
 <p>
-Note that DeepViolet offers <code>TLS_FALLBACK_SCSV</code> when probing the protocols supported, so servers which implement
-RFC 7507 reject all but their highest protocol, and the lower protocols also supported (and their cipher suites) are not detected, see
-<a href="https://github.com/spoofzu/DeepViolet/issues/422">DeepViolet issue 422</a>.
 The negotiated cipher suite is always checked. DeepViolet does not offer PQC groups when negotiating, so the negotiated
 key exchange is always classical, the PQC support is obtained with separate probes, which are only conclusive for TLS 1.3 servers.
 Certificates of unknown key algorithms are not checked, and the root certificate is only checked if sent by the server.

@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   along with the Post Quantum Cryptography (PQC) violations.
 - The HTTPS Info panel now also shows the TLS configuration details and the PQC violations.
 
+### Changed
+- Update to DeepViolet 6.1.2, which fixes under-reporting of supported protocol versions and cipher suites.
+
 ## [17] - 2026-10-08
 ### Changed
 - Depend on newer version of Network add-on.
