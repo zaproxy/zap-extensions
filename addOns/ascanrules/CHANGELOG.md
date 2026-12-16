@@ -4,6 +4,9 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Added
+- The Hidden File Finder scan rule now checks for AI coding agent configuration files (MCP server configurations, Claude Code and Gemini CLI settings).
+
 ### Changed
 - Update dependency.
 
