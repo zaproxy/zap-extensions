@@ -107,7 +107,7 @@ public class ExtensionAuthhelper extends ExtensionAdaptor {
             new Integer[] {
                 HistoryReference.TYPE_PROXIED, HistoryReference.TYPE_ZAP_USER,
                 HistoryReference.TYPE_SPIDER, HistoryReference.TYPE_SPIDER_AJAX,
-                HistoryReference.TYPE_AUTHENTICATION
+                HistoryReference.TYPE_CLIENT_SPIDER, HistoryReference.TYPE_AUTHENTICATION
             };
 
     public static final Set<Integer> HISTORY_TYPES_SET = Set.of(HISTORY_TYPES);
@@ -198,7 +198,6 @@ public class ExtensionAuthhelper extends ExtensionAdaptor {
             extAuth.getAuthenticationMethodTypes().remove(OAUTH2_AUTH_TYPE);
         }
         AuthUtils.disableBrowserAuthentication();
-        BrowserBasedAuthenticationMethodType.stopProxies();
         AuthUtils.clean();
 
         TotpSupport.setTotpGenerator(null);
@@ -206,7 +205,6 @@ public class ExtensionAuthhelper extends ExtensionAdaptor {
 
     @Override
     public void stop() {
-        BrowserBasedAuthenticationMethodType.stopProxies();
         AuthUtils.clean();
     }
 
@@ -387,7 +385,6 @@ public class ExtensionAuthhelper extends ExtensionAdaptor {
 
         @Override
         public void sessionAboutToChange(Session session) {
-            BrowserBasedAuthenticationMethodType.stopProxies();
             if (authDiagCollector != null) {
                 authDiagCollector.reset();
             }

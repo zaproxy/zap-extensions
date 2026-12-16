@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 
 
+## [68] - 2026-12-02
+### Changed
+- Dependency update.
+- Updated alert reference links aligning with recent OWASP website changes.
+
 ## [67] - 2026-10-08
 ### Changed
 - Dependency update.
@@ -646,6 +651,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Updated to support new addon format
 
+[68]: https://github.com/zaproxy/zap-extensions/releases/ascanrulesBeta-v68
 [67]: https://github.com/zaproxy/zap-extensions/releases/ascanrulesBeta-v67
 [66]: https://github.com/zaproxy/zap-extensions/releases/ascanrulesBeta-v66
 [65]: https://github.com/zaproxy/zap-extensions/releases/ascanrulesBeta-v65

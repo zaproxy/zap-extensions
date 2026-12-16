@@ -157,6 +157,10 @@ public class TestDirectory extends TestNode {
                     contentType = "application/json";
                 } else if (name.endsWith(".yaml")) {
                     contentType = "application/yaml";
+                } else if (name.endsWith(".wsdl") || name.endsWith(".xml")) {
+                    contentType = "text/xml";
+                } else if (name.endsWith(".graphql")) {
+                    contentType = "application/graphql";
                 } else {
                     LOGGER.error("Unexpected tutorial file extension: {}", name);
                 }

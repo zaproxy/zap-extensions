@@ -1,0 +1,61 @@
+---
+# Imports the OpenAPI definition of the simple auth test app (3 requests) with the user, then checks that all the
+# requests to the endpoint were authorised.
+env:
+  contexts:
+  - name: "openapi-simple-auth"
+    urls:
+    - "http://localhost:9091/api/openapi/simple-auth/"
+    includePaths:
+    - "http://localhost:9091/api/openapi/simple-auth/.*"
+    authentication:
+      method: "json"
+      parameters:
+        loginPageUrl: "http://localhost:9091/api/openapi/simple-auth/"
+        loginRequestUrl: "http://localhost:9091/api/openapi/simple-auth/login"
+        loginRequestBody: '{"user":"{%username%}","password":"{%password%}"}'
+      verification:
+        method: "poll"
+        loggedInRegex: '\Q"result":"OK"\E'
+        loggedOutRegex: '\Q"result":"FAIL"\E'
+        pollFrequency: 60
+        pollUnits: "requests"
+        pollUrl: "http://localhost:9091/api/openapi/simple-auth/user"
+        pollPostData: ""
+    sessionManagement:
+      method: "headers"
+      parameters:
+        Authorization: "{%json:accesstoken%}"
+    users:
+    - name: "test"
+      credentials:
+        username: "test@test.com"
+        password: "password123"
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    continueOnFailure: false
+    progressToStdout: true
+  vars: {}
+jobs:
+- type: "openapi"
+  name: "openapi"
+  parameters:
+    apiUrl: "http://localhost:9091/api/openapi/simple-auth/openapi.json"
+    user: "test"
+- type: "requestor"
+  name: "access counts"
+  requests:
+  - url: "http://localhost:9091/api/openapi/simple-auth/counts"
+    method: "GET"
+    responseCode: 200
+  tests:
+  - name: "requests authorised"
+    type: "url"
+    url: "http://localhost:9091/api/openapi/simple-auth/counts"
+    operator: "and"
+    requestHeaderRegex: ""
+    requestBodyRegex: ""
+    responseHeaderRegex: "200 OK"
+    responseBodyRegex: '\Q{"authorised":3,"unauthorised":0}\E'
+    onFail: "error"

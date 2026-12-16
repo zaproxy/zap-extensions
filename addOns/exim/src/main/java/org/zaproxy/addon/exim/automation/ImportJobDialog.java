@@ -44,13 +44,14 @@ public class ImportJobDialog extends StandardFieldsDialog {
     private static final String FILE_NAME_PARAM = "exim.automation.dialog.filename";
     private static final String SEND_REQUESTS_PARAM = "exim.automation.import.dialog.sendrequests";
     private static final String MAX_MESSAGES_PARAM = "exim.automation.import.dialog.maxmessages";
+    private static final String USER_PARAM = "automation.dialog.all.user";
 
     private ImportJob job;
 
     private DefaultComboBoxModel<ImportTypeOption> typeOptionModel;
 
     public ImportJobDialog(ImportJob job) {
-        super(View.getSingleton().getMainFrame(), TITLE, DisplayUtils.getScaledDimension(500, 270));
+        super(View.getSingleton().getMainFrame(), TITLE, DisplayUtils.getScaledDimension(500, 295));
         this.job = job;
 
         this.addTextField(NAME_PARAM, this.job.getData().getName());
@@ -79,6 +80,9 @@ public class ImportJobDialog extends StandardFieldsDialog {
                 Boolean.TRUE.equals(this.job.getParameters().getSendRequests()));
         this.addNumberField(
                 MAX_MESSAGES_PARAM, 0, Integer.MAX_VALUE, job.getParameters().getMaxMessages());
+
+        addComboField(
+                USER_PARAM, job.getEnv().getAllUserNamesWithEmpty(), job.getParameters().getUser());
         this.addPadding();
     }
 
@@ -110,6 +114,7 @@ public class ImportJobDialog extends StandardFieldsDialog {
         this.job.getParameters().setFileName(getStringValue(FILE_NAME_PARAM));
         this.job.getParameters().setSendRequests(getBoolValue(SEND_REQUESTS_PARAM));
         this.job.getParameters().setMaxMessages(getIntValue(MAX_MESSAGES_PARAM));
+        this.job.getParameters().setUser(getStringValue(USER_PARAM));
         this.job.resetAndSetChanged();
     }
 

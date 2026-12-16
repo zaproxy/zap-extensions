@@ -4,8 +4,36 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Fixed
+- Improve JavaScript processing performance of the Information Disclosure - Suspicious Comments scan rule while retaining its existing comment extraction.
+- Loosely Scoped Cookie scan rule no longer fails when the response also sets an invalid cookie or a cookie with the same name and no domain.
+
+## [80] - 2026-12-02
+### Changed
+- The Content Security Policy scan rule now:
+    - also reports a missing or wildcard `base-uri` directive.
+    - accepts commas in `meta` policies, treating each as a separate policy (as Chromium based browsers do, Firefox treats the content as a single policy) and notes this in the alerts.
+    - reports, at Low threshold, `script-src` policies which include `'wasm-unsafe-eval'` (informational).
+- The User Controlled Open Redirect scan rule now detects redirects with all redirection status codes (e.g. 303, 307, 308), not just 301 and 302.
+- Update dependencies.
+- Updated alert reference links aligning with recent OWASP website changes.
+
+## [79] - 2026-11-18
+### Added
+- The Server Side Technology Version with Known Vulnerabilities scan rule now also detects nginx versions with known vulnerabilities.
+
+### Changed
+- The Content Security Policy scan rule now also reports a missing or wildcard `base-uri` directive.
+- Updated the Apache HTTP Server known vulnerabilities, and replaced non-breaking spaces in their descriptions.
+
+### Fixed
+- Viewstate scan rule: reduce false positives for IP addresses, no longer matching assembly version numbers (e.g. `Version=12.0.0.0`), invalid addresses (e.g. `999.999.999.999`) or parts of longer dotted number sequences.
+
+## [78] - 2026-11-13
 ### Changed
 - Maintenance changes.
+- Update dependency.
+- Server Side Technology Version with Known Vulnerabilities scan rule to also check for Apache HTTP Server versions against the httpd project's CVE records.
 
 ## [77] - 2026-10-22
 ### Added
@@ -716,6 +744,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 
 
+[80]: https://github.com/zaproxy/zap-extensions/releases/pscanrules-v80
+[79]: https://github.com/zaproxy/zap-extensions/releases/pscanrules-v79
+[78]: https://github.com/zaproxy/zap-extensions/releases/pscanrules-v78
 [77]: https://github.com/zaproxy/zap-extensions/releases/pscanrules-v77
 [76]: https://github.com/zaproxy/zap-extensions/releases/pscanrules-v76
 [75]: https://github.com/zaproxy/zap-extensions/releases/pscanrules-v75

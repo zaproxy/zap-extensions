@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 
 
+## [0.5.0] - 2026-12-02
+
+### Fixed
+- Set the correct `Content-Length` in JSON responses containing non-ASCII characters (Issue 9532).
+- Decode request bodies as UTF-8 so non-ASCII tool arguments are not corrupted (Issue 9576).
+
 ## [0.4.0] - 2026-08-26
 
 ### Fixed
@@ -43,6 +49,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - First version with initial resources, tools, and prompts.
 
+[0.5.0]: https://github.com/zaproxy/zap-extensions/releases/mcp-v0.5.0
 [0.4.0]: https://github.com/zaproxy/zap-extensions/releases/mcp-v0.4.0
 [0.3.0]: https://github.com/zaproxy/zap-extensions/releases/mcp-v0.3.0
 [0.2.0]: https://github.com/zaproxy/zap-extensions/releases/mcp-v0.2.0

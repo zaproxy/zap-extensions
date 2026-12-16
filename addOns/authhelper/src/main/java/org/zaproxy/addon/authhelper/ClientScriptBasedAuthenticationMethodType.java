@@ -43,7 +43,6 @@ import org.zaproxy.addon.authhelper.internal.ClientSideHandler;
 import org.zaproxy.addon.authhelper.internal.ZestAuthRunner;
 import org.zaproxy.addon.commonlib.internal.TotpSupport;
 import org.zaproxy.addon.network.ExtensionNetwork;
-import org.zaproxy.addon.network.server.HttpMessageHandler;
 import org.zaproxy.addon.network.server.ServerInfo;
 import org.zaproxy.zap.authentication.AbstractAuthenticationMethodOptionsPanel;
 import org.zaproxy.zap.authentication.AuthenticationCredentials;
@@ -90,16 +89,7 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
 
     private ExtensionScript extensionScript;
 
-    private ClientSideHandler handler;
-
     public ClientScriptBasedAuthenticationMethodType() {}
-
-    private HttpMessageHandler getHandler(User user) {
-        if (handler == null) {
-            handler = new ClientSideHandler(user);
-        }
-        return handler;
-    }
 
     @Override
     public String getName() {
@@ -357,6 +347,7 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
                                 + ". Received: "
                                 + credentials.getClass());
             }
+            LOGGER.info("Authenticating user: {} in existing browser.", user.getName());
             GenericAuthenticationCredentials cred = (GenericAuthenticationCredentials) credentials;
 
             ScriptWrapper script = getScript();
@@ -368,6 +359,7 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
             LOGGER.debug("Script class: {}", authScript.getClass().getCanonicalName());
             ExtensionScript.recordScriptCalledStats(script);
             ZestAuthenticationRunner zestRunner = null;
+            ClientSideHandler handler = new ClientSideHandler(user);
 
             try (AuthenticationDiagnostics diags =
                     new AuthenticationDiagnostics(
@@ -392,7 +384,7 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
                         }
 
                         zestRunner.setAutoCloseProxy(false);
-                        zestRunner.registerHandler(getHandler(user));
+                        zestRunner.registerHandler(handler);
                         zestScript.add(
                                 new ZestActionSleep(TimeUnit.SECONDS.toMillis(getLoginPageWait())));
                         removeCloseStatements(zestScript);
@@ -410,9 +402,6 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
                     sender.setUser(user);
 
                     diags.insertDiagnostics(zestRunner.getScript().getZestScript());
-                    if (handler != null) {
-                        handler.resetAuthMsg();
-                    }
 
                     authScript.authenticate(
                             new AuthenticationHelper(sender, sessionManagementMethod, user),
@@ -503,22 +492,8 @@ public class ClientScriptBasedAuthenticationMethodType extends ScriptBasedAuthen
                     AuthUtils.checkLoginLinkVerification(
                             getHttpSender(), user, authMsg.getRequestHeader().getURI().toString());
 
-                    if (this.isAuthenticated(authMsg, user, true)) {
-                        diags.recordStep(
-                                authMsg,
-                                Constant.messages.getString(
-                                        "authhelper.auth.method.diags.steps.authenticated"));
-                        // Let the user know it worked
-                        AuthenticationHelper.notifyOutputAuthSuccessful(authMsg);
-                        user.getAuthenticationState().setLastAuthFailure("");
-                    } else {
-                        diags.recordStep(
-                                authMsg,
-                                Constant.messages.getString(
-                                        "authhelper.auth.method.diags.steps.unauthenticated"));
-                        // Let the user know it failed
-                        AuthenticationHelper.notifyOutputAuthFailure(authMsg);
-                    }
+                    AuthUtils.verifyAuthentication(
+                            this, user, authMsg, handler.getLastPageMsg(), diags);
 
                     recordCloseStep(zestRunner, diags);
                     return session;

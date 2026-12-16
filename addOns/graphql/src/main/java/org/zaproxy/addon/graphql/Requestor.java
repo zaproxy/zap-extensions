@@ -29,6 +29,7 @@ import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpSender;
 import org.zaproxy.zap.network.HttpRedirectionValidator;
 import org.zaproxy.zap.network.HttpRequestConfig;
+import org.zaproxy.zap.users.User;
 
 public class Requestor {
 
@@ -65,6 +66,10 @@ public class Requestor {
 
     public void send(HttpMessage message) throws IOException {
         sender.sendAndReceive(message, requestConfig);
+    }
+
+    public void setUser(User user) {
+        sender.setUser(user);
     }
 
     public void addListener(RequesterListener listener) {

@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 
 
+## [239] - 2026-12-12
+### Changed
+- Update ChromeDriver to 159.0.8154.59.
+
+## [238] - 2026-12-02
+### Changed
+- Update ChromeDriver to 158.0.8127.107.
+
+## [237] - 2026-11-23
+### Changed
+- Update ChromeDriver to 158.0.8127.88.
+
+## [236] - 2026-11-17
+### Changed
+- Update ChromeDriver to 158.0.8127.36.
+
+## [235] - 2026-11-11
+### Changed
+- Update ChromeDriver to 157.0.8103.78.
+
+## [234] - 2026-11-09
+### Changed
+- Update ChromeDriver to 157.0.8103.50.
+
 ## [233] - 2026-11-04
 ### Changed
 - Update ChromeDriver to 157.0.8103.38.
@@ -965,6 +989,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - First release: Firefox v0.13.0 Chrome v2.27 IE 3.0.0
 
+[239]: https://github.com/zaproxy/zap-extensions/releases/webdriverwindows-v239
+[238]: https://github.com/zaproxy/zap-extensions/releases/webdriverwindows-v238
+[237]: https://github.com/zaproxy/zap-extensions/releases/webdriverwindows-v237
+[236]: https://github.com/zaproxy/zap-extensions/releases/webdriverwindows-v236
+[235]: https://github.com/zaproxy/zap-extensions/releases/webdriverwindows-v235
+[234]: https://github.com/zaproxy/zap-extensions/releases/webdriverwindows-v234
 [233]: https://github.com/zaproxy/zap-extensions/releases/webdriverwindows-v233
 [232]: https://github.com/zaproxy/zap-extensions/releases/webdriverwindows-v232
 [231]: https://github.com/zaproxy/zap-extensions/releases/webdriverwindows-v231

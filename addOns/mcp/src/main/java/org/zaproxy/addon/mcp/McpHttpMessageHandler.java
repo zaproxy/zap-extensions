@@ -107,7 +107,8 @@ class McpHttpMessageHandler implements HttpMessageHandler {
                 return;
             }
 
-            String requestBody = msg.getRequestBody().toString();
+            String requestBody =
+                    new String(msg.getRequestBody().getBytes(), StandardCharsets.UTF_8);
             if (requestBody.isBlank()) {
                 setErrorResponse(msg, HttpStatusCode.BAD_REQUEST, "Request body required");
                 recordInHistoryIfEnabled(msg);
@@ -181,7 +182,7 @@ class McpHttpMessageHandler implements HttpMessageHandler {
                         + getCorsHeaders();
         msg.setResponseHeader(header);
         msg.setResponseBody(body);
-        msg.getResponseHeader().setContentLength(body.length());
+        msg.getResponseHeader().setContentLength(msg.getResponseBody().length());
     }
 
     private void setAcceptedResponse(HttpMessage msg) throws HttpMalformedHeaderException {

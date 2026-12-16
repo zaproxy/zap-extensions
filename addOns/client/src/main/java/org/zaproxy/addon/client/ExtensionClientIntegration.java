@@ -75,6 +75,7 @@ import org.zaproxy.addon.client.internal.db.TableJdo;
 import org.zaproxy.addon.client.pscan.ClientPassiveScanController;
 import org.zaproxy.addon.client.pscan.ClientPassiveScanHelper;
 import org.zaproxy.addon.client.pscan.ClientPassiveScanRule;
+import org.zaproxy.addon.client.pscan.GspmClientPassiveScanRegistrar;
 import org.zaproxy.addon.client.pscan.OptionsPassiveScan;
 import org.zaproxy.addon.client.spider.AuthenticationHandler;
 import org.zaproxy.addon.client.spider.ClientSpider;
@@ -155,6 +156,7 @@ public class ExtensionClientIntegration extends ExtensionAdaptor {
     private SpiderScanController spiderScanController;
     private ClientPassiveScanController passiveScanController;
     private ClientPassiveScanHelper pscanHelper;
+    private GspmClientPassiveScanRegistrar gspmPassiveScanRegistrar;
     private ClientOptions clientParam;
     private ClientSpiderOptions clientSpiderParam;
     private ClientIntegrationAPI api;
@@ -423,6 +425,17 @@ public class ExtensionClientIntegration extends ExtensionAdaptor {
                 .getExtensionLoader()
                 .getExtension(ExtensionPassiveScan2.class)
                 .addPscanRuleProvider(clientPscanRuleProvider);
+        gspmPassiveScanRegistrar =
+                new GspmClientPassiveScanRegistrar(
+                        passiveScanController, clientPscanRuleProvider, getAddOn());
+        try {
+            gspmPassiveScanRegistrar.register(
+                    Control.getSingleton()
+                            .getExtensionLoader()
+                            .getExtension(ExtensionCommonlib.class));
+        } catch (Exception e) {
+            LOGGER.error("Failed to register the client passive scan rules with GSPM", e);
+        }
 
         ZAP.getEventBus()
                 .registerConsumer(
@@ -439,6 +452,10 @@ public class ExtensionClientIntegration extends ExtensionAdaptor {
             clientHistoryTableModel.clear();
             clientHistoryTableModel.addReportedObjects(ClientHistoryDao.loadAll());
         }
+    }
+
+    ClientMap getClientMap() {
+        return clientTree;
     }
 
     public ClientOptions getClientParam() {
@@ -517,6 +534,9 @@ public class ExtensionClientIntegration extends ExtensionAdaptor {
                 .getExtensionLoader()
                 .getExtension(ExtensionPassiveScan2.class)
                 .removePscanRuleProvider(clientPscanRuleProvider);
+        if (gspmPassiveScanRegistrar != null) {
+            gspmPassiveScanRegistrar.unregister();
+        }
 
         if (hasView()) {
             getClientSpiderPanel().unload();
@@ -878,9 +898,7 @@ public class ExtensionClientIntegration extends ExtensionAdaptor {
 
         @Override
         public void sessionChanged(final Session session) {
-            if (clientMapPanel != null) {
-                clientMapPanel.clear();
-            }
+            clientTree.clear();
             if (clientDetailsPanel != null) {
                 clientDetailsPanel.clear();
             }

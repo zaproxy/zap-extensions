@@ -28,6 +28,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.jdo.PersistenceManager;
 import javax.jdo.Transaction;
@@ -443,8 +447,24 @@ return getSelector(arguments[0], document)
         if (failureOnly) {
             List<DiagnosticStep> steps = diagnostic.getSteps();
             DiagnosticStep last = steps.get(steps.size() - 1);
-            steps.removeIf(step -> step != last && step != errorStep);
+            DiagnosticStep useful = lastUsefulStep(steps);
+            steps.removeIf(step -> step != last && step != errorStep && step != useful);
         }
+    }
+
+    /**
+     * Gets the most recent step with a screenshot, skipping non-descript (e.g. HTTP only) steps.
+     *
+     * @param steps the steps.
+     * @return the step, or {@code null} if none has a screenshot.
+     */
+    private static DiagnosticStep lastUsefulStep(List<DiagnosticStep> steps) {
+        for (int i = steps.size() - 1; i >= 0; i--) {
+            if (steps.get(i).getScreenshot() != null) {
+                return steps.get(i);
+            }
+        }
+        return null;
     }
 
     public void recordStep(WebDriver wd, String description) {
@@ -698,11 +718,106 @@ return getSelector(arguments[0], document)
         if (!enabled) {
             return;
         }
+        recordStepImpl(message, description);
+        keepErrorAndLastStepOnly();
+    }
+
+    private void recordStepImpl(HttpMessage message, String description) {
         if (!failureOnly) {
             addMessageToStep(message);
         }
         finishCurrentStep(message.getRequestHeader().getURI().toString(), description);
-        keepErrorAndLastStepOnly();
+    }
+
+    /**
+     * Runs the given verification and records it as the current step, including the verification
+     * request, if sent by the core (e.g. poll URL), even if only the failure is being retained. A
+     * failed verification is the error step, retained with the last step with a screenshot.
+     *
+     * @param message the authentication message.
+     * @param verification the verification, returns {@code true} if authenticated.
+     * @return {@code true} if authenticated, {@code false} otherwise.
+     */
+    public boolean recordVerification(HttpMessage message, BooleanSupplier verification) {
+        return recordVerification(
+                verification, description -> recordStepImpl(message, description));
+    }
+
+    /**
+     * Runs the given verification and records it as the current step, without adding a message, but
+     * including the verification request, if sent by the core (e.g. poll URL), even if only the
+     * failure is being retained.
+     *
+     * @param verification the verification, returns {@code true} if authenticated.
+     * @return {@code true} if authenticated, {@code false} otherwise.
+     */
+    public boolean recordVerification(BooleanSupplier verification) {
+        return recordVerification(verification, this::recordStepImpl);
+    }
+
+    private boolean recordVerification(
+            BooleanSupplier verification, Consumer<String> stepRecorder) {
+        if (!enabled) {
+            return verification.getAsBoolean();
+        }
+
+        // When not only retaining failures the listener recording all messages already has them.
+        List<HttpMessage> pollMessages = new CopyOnWriteArrayList<>();
+        HttpSenderListener pollListener = null;
+        if (failureOnly) {
+            Thread verificationThread = Thread.currentThread();
+            pollListener =
+                    new HttpSenderListener() {
+
+                        @Override
+                        public void onHttpRequestSend(
+                                HttpMessage msg, int initiator, HttpSender sender) {
+                            // Nothing to do.
+                        }
+
+                        @Override
+                        public void onHttpResponseReceive(
+                                HttpMessage msg, int initiator, HttpSender sender) {
+                            // The listener is global, ignore other threads' (and users') requests.
+                            if (initiator == HttpSender.AUTHENTICATION_POLL_INITIATOR
+                                    && Thread.currentThread() == verificationThread) {
+                                pollMessages.add(msg);
+                            }
+                        }
+
+                        @Override
+                        public int getListenerOrder() {
+                            return Integer.MAX_VALUE;
+                        }
+                    };
+            HttpSender.addListener(pollListener);
+        }
+
+        boolean authenticated;
+        try {
+            authenticated = verification.getAsBoolean();
+        } finally {
+            if (pollListener != null) {
+                HttpSender.removeListener(pollListener);
+            }
+        }
+
+        pollMessages.forEach(
+                msg -> addMessageToStep(msg, HttpSender.AUTHENTICATION_POLL_INITIATOR));
+        stepRecorder.accept(
+                Constant.messages.getString(
+                        authenticated
+                                ? "authhelper.auth.method.diags.steps.authenticated"
+                                : "authhelper.auth.method.diags.steps.unauthenticated"));
+        if (authenticated) {
+            keepErrorAndLastStepOnly();
+        } else {
+            // The verification step is the error step, kept with the last step with a screenshot
+            // (see keepErrorAndLastStepOnly) and the step before it, which show how it got there.
+            List<DiagnosticStep> steps = diagnostic.getSteps();
+            errorStep = steps.get(steps.size() - 1);
+        }
+        return authenticated;
     }
 
     @Override
@@ -872,6 +987,46 @@ return getSelector(arguments[0], document)
         if (flushHook != null) {
             flushHook.flush();
         }
+    }
+
+    private static Function<String, Instant> sessionStatusHook;
+
+    /**
+     * Sets the hook which gives when the recording of a context with the {@code session_status}
+     * type of the {@code diagnostics} job started.
+     *
+     * @param hook the hook, given the name of the context, returns when the recording started, or
+     *     {@code null} if the context is not being recorded with that type; or {@code null} if no
+     *     hook.
+     */
+    public static void setSessionStatusHook(Function<String, Instant> hook) {
+        sessionStatusHook = hook;
+    }
+
+    /**
+     * Gets when the recording of the given context with the {@code session_status} type of the
+     * {@code diagnostics} job started, in which case the authentication status of the report is
+     * given by the requests made since then.
+     *
+     * @param context the name of the context.
+     * @return when the recording started, or {@code null} if the context is not being recorded with
+     *     that type, including if there is no hook.
+     */
+    public static Instant getSessionStatusStart(String context) {
+        Function<String, Instant> hook = sessionStatusHook;
+        return hook != null ? hook.apply(context) : null;
+    }
+
+    /**
+     * Tells whether the given context is being recorded with the {@code session_status} type of the
+     * {@code diagnostics} job.
+     *
+     * @param context the name of the context.
+     * @return {@code true} if it is, {@code false} otherwise, including if there is no hook.
+     * @see #getSessionStatusStart(String)
+     */
+    public static boolean isSessionStatus(String context) {
+        return getSessionStatusStart(context) != null;
     }
 
     public interface DiagnosticDataProvider {

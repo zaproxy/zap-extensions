@@ -54,6 +54,7 @@ import org.zaproxy.addon.postman.models.KeyValueData;
 import org.zaproxy.addon.postman.models.PostmanCollection;
 import org.zaproxy.addon.postman.models.Request;
 import org.zaproxy.addon.postman.models.Request.Url;
+import org.zaproxy.zap.users.User;
 import org.zaproxy.zap.utils.Stats;
 
 public class PostmanParser {
@@ -73,6 +74,15 @@ public class PostmanParser {
 
     public PostmanParser() {
         requestor = new Requestor(HttpSender.MANUAL_REQUEST_INITIATOR, new HistoryPersister());
+    }
+
+    /**
+     * Sets the user to send the requests with.
+     *
+     * @param user the user, might be {@code null}.
+     */
+    public void setUser(User user) {
+        requestor.setUser(user);
     }
 
     public boolean importFromFile(

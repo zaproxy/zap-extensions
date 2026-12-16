@@ -4,7 +4,11 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Added
+- Allow to set the user in the Automation Framework soap job, the requests are sent authenticated with the user.
 
+### Changed
+- Depends on newer version of the Automation Framework add-on.
 
 ## [32] - 2026-08-12
 ### Added

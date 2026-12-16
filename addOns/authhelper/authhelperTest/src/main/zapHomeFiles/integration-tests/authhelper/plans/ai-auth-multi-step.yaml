@@ -16,8 +16,12 @@ env:
           hint: "The domain pulldown needs to be set to Project1"
           browserId: "firefox-headless"
         verification:
-          method: "response"
+          # The login request is redirected, so poll the home page which is only served when logged in
+          method: "poll"
           loggedInRegex: "\\QWelcome\\E"
+          pollUrl: "http://localhost:9091/auth/multi-step-auth/home"
+          pollFrequency: 1
+          pollUnits: "requests"
       sessionManagement:
         method: "cookie"
       users:
@@ -27,7 +31,7 @@ env:
             password: "password123"
   parameters:
     failOnError: true
-    failOnWarning: false
+    failOnWarning: true
     continueOnFailure: false
     progressToStdout: true
   vars: {}

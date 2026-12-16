@@ -48,6 +48,7 @@ import org.zaproxy.addon.commonlib.ui.ProgressPaneListener;
 import org.zaproxy.addon.exim.ExtensionExim;
 import org.zaproxy.zap.network.HttpRedirectionValidator;
 import org.zaproxy.zap.network.HttpRequestConfig;
+import org.zaproxy.zap.users.User;
 import org.zaproxy.zap.utils.Stats;
 import org.zaproxy.zap.utils.ThreadUtils;
 
@@ -178,7 +179,7 @@ public class HarImporter {
 
     private SendContext getSendContext() {
         if (sendContext == null) {
-            sendContext = SendContext.create();
+            sendContext = SendContext.create(null);
         }
         return sendContext;
     }
@@ -225,12 +226,11 @@ public class HarImporter {
 
     record SendContext(HttpSender sender, HttpRequestConfig config, AtomicBoolean requestValid) {
 
-        static SendContext create() {
+        static SendContext create(User user) {
             AtomicBoolean requestValid = new AtomicBoolean(true);
-            return new SendContext(
-                    new HttpSender(HttpSender.MANUAL_REQUEST_INITIATOR),
-                    createRequestConfig(requestValid),
-                    requestValid);
+            HttpSender sender = new HttpSender(HttpSender.MANUAL_REQUEST_INITIATOR);
+            sender.setUser(user);
+            return new SendContext(sender, createRequestConfig(requestValid), requestValid);
         }
 
         HttpMessage send(HarEntry entry) {

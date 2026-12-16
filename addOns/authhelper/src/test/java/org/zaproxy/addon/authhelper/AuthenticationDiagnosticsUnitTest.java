@@ -20,11 +20,14 @@
 package org.zaproxy.addon.authhelper;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
@@ -41,6 +44,7 @@ import static org.mockito.Mockito.withSettings;
 
 import java.io.IOException;
 import java.net.SocketTimeoutException;
+import java.time.Instant;
 import java.util.stream.Stream;
 import javax.jdo.PersistenceManager;
 import javax.jdo.PersistenceManagerFactory;
@@ -48,6 +52,7 @@ import javax.jdo.Transaction;
 import org.apache.commons.httpclient.URI;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -57,6 +62,8 @@ import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.OutputType;
@@ -70,11 +77,14 @@ import org.parosproxy.paros.model.Model;
 import org.parosproxy.paros.model.Session;
 import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpResponseHeader;
+import org.parosproxy.paros.network.HttpSender;
 import org.zaproxy.addon.authhelper.AuthDiagnosticsPolicy.Mode;
 import org.zaproxy.addon.authhelper.internal.db.Diagnostic;
+import org.zaproxy.addon.authhelper.internal.db.DiagnosticStep;
 import org.zaproxy.addon.authhelper.internal.db.TableJdo;
 import org.zaproxy.addon.network.common.ZapSocketTimeoutException;
 import org.zaproxy.zap.model.Context;
+import org.zaproxy.zap.network.HttpSenderListener;
 import org.zaproxy.zap.testutils.TestUtils;
 import org.zaproxy.zap.users.User;
 
@@ -330,6 +340,246 @@ class AuthenticationDiagnosticsUnitTest extends TestUtils {
         assertThat(diagnostic.getSteps().get(0).getMessages(), is(empty()));
     }
 
+    @Test
+    void shouldRecordVerificationRequestAndStepOnAuthOnFailure() throws Exception {
+        // Given
+        policy.configure(CONTEXT_NAME, Mode.AUTH_ON_FAILURE, 2);
+        User user = mockUser();
+        HttpMessage authMsg = new HttpMessage();
+        authMsg.getRequestHeader().setMethod("GET");
+        authMsg.getRequestHeader().setURI(new URI("https://www.example.com/login", true));
+        HttpMessage pollMsg = new HttpMessage();
+        pollMsg.getRequestHeader().setMethod("GET");
+        pollMsg.getRequestHeader().setURI(new URI("https://www.example.com/poll", true));
+        boolean authenticated;
+        // When
+        try (MockedStatic<HttpSender> sender = mockStatic(HttpSender.class);
+                MockedConstruction<HistoryReference> history =
+                        mockConstruction(HistoryReference.class)) {
+            ArgumentCaptor<HttpSenderListener> captor =
+                    ArgumentCaptor.forClass(HttpSenderListener.class);
+            try (AuthenticationDiagnostics diags =
+                    new AuthenticationDiagnostics(false, "method", CONTEXT_NAME, "user")) {
+                authenticated =
+                        diags.recordVerification(
+                                authMsg,
+                                () -> {
+                                    sender.verify(() -> HttpSender.addListener(captor.capture()));
+                                    captor.getAllValues()
+                                            .get(captor.getAllValues().size() - 1)
+                                            .onHttpResponseReceive(
+                                                    pollMsg,
+                                                    HttpSender.AUTHENTICATION_POLL_INITIATOR,
+                                                    null);
+                                    return false;
+                                });
+            }
+            // Then
+            assertThat(history.constructed(), hasSize(1));
+            sender.verify(
+                    () -> HttpSender.removeListener(any(HttpSenderListener.class)), atLeastOnce());
+        }
+        assertThat(authenticated, is(equalTo(false)));
+        policy.onAuthenticationRequestFailure(user, mock(HttpMessage.class));
+        Diagnostic diagnostic = persistedDiagnostic();
+        assertThat(diagnostic.getSteps(), hasSize(1));
+        assertThat(
+                diagnostic.getSteps().get(0).getDescription(),
+                is(equalTo("Unauthenticated Message")));
+        assertThat(diagnostic.getSteps().get(0).getMessages(), hasSize(1));
+    }
+
+    @Test
+    void shouldKeepStepBeforeFailedVerificationOnAuthOnFailure() throws Exception {
+        // Given
+        policy.configure(CONTEXT_NAME, Mode.AUTH_ON_FAILURE, 2);
+        User user = mockUser();
+        HttpMessage authMsg = new HttpMessage();
+        authMsg.getRequestHeader().setMethod("GET");
+        authMsg.getRequestHeader().setURI(new URI("https://www.example.com/login", true));
+        // When
+        try (MockedStatic<HttpSender> sender = mockStatic(HttpSender.class);
+                MockedConstruction<HistoryReference> history =
+                        mockConstruction(HistoryReference.class)) {
+            try (AuthenticationDiagnostics diags =
+                    new AuthenticationDiagnostics(false, "method", CONTEXT_NAME, "user")) {
+                diags.recordStep("First");
+                diags.recordStep("Second");
+                diags.recordVerification(authMsg, () -> false);
+            }
+            sender.verify(
+                    () -> HttpSender.removeListener(any(HttpSenderListener.class)), atLeastOnce());
+            history.constructed();
+        }
+        // Then
+        policy.onAuthenticationRequestFailure(user, mock(HttpMessage.class));
+        Diagnostic diagnostic = persistedDiagnostic();
+        assertThat(diagnostic.getSteps(), hasSize(2));
+        assertThat(diagnostic.getSteps().get(0).getDescription(), is(equalTo("Second")));
+        assertThat(
+                diagnostic.getSteps().get(1).getDescription(),
+                is(equalTo("Unauthenticated Message")));
+    }
+
+    @Test
+    void shouldKeepLastStepWithScreenshotOnFailedVerificationOnAuthOnFailure() throws Exception {
+        // Given
+        policy.configure(CONTEXT_NAME, Mode.AUTH_ON_FAILURE, 2);
+        User user = mockUser();
+        HttpMessage authMsg = new HttpMessage();
+        authMsg.getRequestHeader().setMethod("GET");
+        authMsg.getRequestHeader().setURI(new URI("https://www.example.com/login", true));
+        WebDriver wd = webDriver();
+        given(((TakesScreenshot) wd).getScreenshotAs(OutputType.BASE64)).willReturn("data");
+        // When
+        try (MockedStatic<HttpSender> sender = mockStatic(HttpSender.class);
+                MockedConstruction<HistoryReference> history =
+                        mockConstruction(HistoryReference.class)) {
+            try (AuthenticationDiagnostics diags =
+                    new AuthenticationDiagnostics(false, "method", CONTEXT_NAME, "user")) {
+                diags.recordStep(wd, "Useful");
+                diags.recordStep("Session management");
+                diags.recordVerification(authMsg, () -> false);
+            }
+            sender.verify(
+                    () -> HttpSender.removeListener(any(HttpSenderListener.class)), atLeastOnce());
+            history.constructed();
+        }
+        // Then
+        policy.onAuthenticationRequestFailure(user, mock(HttpMessage.class));
+        Diagnostic diagnostic = persistedDiagnostic();
+        assertThat(diagnostic.getSteps(), hasSize(3));
+        assertThat(diagnostic.getSteps().get(0).getDescription(), is(equalTo("Useful")));
+        assertThat(diagnostic.getSteps().get(0).getScreenshot(), is(notNullValue()));
+        assertThat(
+                diagnostic.getSteps().get(1).getDescription(), is(equalTo("Session management")));
+        assertThat(diagnostic.getSteps().get(1).getScreenshot(), is(nullValue()));
+        assertThat(
+                diagnostic.getSteps().get(2).getDescription(),
+                is(equalTo("Unauthenticated Message")));
+    }
+
+    @Test
+    void shouldKeepStepsFromLastScreenshotOnFailedVerificationOnAuthOnFailure() throws Exception {
+        // Given
+        policy.configure(CONTEXT_NAME, Mode.AUTH_ON_FAILURE, 2);
+        User user = mockUser();
+        WebDriver wd = webDriver();
+        given(((TakesScreenshot) wd).getScreenshotAs(OutputType.BASE64)).willReturn("data");
+        // When
+        try (MockedStatic<HttpSender> sender = mockStatic(HttpSender.class);
+                MockedConstruction<HistoryReference> history =
+                        mockConstruction(HistoryReference.class)) {
+            try (AuthenticationDiagnostics diags =
+                    new AuthenticationDiagnostics(false, "method", CONTEXT_NAME, "user")) {
+                diags.recordStep(wd, "Useful");
+                diags.recordStep("Dropped");
+                diags.recordErrorStep(null);
+                diags.recordStep("Session management");
+                diags.recordVerification(() -> false);
+            }
+            sender.verify(
+                    () -> HttpSender.removeListener(any(HttpSenderListener.class)), atLeastOnce());
+            history.constructed();
+        }
+        // Then
+        policy.onAuthenticationRequestFailure(user, mock(HttpMessage.class));
+        Diagnostic diagnostic = persistedDiagnostic();
+        assertThat(
+                diagnostic.getSteps().stream().map(DiagnosticStep::getDescription).toList(),
+                contains("Useful", "Error", "Session management", "Unauthenticated Message"));
+    }
+
+    @Test
+    void shouldKeepStepBeforeFailedVerificationWithoutScreenshotOnAuthOnFailure() throws Exception {
+        // Given
+        policy.configure(CONTEXT_NAME, Mode.AUTH_ON_FAILURE, 2);
+        User user = mockUser();
+        // When
+        try (MockedStatic<HttpSender> sender = mockStatic(HttpSender.class);
+                MockedConstruction<HistoryReference> history =
+                        mockConstruction(HistoryReference.class)) {
+            try (AuthenticationDiagnostics diags =
+                    new AuthenticationDiagnostics(false, "method", CONTEXT_NAME, "user")) {
+                diags.recordStep("First");
+                diags.recordStep("Second");
+                diags.recordVerification(() -> false);
+            }
+            sender.verify(
+                    () -> HttpSender.removeListener(any(HttpSenderListener.class)), atLeastOnce());
+            history.constructed();
+        }
+        // Then
+        policy.onAuthenticationRequestFailure(user, mock(HttpMessage.class));
+        Diagnostic diagnostic = persistedDiagnostic();
+        assertThat(
+                diagnostic.getSteps().stream().map(DiagnosticStep::getDescription).toList(),
+                contains("Second", "Unauthenticated Message"));
+    }
+
+    @Test
+    void shouldKeepLastStepWithScreenshotOnFailedVerificationWithoutMessageOnAuthOnFailure()
+            throws Exception {
+        // Given
+        policy.configure(CONTEXT_NAME, Mode.AUTH_ON_FAILURE, 2);
+        User user = mockUser();
+        WebDriver wd = webDriver();
+        given(((TakesScreenshot) wd).getScreenshotAs(OutputType.BASE64)).willReturn("data");
+        // When
+        try (MockedStatic<HttpSender> sender = mockStatic(HttpSender.class);
+                MockedConstruction<HistoryReference> history =
+                        mockConstruction(HistoryReference.class)) {
+            try (AuthenticationDiagnostics diags =
+                    new AuthenticationDiagnostics(false, "method", CONTEXT_NAME, "user")) {
+                diags.recordStep(wd, "Useful");
+                diags.recordStep("Token request");
+                diags.recordStep("Token response");
+                diags.recordVerification(() -> false);
+            }
+            sender.verify(
+                    () -> HttpSender.removeListener(any(HttpSenderListener.class)), atLeastOnce());
+            history.constructed();
+        }
+        // Then
+        policy.onAuthenticationRequestFailure(user, mock(HttpMessage.class));
+        Diagnostic diagnostic = persistedDiagnostic();
+        assertThat(
+                diagnostic.getSteps().stream().map(DiagnosticStep::getDescription).toList(),
+                contains("Useful", "Token response", "Unauthenticated Message"));
+    }
+
+    @Test
+    void shouldOnlyKeepLastStepAfterPassedVerificationOnAuthOnFailure() throws Exception {
+        // Given
+        policy.configure(CONTEXT_NAME, Mode.AUTH_ON_FAILURE, 2);
+        User user = mockUser();
+        HttpMessage authMsg = new HttpMessage();
+        authMsg.getRequestHeader().setMethod("GET");
+        authMsg.getRequestHeader().setURI(new URI("https://www.example.com/login", true));
+        // When
+        try (MockedStatic<HttpSender> sender = mockStatic(HttpSender.class);
+                MockedConstruction<HistoryReference> history =
+                        mockConstruction(HistoryReference.class)) {
+            try (AuthenticationDiagnostics diags =
+                    new AuthenticationDiagnostics(false, "method", CONTEXT_NAME, "user")) {
+                diags.recordStep("First");
+                diags.recordStep("Second");
+                diags.recordVerification(authMsg, () -> true);
+                diags.recordErrorStep(null);
+            }
+            sender.verify(
+                    () -> HttpSender.removeListener(any(HttpSenderListener.class)), atLeastOnce());
+            history.constructed();
+        }
+        // Then
+        policy.onAuthenticationRequestFailure(user, mock(HttpMessage.class));
+        Diagnostic diagnostic = persistedDiagnostic();
+        assertThat(diagnostic.getSteps(), hasSize(2));
+        assertThat(
+                diagnostic.getSteps().get(0).getDescription(),
+                is(equalTo("Authenticated Message")));
+    }
+
     private static User mockUser() {
         User user = mock(User.class);
         Context userContext = mock(Context.class);
@@ -438,5 +688,36 @@ class AuthenticationDiagnosticsUnitTest extends TestUtils {
             assertThat(history.constructed(), hasSize(1));
         }
         assertThat(msg.getResponseHeader().getStatusCode(), is(equalTo(999)));
+    }
+
+    /** The session status hook, which does not use the stubs of the outer class. */
+    @Nested
+    @MockitoSettings(strictness = Strictness.LENIENT)
+    class SessionStatusHook {
+
+        @AfterEach
+        void tearDown() {
+            AuthenticationDiagnostics.setSessionStatusHook(null);
+        }
+
+        @Test
+        void shouldNotBeSessionStatusWithoutHook() {
+            assertThat(AuthenticationDiagnostics.isSessionStatus("context"), is(equalTo(false)));
+            assertThat(AuthenticationDiagnostics.getSessionStatusStart("context"), is(nullValue()));
+        }
+
+        @Test
+        void shouldUseHookForSessionStatus() {
+            // Given
+            Instant start = Instant.now();
+            AuthenticationDiagnostics.setSessionStatusHook(c -> "context".equals(c) ? start : null);
+
+            // When / Then
+            assertThat(AuthenticationDiagnostics.isSessionStatus("context"), is(equalTo(true)));
+            assertThat(
+                    AuthenticationDiagnostics.getSessionStatusStart("context"), is(equalTo(start)));
+            assertThat(AuthenticationDiagnostics.isSessionStatus("other"), is(equalTo(false)));
+            assertThat(AuthenticationDiagnostics.getSessionStatusStart("other"), is(nullValue()));
+        }
     }
 }

@@ -26,6 +26,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -46,15 +47,18 @@ class ContentSecurityPolicyScanRuleUnitTest
 
     // Note: This policy does not include sandbox, report-uri, or plugin-types
     private static final String REASONABLE_POLICY =
-            "default-src 'self'; script-src 'self' "
-                    + "storage.googleapis.com cdn.temasys.io cdn.tiny.cloud *.google-analytics.com; "
-                    + "style-src 'self' *.googleapis.com; font-src 'self' data: *.googleapis.com "
-                    + "fonts.gstatic.com; frame-ancestors 'none'; worker-src 'self'; form-action 'none'";
+            """
+            default-src 'self'; script-src 'self' \
+            storage.googleapis.com cdn.temasys.io cdn.tiny.cloud *.google-analytics.com; \
+            style-src 'self' *.googleapis.com; font-src 'self' data: *.googleapis.com \
+            fonts.gstatic.com; frame-ancestors 'none'; worker-src 'self'; form-action 'none'; \
+            base-uri 'none'""";
     private static final String REASONABLE_META_POLICY =
-            "default-src 'self'; script-src 'self' "
-                    + "storage.googleapis.com cdn.temasys.io cdn.tiny.cloud *.google-analytics.com; "
-                    + "style-src 'self' *.googleapis.com; font-src 'self' data: *.googleapis.com "
-                    + "fonts.gstatic.com; worker-src 'self'; form-action 'none'";
+            """
+            default-src 'self'; script-src 'self' \
+            storage.googleapis.com cdn.temasys.io cdn.tiny.cloud *.google-analytics.com; \
+            style-src 'self' *.googleapis.com; font-src 'self' data: *.googleapis.com \
+            fonts.gstatic.com; worker-src 'self'; form-action 'none'; base-uri 'none'""";
 
     @Override
     protected ContentSecurityPolicyScanRule createScanner() {
@@ -113,7 +117,7 @@ class ContentSecurityPolicyScanRuleUnitTest
                         .filter(alert -> Alert.RISK_MEDIUM == alert.getRisk())
                         .count();
         // Then
-        assertThat(count, is(equalTo(12)));
+        assertThat(count, is(equalTo(13)));
         assertThat(countLows, is(equalTo(3L)));
         assertThat(countMediums, is(equalTo(9L)));
     }
@@ -155,7 +159,10 @@ class ContentSecurityPolicyScanRuleUnitTest
         assertThat(
                 alertsRaised.get(0).getOtherInfo(),
                 equalTo(
-                        "Warnings:\nThis host name is unusual, and likely meant to be a keyword that is missing the required quotes: 'none'.\n"));
+                        """
+                        Warnings:
+                        This host name is unusual, and likely meant to be a keyword that is missing the required quotes: 'none'.
+                        """));
 
         assertThat(
                 alertsRaised.get(0).getEvidence(),
@@ -165,11 +172,49 @@ class ContentSecurityPolicyScanRuleUnitTest
         assertThat(alertsRaised.get(0).getAlertRef(), equalTo("10055-3"));
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "default-src 'self'; form-action 'none'; frame-ancestors 'none'",
+                "default-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri *"
+            })
+    void shouldAlertOnMissingOrWildcardBaseUri(String policy) {
+        // Given
+        HttpMessage msg = createHttpMessage(policy);
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised.size(), equalTo(1));
+        assertThat(
+                alertsRaised.get(0).getName(),
+                equalTo("CSP: Failure to Define Directive with No Fallback"));
+        assertThat(
+                alertsRaised.get(0).getOtherInfo(),
+                equalTo(
+                        "The directive(s): base-uri is/are among the directives that do not fallback to default-src."));
+        assertThat(alertsRaised.get(0).getEvidence(), equalTo(policy));
+    }
+
+    @Test
+    void shouldNotAlertOnMissingBaseUriWhenSiblingPolicyRestrictsIt() {
+        // Given
+        HttpMessage msg =
+                createHttpMessage(
+                        """
+                        default-src 'self'; form-action 'none'; frame-ancestors 'none', \
+                        default-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'self'""");
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised.size(), equalTo(0));
+    }
+
     @Test
     void shouldAlertOnNoFallbackFrameAncestorsDirective() {
         // Given
         HttpMessage msg =
-                createHttpMessage("frame-ancestors *; default-src 'self'; form-action 'none'");
+                createHttpMessage(
+                        "frame-ancestors *; default-src 'self'; form-action 'none'; base-uri 'none'");
         // When
         scanHttpResponseReceive(msg);
         // Then
@@ -184,7 +229,8 @@ class ContentSecurityPolicyScanRuleUnitTest
                         "The directive(s): frame-ancestors is/are among the directives that do not fallback to default-src."));
         assertThat(
                 alertsRaised.get(0).getEvidence(),
-                equalTo("frame-ancestors *; default-src 'self'; form-action 'none'"));
+                equalTo(
+                        "frame-ancestors *; default-src 'self'; form-action 'none'; base-uri 'none'"));
         assertThat(alertsRaised.get(0).getRisk(), equalTo(Alert.RISK_MEDIUM));
         assertThat(alertsRaised.get(0).getConfidence(), equalTo(Alert.CONFIDENCE_HIGH));
         assertThat(alertsRaised.get(0).getAlertRef(), equalTo("10055-13"));
@@ -195,7 +241,7 @@ class ContentSecurityPolicyScanRuleUnitTest
         // Given
         HttpMessage msg =
                 createHttpMessage(
-                        "connect-src *; default-src 'self'; form-action 'none'; frame-ancestors 'self'");
+                        "connect-src *; default-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'");
         // When
         scanHttpResponseReceive(msg);
         // Then
@@ -205,12 +251,15 @@ class ContentSecurityPolicyScanRuleUnitTest
         assertThat(
                 alertsRaised.get(0).getOtherInfo(),
                 equalTo(
-                        "The following directives either allow wildcard sources (or ancestors), are not "
-                                + "defined, or are overly broadly defined:\nconnect-src"));
+                        """
+                        The following directives either allow wildcard sources (or ancestors), are not \
+                        defined, or are overly broadly defined:
+                        connect-src\
+                        """));
         assertThat(
                 alertsRaised.get(0).getEvidence(),
                 equalTo(
-                        "connect-src *; default-src 'self'; form-action 'none'; frame-ancestors 'self'"));
+                        "connect-src *; default-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'"));
         assertThat(alertsRaised.get(0).getRisk(), equalTo(Alert.RISK_MEDIUM));
         assertThat(alertsRaised.get(0).getConfidence(), equalTo(Alert.CONFIDENCE_HIGH));
         assertThat(alertsRaised.get(0).getAlertRef(), equalTo("10055-4"));
@@ -233,11 +282,10 @@ class ContentSecurityPolicyScanRuleUnitTest
         // meta policy still leaves framing unrestricted at the effective PolicyList layer
         HttpMessage msg = createHttpMessage();
         msg.setResponseBody(
-                "<html><head><meta http-equiv=\""
-                        + HttpFieldsNames.CONTENT_SECURITY_POLICY
-                        + "\" content=\""
-                        + REASONABLE_META_POLICY
-                        + "\"></head></html>");
+                """
+                <html><head><meta http-equiv="%s" content="%s"></head></html>"""
+                        .formatted(
+                                HttpFieldsNames.CONTENT_SECURITY_POLICY, REASONABLE_META_POLICY));
         msg.getResponseHeader().addHeader(HttpHeader.CONTENT_TYPE, "text/html");
         // When
         scanHttpResponseReceive(msg);
@@ -251,22 +299,68 @@ class ContentSecurityPolicyScanRuleUnitTest
     }
 
     @Test
-    void shouldNotNpeOrAlertOnInvalidMetaCsp() {
-        // Given
+    void shouldScanMetaCspWithTrailingCommaAsSeparatePoliciesAndNoteBrowserDifferences() {
+        // Given — commas in meta content split it into policies (empty members are dropped)
         HttpMessage msg = createHttpMessage();
         msg.setResponseBody(
-                "<html><head><meta http-equiv=\""
-                        + HttpFieldsNames.CONTENT_SECURITY_POLICY
-                        + "\" content=\""
-                        // The comma here causes the parsing to fail and return null
-                        + REASONABLE_META_POLICY
-                        + ","
-                        + "\"></head></html>");
+                """
+                <html><head><meta http-equiv="%s" content="%s,"></head></html>"""
+                        .formatted(
+                                HttpFieldsNames.CONTENT_SECURITY_POLICY, REASONABLE_META_POLICY));
+        msg.getResponseHeader().addHeader(HttpHeader.CONTENT_TYPE, "text/html");
+        // When
+        scanHttpResponseReceive(msg);
+        // Then — same as without the comma: only the missing frame-ancestors, plus the note
+        assertThat(alertsRaised.size(), equalTo(1));
+        assertThat(alertsRaised.get(0).getAlertRef(), equalTo("10055-13"));
+        assertThat(
+                alertsRaised.get(0).getOtherInfo(),
+                containsString(
+                        "Chromium based browsers (and, it is believed, Safari) split the content"));
+    }
+
+    @Test
+    void shouldRaiseSingleBadMetaAlertWithCommaNoteWhenSeveralMetaMembersAreBad() {
+        // Given
+        String content = REASONABLE_META_POLICY + "; sandbox, default-src 'self'; report-uri /r";
+        HttpMessage msg = createHttpMessage();
+        msg.setResponseBody(
+                """
+                <html><head><meta http-equiv="%s" content="%s"></head></html>"""
+                        .formatted(HttpFieldsNames.CONTENT_SECURITY_POLICY, content));
         msg.getResponseHeader().addHeader(HttpHeader.CONTENT_TYPE, "text/html");
         // When
         scanHttpResponseReceive(msg);
         // Then
-        assertThat(alertsRaised.size(), equalTo(0));
+        List<Alert> badMetaAlerts =
+                alertsRaised.stream().filter(a -> "10055-11".equals(a.getAlertRef())).toList();
+        assertThat(badMetaAlerts.size(), equalTo(1));
+        assertThat(
+                badMetaAlerts.get(0).getOtherInfo(),
+                containsString("Chromium based browsers (and, it is believed, Safari)"));
+    }
+
+    @Test
+    void shouldNoteMetaCommaHandlingInNoticesWhenMetaContainsCommas() {
+        // Given — the empty trusted-types directive produces a notice
+        String content = REASONABLE_META_POLICY + "; trusted-types,";
+        HttpMessage msg = createHttpMessage();
+        msg.setResponseBody(
+                """
+                <html><head><meta http-equiv="%s" content="%s"></head></html>"""
+                        .formatted(HttpFieldsNames.CONTENT_SECURITY_POLICY, content));
+        msg.getResponseHeader().addHeader(HttpHeader.CONTENT_TYPE, "text/html");
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        Alert notices =
+                alertsRaised.stream()
+                        .filter(a -> "10055-3".equals(a.getAlertRef()))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(
+                notices.getOtherInfo(),
+                containsString("Chromium based browsers (and, it is believed, Safari)"));
     }
 
     @Test
@@ -275,11 +369,10 @@ class ContentSecurityPolicyScanRuleUnitTest
         HttpMessage msg =
                 createHttpMessageWithReasonableCsp(HttpFieldsNames.CONTENT_SECURITY_POLICY);
         msg.setResponseBody(
-                "<html><head><meta http-equiv=\""
-                        + HttpFieldsNames.CONTENT_SECURITY_POLICY
-                        + "\" content=\""
-                        + REASONABLE_META_POLICY
-                        + "\"><meta /></head></html>");
+                """
+                <html><head><meta http-equiv="%s" content="%s"><meta /></head></html>"""
+                        .formatted(
+                                HttpFieldsNames.CONTENT_SECURITY_POLICY, REASONABLE_META_POLICY));
         msg.getResponseHeader().addHeader(HttpHeader.CONTENT_TYPE, "text/html");
         // When / Then
         assertDoesNotThrow(() -> scanHttpResponseReceive(msg));
@@ -291,11 +384,10 @@ class ContentSecurityPolicyScanRuleUnitTest
         HttpMessage msg =
                 createHttpMessageWithReasonableCsp(HttpFieldsNames.CONTENT_SECURITY_POLICY);
         msg.setResponseBody(
-                "<html><head><meta http-equiv=\""
-                        + HttpFieldsNames.CONTENT_SECURITY_POLICY
-                        + "\" content=\""
-                        + REASONABLE_META_POLICY
-                        + "\"></head></html>");
+                """
+                <html><head><meta http-equiv="%s" content="%s"></head></html>"""
+                        .formatted(
+                                HttpFieldsNames.CONTENT_SECURITY_POLICY, REASONABLE_META_POLICY));
         msg.getResponseHeader().addHeader(HttpHeader.CONTENT_TYPE, "text/html");
         // When
         scanHttpResponseReceive(msg);
@@ -309,12 +401,10 @@ class ContentSecurityPolicyScanRuleUnitTest
         HttpMessage msg =
                 createHttpMessageWithReasonableCsp(HttpFieldsNames.CONTENT_SECURITY_POLICY);
         msg.setResponseBody(
-                "<html><head><meta http-equiv=\""
-                        + HttpFieldsNames.CONTENT_SECURITY_POLICY
-                        + "\" content=\""
-                        + REASONABLE_META_POLICY
-                        + "; frame-ancestors *"
-                        + "\"></head></html>");
+                """
+                <html><head><meta http-equiv="%s" content="%s; frame-ancestors *"></head></html>"""
+                        .formatted(
+                                HttpFieldsNames.CONTENT_SECURITY_POLICY, REASONABLE_META_POLICY));
         msg.getResponseHeader().addHeader(HttpHeader.CONTENT_TYPE, "text/html");
         // When
         scanHttpResponseReceive(msg);
@@ -327,7 +417,8 @@ class ContentSecurityPolicyScanRuleUnitTest
     @Test
     void shouldAlertWhenAllEnforcePoliciesAllowUnsafeInline() {
         // Given — intersection still weak when every policy allows unsafe-inline
-        String policy = "script-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'";
+        String policy =
+                "script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
         HttpMessage msg = createHttpMessage(policy);
         msg.getResponseHeader().addHeader(HttpFieldsNames.CONTENT_SECURITY_POLICY, policy);
         // When
@@ -341,8 +432,10 @@ class ContentSecurityPolicyScanRuleUnitTest
     @Test
     void shouldIncludeMultiPolicyOtherInfoAndUseFirstPolicyAsEvidence() {
         // Given
-        String first = "script-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'";
-        String second = "default-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'";
+        String first =
+                "script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
+        String second =
+                "default-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
         HttpMessage msg = createHttpMessage(first);
         msg.getResponseHeader().addHeader(HttpFieldsNames.CONTENT_SECURITY_POLICY, second);
         // When
@@ -376,8 +469,9 @@ class ContentSecurityPolicyScanRuleUnitTest
     void shouldReportParsedPolicyCountForCommaSeparatedCspList() {
         // Given — one header text, two parsed policies, both allow unsafe-inline
         String cspList =
-                "script-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none', "
-                        + "default-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'";
+                """
+                script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'none', \
+                default-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'""";
         HttpMessage msg = createHttpMessage(cspList);
         // When
         scanHttpResponseReceive(msg);
@@ -396,9 +490,9 @@ class ContentSecurityPolicyScanRuleUnitTest
     void shouldNotAlertOnWildcardWhenSiblingPolicyRestrictsConnectSrc() {
         // Given
         String permissivePolicy =
-                "connect-src *; default-src 'self'; form-action 'none'; frame-ancestors 'self'";
+                "connect-src *; default-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
         String restrictivePolicy =
-                "connect-src 'self'; default-src 'self'; form-action 'none'; frame-ancestors 'self'";
+                "connect-src 'self'; default-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
         HttpMessage msg = createHttpMessage(permissivePolicy);
         msg.getResponseHeader()
                 .addHeader(HttpFieldsNames.CONTENT_SECURITY_POLICY, restrictivePolicy);
@@ -412,7 +506,7 @@ class ContentSecurityPolicyScanRuleUnitTest
     void shouldAlertOnWildcardWhenAllPoliciesAllowWildcardConnectSrc() {
         // Given
         String policy =
-                "connect-src *; default-src 'self'; form-action 'none'; frame-ancestors 'self'";
+                "connect-src *; default-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
         HttpMessage msg = createHttpMessage(policy);
         msg.getResponseHeader().addHeader(HttpFieldsNames.CONTENT_SECURITY_POLICY, policy);
         // When
@@ -431,14 +525,16 @@ class ContentSecurityPolicyScanRuleUnitTest
         // Given
         HttpMessage msg =
                 createHttpMessage(
-                        "default-src 'self'; script-src 'unsafe-hashes'"
-                                + " 'sha256-jzgBGA4UWFFmpOBq0JpdsySukE1FrEN5bUpoK8Z29fY=';"
-                                + " form-action 'none'; frame-ancestors 'none'");
+                        """
+                        default-src 'self'; script-src 'unsafe-hashes' \
+                        'sha256-jzgBGA4UWFFmpOBq0JpdsySukE1FrEN5bUpoK8Z29fY='; \
+                        form-action 'none'; base-uri 'none'; frame-ancestors 'none'""");
         msg.getResponseHeader()
                 .addHeader(
                         HttpFieldsNames.CONTENT_SECURITY_POLICY,
-                        "default-src 'self'; script-src 'self'; form-action 'none';"
-                                + " frame-ancestors 'none'");
+                        """
+                        default-src 'self'; script-src 'self'; form-action 'none'; base-uri 'none'; \
+                        frame-ancestors 'none'""");
         // When
         scanHttpResponseReceive(msg);
         // Then
@@ -452,7 +548,8 @@ class ContentSecurityPolicyScanRuleUnitTest
         // Given
         HttpMessage msg =
                 createHttpMessageWithReasonableCsp(HttpFieldsNames.CONTENT_SECURITY_POLICY);
-        String noisy = "default-src none; form-action 'none'; frame-ancestors 'none'";
+        String noisy =
+                "default-src none; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
         msg.getResponseHeader().addHeader(HttpFieldsNames.CONTENT_SECURITY_POLICY, noisy);
         // When
         scanHttpResponseReceive(msg);
@@ -479,8 +576,8 @@ class ContentSecurityPolicyScanRuleUnitTest
     @ParameterizedTest
     @CsvSource(
             value = {
-                "default-src 'self'; frame-ancestors 'none'; form-action 'none'; trusted-types | Empty trusted-types directive allows all policy names",
-                "default-src 'self'; frame-ancestors 'none'; form-action 'none'; require-trusted-types-for | The require-trusted-types-for directive requires a value"
+                "default-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'; trusted-types | Empty trusted-types directive blocks all policy names",
+                "default-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'; require-trusted-types-for | The require-trusted-types-for directive requires a value"
             },
             delimiter = '|')
     void shouldAlertWhenTrustedTypesDirectivesMissingValues(String policy, String expectedError) {
@@ -502,8 +599,8 @@ class ContentSecurityPolicyScanRuleUnitTest
     @ParameterizedTest
     @CsvSource(
             value = {
-                "default-src 'self'; frame-ancestors 'none'; form-action 'none'; trusted-types * | Wildcard policy names (*) permit any policy name",
-                "default-src 'self'; frame-ancestors 'none'; form-action 'none'; trusted-types * 'allow-duplicates' | Wildcard policy names (*) permit any policy name"
+                "default-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'; trusted-types * | Wildcard policy names (*) permit any policy name",
+                "default-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'; trusted-types * 'allow-duplicates' | Wildcard policy names (*) permit any policy name"
             },
             delimiter = '|')
     void shouldAlertOnWildcardTrustedTypes(String policy, String expectedWarning) {
@@ -545,7 +642,6 @@ class ContentSecurityPolicyScanRuleUnitTest
         scanHttpResponseReceive(msg);
         // Then
         assertThat(alertsRaised.size(), equalTo(4));
-        // Verify the specific alerts
         assertThat(
                 alertsRaised.get(0).getName(),
                 equalTo("CSP: Failure to Define Directive with No Fallback"));
@@ -567,8 +663,9 @@ class ContentSecurityPolicyScanRuleUnitTest
         // Given — 'strict-dynamic' disables 'unsafe-inline' for scripts per CSP3
         HttpMessage msg =
                 createHttpMessage(
-                        "script-src 'strict-dynamic' 'unsafe-inline'; form-action 'none';"
-                                + " frame-ancestors 'none'");
+                        """
+                        script-src 'strict-dynamic' 'unsafe-inline'; form-action 'none'; base-uri 'none'; \
+                        frame-ancestors 'none'""");
         // When
         scanHttpResponseReceive(msg);
         // Then
@@ -585,11 +682,69 @@ class ContentSecurityPolicyScanRuleUnitTest
         scanHttpResponseReceive(msg);
         // Then
         assertThat(alertsRaised.size(), equalTo(4));
-        // Verify the specific alerts
         assertThat(alertsRaised.get(3).getName(), equalTo("CSP: script-src unsafe-eval"));
         assertThat(alertsRaised.get(3).getRisk(), equalTo(Alert.RISK_MEDIUM));
         assertThat(alertsRaised.get(3).getConfidence(), equalTo(Alert.CONFIDENCE_HIGH));
         assertThat(alertsRaised.get(3).getAlertRef(), equalTo("10055-10"));
+    }
+
+    @Test
+    void shouldRaiseInfoAlertWhenCspIncludesWasmUnsafeEvalAtLowThreshold() {
+        // Given
+        rule.setAlertThreshold(AlertThreshold.LOW);
+        HttpMessage msg = createHttpMessage("script-src 'wasm-unsafe-eval'");
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        Alert alert =
+                alertsRaised.stream()
+                        .filter(a -> "10055-14".equals(a.getAlertRef()))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(alert.getName(), equalTo("CSP: script-src wasm-unsafe-eval"));
+        assertThat(alert.getRisk(), equalTo(Alert.RISK_INFO));
+        assertThat(alert.getConfidence(), equalTo(Alert.CONFIDENCE_HIGH));
+        assertThat(alert.getEvidence(), equalTo("script-src 'wasm-unsafe-eval'"));
+    }
+
+    @Test
+    void shouldNotRaiseWasmUnsafeEvalAlertWhenAnotherPolicyRestrictsScript() {
+        // Given — the second policy blocks WebAssembly compilation, so the intersection does too
+        rule.setAlertThreshold(AlertThreshold.LOW);
+        HttpMessage msg = createHttpMessage("script-src 'wasm-unsafe-eval'");
+        msg.getResponseHeader()
+                .addHeader(HttpFieldsNames.CONTENT_SECURITY_POLICY, "script-src 'self'");
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(
+                alertsRaised.stream().noneMatch(a -> "10055-14".equals(a.getAlertRef())), is(true));
+    }
+
+    @Test
+    void shouldNotRaiseWasmUnsafeEvalAlertAtMediumThreshold() {
+        // Given
+        rule.setAlertThreshold(AlertThreshold.MEDIUM);
+        HttpMessage msg = createHttpMessage("script-src 'wasm-unsafe-eval'");
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(
+                alertsRaised.stream().noneMatch(a -> "10055-14".equals(a.getAlertRef())), is(true));
+    }
+
+    @Test
+    void shouldNotRaiseWasmUnsafeEvalAlertWhenUnsafeEvalAlsoPresent() {
+        // Given
+        rule.setAlertThreshold(AlertThreshold.LOW);
+        HttpMessage msg = createHttpMessage("script-src 'wasm-unsafe-eval' 'unsafe-eval'");
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(
+                alertsRaised.stream().anyMatch(a -> "10055-10".equals(a.getAlertRef())), is(true));
+        assertThat(
+                alertsRaised.stream().noneMatch(a -> "10055-14".equals(a.getAlertRef())), is(true));
     }
 
     @Test
@@ -615,7 +770,6 @@ class ContentSecurityPolicyScanRuleUnitTest
         scanHttpResponseReceive(msg);
         // Then
         assertThat(alertsRaised.size(), equalTo(2));
-        // Verify the specific alerts
         assertThat(
                 alertsRaised.get(0).getName(),
                 equalTo("CSP: Failure to Define Directive with No Fallback"));
@@ -639,7 +793,6 @@ class ContentSecurityPolicyScanRuleUnitTest
         scanHttpResponseReceive(msg);
         // Then
         assertThat(alertsRaised.size(), equalTo(2));
-        // Verify the specific alerts
         assertThat(
                 alertsRaised.get(0).getName(),
                 equalTo("CSP: Failure to Define Directive with No Fallback"));
@@ -661,9 +814,9 @@ class ContentSecurityPolicyScanRuleUnitTest
         HttpMessage msg = createHttpMessage();
         msg.getResponseHeader().addHeader("Content-Security-Policy", "default-src ‘self’ “");
         msg.setResponseBody(
-                "<html><head><meta http-equiv=\""
-                        + HttpFieldsNames.CONTENT_SECURITY_POLICY
-                        + "\" content=\"script-src 'unsafe-inline'\"></head></html>");
+                """
+                <html><head><meta http-equiv="%s" content="script-src 'unsafe-inline'"></head></html>"""
+                        .formatted(HttpFieldsNames.CONTENT_SECURITY_POLICY));
         msg.getResponseHeader().addHeader(HttpHeader.CONTENT_TYPE, "text/html");
         // When
         scanHttpResponseReceive(msg);
@@ -683,22 +836,29 @@ class ContentSecurityPolicyScanRuleUnitTest
         assertThat(alertsRaised.size(), is(equalTo(1)));
         assertThat(
                 alertsRaised.get(0).getOtherInfo(),
-                is(equalTo("Warnings:\nThe prefetch-src directive has been deprecated\n")));
+                is(
+                        equalTo(
+                                """
+                                Warnings:
+                                The prefetch-src directive has been deprecated
+                                """)));
     }
 
     @ParameterizedTest
     @ValueSource(
             strings = {
                 // No form-action
-                "default-src 'self'; script-src 'self' "
-                        + "storage.googleapis.com cdn.temasys.io cdn.tiny.cloud *.google-analytics.com; "
-                        + "style-src 'self' *.googleapis.com; font-src 'self' data: *.googleapis.com "
-                        + "fonts.gstatic.com; frame-ancestors 'none'; worker-src 'self';",
+                """
+                default-src 'self'; script-src 'self' \
+                storage.googleapis.com cdn.temasys.io cdn.tiny.cloud *.google-analytics.com; \
+                style-src 'self' *.googleapis.com; font-src 'self' data: *.googleapis.com \
+                fonts.gstatic.com; frame-ancestors 'none'; worker-src 'self'; base-uri 'none'""",
                 // No frame-ancestors
-                "default-src 'self'; script-src 'self' "
-                        + "storage.googleapis.com cdn.temasys.io cdn.tiny.cloud *.google-analytics.com; "
-                        + "style-src 'self' *.googleapis.com; font-src 'self' data: *.googleapis.com "
-                        + "fonts.gstatic.com; worker-src 'self'; form-action 'none'"
+                """
+                default-src 'self'; script-src 'self' \
+                storage.googleapis.com cdn.temasys.io cdn.tiny.cloud *.google-analytics.com; \
+                style-src 'self' *.googleapis.com; font-src 'self' data: *.googleapis.com \
+                fonts.gstatic.com; worker-src 'self'; form-action 'none'; base-uri 'none'"""
             })
     void shouldAlertWhenMissingRelevantDirectiveWithoutFallback(String policy) {
         // Given
@@ -711,8 +871,10 @@ class ContentSecurityPolicyScanRuleUnitTest
                 alertsRaised.get(0).getDescription(),
                 is(
                         equalTo(
-                                "The Content Security Policy fails to define one of the directives that has no "
-                                        + "fallback. Missing/excluding them is the same as allowing anything.")));
+                                """
+                                The Content Security Policy fails to define one of the directives that has no \
+                                fallback. Missing/excluding them is the same as allowing anything.\
+                                """)));
         assertThat(
                 alertsRaised.get(0).getName(),
                 equalTo("CSP: Failure to Define Directive with No Fallback"));
@@ -744,16 +906,14 @@ class ContentSecurityPolicyScanRuleUnitTest
 
             msg.setResponseBody("<html></html>");
             msg.setResponseHeader(
-                    "HTTP/1.1 200 OK\r\n"
-                            + "Server: Apache-Coyote/1.1\r\n"
-                            + header
-                            + ":"
-                            + cspPolicy
-                            + "\r\n"
-                            + "Content-Type: text/html;charset=ISO-8859-1\r\n"
-                            + "Content-Length: "
-                            + msg.getResponseBody().length()
-                            + "\r\n");
+                    """
+                    HTTP/1.1 200 OK\r
+                    Server: Apache-Coyote/1.1\r
+                    %s:%s\r
+                    Content-Type: text/html;charset=ISO-8859-1\r
+                    Content-Length: %d\r
+                    """
+                            .formatted(header, cspPolicy, msg.getResponseBody().length()));
             msg.getResponseHeader().addHeader(HttpHeader.CONTENT_TYPE, "text/html");
         } catch (HttpMalformedHeaderException e) {
             throw new RuntimeException(e);

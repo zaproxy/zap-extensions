@@ -20,6 +20,7 @@
 package org.zaproxy.addon.authhelper.report;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -86,6 +87,7 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
     private ExtensionAutomation extensionAutomation;
     private AuthReportDataHandler authReportDataHandler;
     private AuthenticationDiagnostics.DiagnosticDataProvider diagnosticDataProvider;
+    private AuthenticationDiagnostics.MessageAccessedConsumer messageAccessedConsumer;
 
     public ExtensionAuthhelperReport() {
         super(NAME);
@@ -98,7 +100,8 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
             diagnosticDataProvider = this::addDiagnosticData;
             AuthenticationDiagnostics.addDiagnosticDataProvider(diagnosticDataProvider);
         }
-        AuthenticationDiagnostics.addMessageAccessedConsumer(this::processMessageAccessed);
+        messageAccessedConsumer = this::processMessageAccessed;
+        AuthenticationDiagnostics.addMessageAccessedConsumer(messageAccessedConsumer);
     }
 
     private void processMessageAccessed(Context ctx, HttpMessage msg) {
@@ -199,7 +202,10 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
             AuthenticationDiagnostics.removeDiagnosticDataProvider(diagnosticDataProvider);
         }
 
-        AuthenticationDiagnostics.addMessageAccessedConsumer(this::processMessageAccessed);
+        if (messageAccessedConsumer != null) {
+            AuthenticationDiagnostics.removeMessageAccessedConsumer(messageAccessedConsumer);
+            messageAccessedConsumer = null;
+        }
     }
 
     @Override
@@ -225,12 +231,34 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
                         "authhelper.authreport.summary." + key + (pass ? ".pass" : ".fail")));
     }
 
+    /**
+     * Adds the verification summary item, which passes if the verification strategy is not auto
+     * detect. Only the poll strategy has a verification URL, the others verify the requests or the
+     * responses.
+     */
+    static void addVerifSummaryItem(AuthReportData ard, AuthCheckingStrategy strategy) {
+        if (strategy == AuthCheckingStrategy.AUTO_DETECT) {
+            addSummaryItem(ard, "verif", false);
+        } else if (strategy == AuthCheckingStrategy.POLL_URL) {
+            addSummaryItem(ard, "verif", true);
+        } else {
+            ard.addSummaryItem(
+                    true,
+                    "auth.summary.verif",
+                    Constant.messages.getString("authhelper.authreport.summary.verif.pass.method"));
+        }
+    }
+
     private static void addConnectionSummaryItems(AuthReportData ard) {
         InMemoryStats inMemoryStats = getInMemoryStats();
         if (inMemoryStats == null) {
             addSummaryItem(ard, "stats", false);
             return;
         }
+        addConnectionSummaryItems(ard, inMemoryStats);
+    }
+
+    private static void addConnectionSummaryItems(AuthReportData ard, InMemoryStats inMemoryStats) {
         long successes =
                 Objects.requireNonNullElse(inMemoryStats.getStat("stats.network.send.success"), 0L);
         long failures =
@@ -245,10 +273,16 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
                 Constant.messages.getString("authhelper.authreport.summary.connection_failures"));
     }
 
+    /**
+     * Gets the first context with authentication configured, which is any method other than manual,
+     * or the manual method when the diagnostics record the session status of the context (e.g. the
+     * authentication header is added by a replacer rule), as that does not depend on the logins.
+     */
     private static Context getFirstAuthConfiguredContext(ReportData reportData) {
         List<Context> contexts = reportData.getContexts();
         for (Context c : contexts) {
-            if (!(c.getAuthenticationMethod() instanceof ManualAuthenticationMethod)) {
+            if (!(c.getAuthenticationMethod() instanceof ManualAuthenticationMethod)
+                    || AuthenticationDiagnostics.isSessionStatus(c.getName())) {
                 return c;
             }
         }
@@ -371,63 +405,94 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
                                     authHosts,
                                     AuthenticationHelper.AUTH_FAILURE_STATS);
 
+                    Long verificationFailedStat =
+                            sumStat(
+                                    inMemoryStats,
+                                    authHosts,
+                                    AuthUtils.AUTH_VERIFICATION_FAILED_STATS);
+                    boolean verificationFailed = verificationFailedStat != null;
+
+                    // A failed verification is also counted as a failure, but the login worked.
+                    Long loginFailureStat =
+                            failureStat != null && verificationFailed
+                                    ? Long.valueOf(failureStat - verificationFailedStat)
+                                    : failureStat;
                     boolean hasMoreFailures =
-                            failureStat != null
+                            loginFailureStat != null
+                                    && loginFailureStat > 0
                                     && (successStat == null
-                                            || failureStat.compareTo(successStat) > 0);
+                                            || loginFailureStat.compareTo(successStat) > 0);
+
+                    SessionStatus.Counts sessionStatus = getSessionStatus(ard, authContext);
+
+                    AutomationProgress afProg =
+                            (AutomationProgress) reportData.getReportObject("automation.progress");
+                    boolean hasAfErrors = afProg != null && afProg.hasErrors();
+                    // The AF plan errors are assessed for the browser based methods and with the
+                    // session status.
+                    if (hasAfErrors && (authBBA || authClient || sessionStatus != null)) {
+                        ard.setAfPlanErrors(afProg.getErrors());
+                    }
+
+                    // With the session status the auth status is given by the requests made, for
+                    // any method, instead of by the logins.
+                    if (sessionStatus != null) {
+                        addSessionStatus(
+                                ard,
+                                sessionStatus,
+                                sessionPassed,
+                                verificationUrlIdentified,
+                                hasAfErrors);
+                    }
 
                     if (authBBA || authClient) {
-
-                        AutomationProgress afProg =
-                                (AutomationProgress)
-                                        reportData.getReportObject("automation.progress");
 
                         Long passedCount =
                                 inMemoryStats.getStat(
                                         hostname, AuthUtils.AUTH_BROWSER_PASSED_STATS);
 
-                        boolean hasAfErrors = afProg != null && afProg.hasErrors();
-
-                        if (hasAfErrors) {
-                            ard.setAfPlanErrors(afProg.getErrors());
-                        }
-
                         boolean loggedIn = isLoggedIn(ard) && !isLoggedUnknown(ard);
 
-                        boolean overallStatus =
-                                sessionPassed
-                                        && verificationUrlIdentified
-                                        && (!authBBA || passedCount != null)
-                                        && !hasAfErrors
-                                        && !hasMoreFailures
-                                        && loggedIn;
-                        addSummaryItem(ard, "auth", overallStatus);
-                        if (!overallStatus) {
-                            if (!sessionPassed) {
-                                ard.addFailureDetail(FailureDetail.SESSION_MGMT);
-                            }
-                            if (!verificationUrlIdentified) {
-                                ard.addFailureDetail(FailureDetail.VERIF_IDENT);
-                            }
-                            if (!authBBA && passedCount == null) {
-                                ard.addFailureDetail(FailureDetail.PASS_COUNT);
-                            }
-                            if (successStat == null) {
-                                ard.addFailureDetail(FailureDetail.NO_SUCCESSFUL_LOGINS);
-                            }
-                            if (hasMoreFailures) {
-                                ard.addFailureDetail(FailureDetail.LOGIN_FAILURES);
-                            }
-                            if (hasAfErrors) {
-                                ard.addFailureDetail(FailureDetail.AF_PLAN_ERRORS);
-                            }
-                            if (!loggedIn) {
-                                ard.addFailureDetail(FailureDetail.LOGGED_IN);
-                            }
+                        if (sessionStatus == null) {
+                            boolean overallStatus =
+                                    sessionPassed
+                                            && verificationUrlIdentified
+                                            && (!authBBA || passedCount != null)
+                                            && !hasAfErrors
+                                            && !hasMoreFailures
+                                            && !verificationFailed
+                                            && loggedIn;
+                            addSummaryItem(ard, "auth", overallStatus);
+                            if (!overallStatus) {
+                                if (!sessionPassed) {
+                                    ard.addFailureDetail(FailureDetail.SESSION_MGMT);
+                                }
+                                if (!verificationUrlIdentified) {
+                                    ard.addFailureDetail(FailureDetail.VERIF_IDENT);
+                                }
+                                if (authBBA && passedCount == null) {
+                                    ard.addFailureDetail(FailureDetail.PASS_COUNT);
+                                }
+                                if (successStat == null) {
+                                    ard.addFailureDetail(FailureDetail.NO_SUCCESSFUL_LOGINS);
+                                }
+                                if (hasMoreFailures) {
+                                    ard.addFailureDetail(FailureDetail.LOGIN_FAILURES);
+                                }
+                                if (hasAfErrors) {
+                                    ard.addFailureDetail(FailureDetail.AF_PLAN_ERRORS);
+                                }
+                                if (verificationFailed) {
+                                    ard.addFailureDetail(FailureDetail.VERIF_FAILED);
+                                }
+                                if (!loggedIn) {
+                                    ard.addFailureDetail(FailureDetail.LOGGED_IN);
+                                }
 
-                            // We got this far so did fail overall
-                            if (!ard.hasFailureDetails()) {
-                                ard.addFailureDetail(FailureDetail.OVERALL);
+                                // We got this far so did fail overall
+                                if (!ard.hasFailureDetails()) {
+                                    ard.addFailureDetail(FailureDetail.OVERALL);
+                                }
                             }
                         }
 
@@ -445,14 +510,34 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
                             addSummaryItem(ard, "username", noUserCount == null);
                             addSummaryItem(ard, "password", noPwdCount == null);
                         }
-                    } else {
-                        addSummaryItem(
-                                ard,
-                                "auth",
+                    } else if (sessionStatus == null) {
+                        boolean overallStatus =
                                 sessionPassed
                                         && verificationUrlIdentified
                                         && successStat != null
-                                        && !hasMoreFailures);
+                                        && !hasMoreFailures
+                                        && !verificationFailed;
+                        addSummaryItem(ard, "auth", overallStatus);
+                        if (!overallStatus) {
+                            if (!sessionPassed) {
+                                ard.addFailureDetail(FailureDetail.SESSION_MGMT);
+                            }
+                            if (!verificationUrlIdentified) {
+                                ard.addFailureDetail(FailureDetail.VERIF_IDENT);
+                            }
+                            if (successStat == null) {
+                                ard.addFailureDetail(FailureDetail.NO_SUCCESSFUL_LOGINS);
+                            }
+                            if (hasMoreFailures) {
+                                ard.addFailureDetail(FailureDetail.LOGIN_FAILURES);
+                            }
+                            if (verificationFailed) {
+                                ard.addFailureDetail(FailureDetail.VERIF_FAILED);
+                            }
+                            if (!ard.hasFailureDetails()) {
+                                ard.addFailureDetail(FailureDetail.OVERALL);
+                            }
+                        }
                     }
 
                 } catch (Exception e) {
@@ -464,7 +549,11 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
             }
 
             addSummaryItem(ard, "session", sessionPassed);
-            addSummaryItem(ard, "verif", verificationUrlIdentified);
+            addVerifSummaryItem(
+                    ard, authContext.getAuthenticationMethod().getAuthCheckingStrategy());
+            if (inMemoryStats != null) {
+                addConnectionSummaryItems(ard, inMemoryStats);
+            }
 
             setAfEnvFromContext(ard, authContext);
         }
@@ -524,6 +613,70 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
             inMemoryStats
                     .getSiteStats(site, "")
                     .forEach((k, v) -> ard.addStatsItem(k, "site", site, v));
+        }
+
+        /**
+         * Gets the session status of the given context, if its diagnostics are being recorded with
+         * the {@code session_status} type.
+         *
+         * @return the session status, or {@code null} if not recorded with that type.
+         */
+        private static SessionStatus.Counts getSessionStatus(
+                AuthReportData ard, Context authContext) {
+            Instant start = AuthenticationDiagnostics.getSessionStatusStart(authContext.getName());
+            if (start == null) {
+                return null;
+            }
+            return SessionStatus.evaluate(
+                    authContext,
+                    ard.getDiagnostics(),
+                    Constant.messages.getString("authhelper.automation.diagnostics.authmethod"),
+                    start);
+        }
+
+        /**
+         * Adds the auth summary item, its failure details and the counts, from the session status
+         * instead of the logins.
+         */
+        static void addSessionStatus(
+                AuthReportData ard,
+                SessionStatus.Counts sessionStatus,
+                boolean sessionPassed,
+                boolean verificationUrlIdentified,
+                boolean hasAfErrors) {
+            boolean overallStatus =
+                    sessionPassed
+                            && verificationUrlIdentified
+                            && !hasAfErrors
+                            && sessionStatus.passed();
+            addSummaryItem(ard, "auth", overallStatus);
+            if (!overallStatus) {
+                if (!sessionPassed) {
+                    ard.addFailureDetail(FailureDetail.SESSION_MGMT);
+                }
+                if (!verificationUrlIdentified) {
+                    ard.addFailureDetail(FailureDetail.VERIF_IDENT);
+                }
+                if (hasAfErrors) {
+                    ard.addFailureDetail(FailureDetail.AF_PLAN_ERRORS);
+                }
+                if (sessionStatus.loggedOut() > 0) {
+                    ard.addFailureDetail(FailureDetail.REQUESTS_LOGGED_OUT);
+                }
+                if (!sessionStatus.hasAuthenticated()) {
+                    ard.addFailureDetail(FailureDetail.NO_AUTHENTICATED_REQUESTS);
+                }
+            }
+            addValueSummaryItem(ard, "requests_loggedin", sessionStatus.loggedIn());
+            addValueSummaryItem(ard, "requests_loggedout", sessionStatus.loggedOut());
+            addValueSummaryItem(ard, "requests_unknown", sessionStatus.unknown());
+        }
+
+        private static void addValueSummaryItem(AuthReportData ard, String key, long value) {
+            ard.addSummaryItem(
+                    "auth.summary." + key,
+                    value,
+                    Constant.messages.getString("authhelper.authreport.summary." + key));
         }
 
         private static boolean isLoggedIn(AuthReportData ard) {
