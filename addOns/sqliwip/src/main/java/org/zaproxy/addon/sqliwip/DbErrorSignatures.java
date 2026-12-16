@@ -44,7 +44,6 @@ public final class DbErrorSignatures {
                         "You have an error in your SQL syntax",
                         "com.mysql.jdbc.exceptions",
                         "org.gjt.mm.mysql",
-                        "ODBC driver does not support",
                         "The used SELECT statements have a different number of columns"),
                 List.of(
                         "You have an error in your SQL syntax",
@@ -60,11 +59,9 @@ public final class DbErrorSignatures {
                         "weblogic.jdbc.mssqlserver",
                         "[SQLServer]",
                         "[SQLServer 2000 Driver for JDBC]",
-                        "net.sourceforge.jtds.jdbc",
                         "80040e14",
                         "800a0bcd",
                         "80040e57",
-                        "ODBC driver does not support",
                         "Unclosed quotation mark after the character string",
                         "[Microsoft][SQLServer",
                         "All queries in an SQL statement containing a UNION operator must have an"
@@ -108,11 +105,7 @@ public final class DbErrorSignatures {
                         "syntax error at or near",
                         "each UNION query must have the same number of columns"),
                 List.of("each UNION query must have the same number of columns")),
-        SYBASE(
-                Tech.Sybase,
-                "Sybase",
-                List.of("com.sybase.jdbc", "net.sourceforge.jtds.jdbc"),
-                List.of()),
+        SYBASE(Tech.Sybase, "Sybase", List.of("com.sybase.jdbc"), List.of()),
         INFORMIX(Tech.Db, "Informix", List.of("com.informix.jdbc"), List.of()),
         FIREBIRD(Tech.Firebird, "Firebird", List.of("org.firebirdsql.jdbc"), List.of()),
         IDSSERVER(Tech.Db, "IDS Server", List.of("ids.sql"), List.of()),
@@ -162,8 +155,8 @@ public final class DbErrorSignatures {
         // driver-framework ones, are confirmed by a second probe before they are trusted:
         // "[Microsoft][ODBC" prefixes ODBC driver messages from Access, Excel and others (SQL
         // Server's own are matched above), "SQLSTATE[HY" is PDO's rendering of the general-error
-        // class for any driver (it
-        // is also what a refused connection prints).
+        // class for any driver (it is also what a refused connection prints), and
+        // "net.sourceforge.jtds.jdbc" is a driver that serves both SQL Server and Sybase.
         GENERIC(
                 "Generic SQL RDBMS",
                 List.of(
@@ -171,6 +164,7 @@ public final class DbErrorSignatures {
                         "SQLSTATE[HY",
                         "com.ibatis.common.jdbc",
                         "org.hibernate",
+                        "net.sourceforge.jtds.jdbc",
                         "sun.jdbc.odbc",
                         "[ODBC Driver Manager]",
                         "ODBC driver does not support",
@@ -235,19 +229,12 @@ public final class DbErrorSignatures {
             if (text == null || text.isEmpty()) {
                 return Optional.empty();
             }
-            for (int i = 0; i < patterns.size(); i++) {
-                if (patterns.get(i).matcher(text).find()) {
-                    return Optional.of(fragments.get(i));
-                }
-            }
-            // Regex signatures carry no fixed fragment to report: the matched text is the evidence.
-            for (Pattern regex : regexPatterns) {
-                Matcher matcher = regex.matcher(text);
-                if (matcher.find()) {
-                    return Optional.of(matcher.group());
-                }
-            }
-            return Optional.empty();
+            // The text as it appears in the response is the evidence, not the listed signature.
+            return Stream.concat(patterns.stream(), regexPatterns.stream())
+                    .map(pattern -> pattern.matcher(text))
+                    .filter(Matcher::find)
+                    .map(Matcher::group)
+                    .findFirst();
         }
     }
 
@@ -294,7 +281,19 @@ public final class DbErrorSignatures {
      * @return the matching engine, or empty if no signature matched
      */
     public static Optional<Dbms> identify(String responseBody) {
-        for (Dbms dbms : Dbms.values()) {
+        return identify(responseBody, null);
+    }
+
+    /**
+     * Like {@link #identify(String)}, but only considers the engines in scope (see {@link
+     * #inTechScope}).
+     *
+     * @param responseBody the response body to search
+     * @param scope the tech scope to filter by, or {@code null} for every engine
+     * @return the matching engine, or empty if no in-scope signature matched
+     */
+    public static Optional<Dbms> identify(String responseBody, TechSet scope) {
+        for (Dbms dbms : inTechScope(scope)) {
             if (dbms.matches(responseBody)) {
                 return Optional.of(dbms);
             }

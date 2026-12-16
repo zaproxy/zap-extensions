@@ -29,6 +29,9 @@ import static org.hamcrest.Matchers.is;
 import fi.iki.elonen.NanoHTTPD;
 import fi.iki.elonen.NanoHTTPD.IHTTPSession;
 import fi.iki.elonen.NanoHTTPD.Response;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.zaproxy.addon.sqliwip.AbstractSqlInjectionModularScanRuleTest;
 import org.zaproxy.addon.sqliwip.SqlInjectionModularScanRule;
@@ -151,6 +154,43 @@ class ErrorBasedDetectionStrategyUnitTest extends AbstractSqlInjectionModularSca
         rule.scan();
 
         // Then
+        assertThat(alertsRaised, is(empty()));
+    }
+
+    @Test
+    void shouldNotAlertOnCannedGenericErrorWhenOriginalValueIsEmpty() throws Exception {
+        // Given
+        String path = "/sqli/error/canned-generic-empty/";
+        nano.addHandler(new CannedGenericErrorHandler(path, "id"));
+        rule.init(getHttpMessage(path + "?id="), parent);
+
+        // When
+        rule.scan();
+
+        // Then
+        assertThat(alertsRaised, is(empty()));
+    }
+
+    @Test
+    void shouldNotRepeatARequestWhenOriginalValueIsEmpty() throws Exception {
+        // Given
+        String path = "/sqli/error/recording/";
+        List<String> values = new ArrayList<>();
+        nano.addHandler(
+                new NanoServerHandler(path) {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        values.add(getFirstParamValue(session, "id"));
+                        return newFixedLengthResponse("Some ordinary content");
+                    }
+                });
+        rule.init(getHttpMessage(path + "?id="), parent);
+
+        // When
+        rule.scan();
+
+        // Then
+        assertThat(values, hasSize(new HashSet<>(values).size()));
         assertThat(alertsRaised, is(empty()));
     }
 

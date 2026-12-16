@@ -63,6 +63,9 @@ class DbErrorSignaturesUnitTest {
                         "<html>Unexpected token: ' in statement [select * from t where a='']</html>",
                         Dbms.HYPERSONIC),
                 Arguments.of(DERBY_LOGIN_PAGE, Dbms.DERBY),
+                // Strings no single engine owns resolve to the generic group.
+                Arguments.of("[Microsoft] ODBC driver does not support this", Dbms.GENERIC),
+                Arguments.of("net.sourceforge.jtds.jdbc.Driver failed", Dbms.GENERIC),
                 Arguments.of(
                         "[Microsoft][ODBC Microsoft Access Driver] Syntax error in string in query",
                         Dbms.GENERIC),
@@ -119,7 +122,24 @@ class DbErrorSignaturesUnitTest {
                 Arguments.of(
                         "<html>Unexpected token: ' in statement [select * from t where a='']</html>",
                         Dbms.HYPERSONIC,
-                        "Unexpected token: ' in statement ["));
+                        "Unexpected token: ' in statement ["),
+                // The text as found in the response, not the signature as listed.
+                Arguments.of(
+                        "<p>you HAVE AN error in your sql SYNTAX</p>",
+                        Dbms.MYSQL,
+                        "you HAVE AN error in your sql SYNTAX"));
+    }
+
+    @Test
+    void shouldOnlyIdentifyEnginesInScope() {
+        // Given
+        String body = "You have an error in your SQL syntax";
+        // When / Then
+        assertThat(
+                DbErrorSignatures.identify(body, new TechSet(Tech.Oracle)).isPresent(), is(false));
+        assertThat(
+                DbErrorSignatures.identify(body, new TechSet(Tech.MySQL)),
+                is(equalTo(Optional.of(Dbms.MYSQL))));
     }
 
     @Test
