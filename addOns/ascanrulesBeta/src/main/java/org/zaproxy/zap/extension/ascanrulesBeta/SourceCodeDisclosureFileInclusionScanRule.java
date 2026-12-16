@@ -20,6 +20,7 @@
 package org.zaproxy.zap.extension.ascanrulesBeta;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -138,6 +139,14 @@ public class SourceCodeDisclosureFileInclusionScanRule extends AbstractAppParamP
             Pattern.compile(
                     "<html"); // helps eliminate some common false positives in the case of 403s,
     // 302s, etc.
+
+    // Extensionless bodies cannot use PATTERN_PHP or PATTERN_JAVA. Those also match the
+    // words "php" and "class", which ordinary HTML contains (Issue 9514).
+    private static final Pattern PATTERN_PHP_TAG =
+            Pattern.compile("<\\?php", Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern PATTERN_JAVA_DECLARATION =
+            Pattern.compile("\\b(?:class|interface|enum)\\s+[A-Za-z_][A-Za-z0-9_]*");
 
     private static final Map<String, String> ALERT_TAGS;
 
@@ -481,19 +490,22 @@ public class SourceCodeDisclosureFileInclusionScanRule extends AbstractAppParamP
             // known file type, but not matched. do not accept it.
             return false;
         } else {
-            // No file extension: do not accept on similarity alone. Require a known
-            // source-code pattern so HTML pages that only echo the parameter (issue
-            // zaproxy/zaproxy#9514) do not raise a High alert.
-            String body = new String(data);
-            if (PATTERN_JSP.matcher(body).find()
-                    || PATTERN_PHP.matcher(body).find()
-                    || PATTERN_JAVA.matcher(body).find()) {
+            // No file extension: do not accept on similarity alone. Require JSP, a PHP
+            // open tag, or a Java type declaration so HTML pages that only echo the
+            // parameter (zaproxy/zaproxy#9514) do not raise a High alert.
+            if (containsExtensionlessSourcePattern(new String(data, StandardCharsets.UTF_8))) {
                 return true;
             }
             LOGGER.debug(
                     "No file extension and response does not match known source patterns; not accepting.");
             return false;
         }
+    }
+
+    private static boolean containsExtensionlessSourcePattern(String body) {
+        return PATTERN_JSP.matcher(body).find()
+                || PATTERN_PHP_TAG.matcher(body).find()
+                || PATTERN_JAVA_DECLARATION.matcher(body).find();
     }
 
     @Override

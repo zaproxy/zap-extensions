@@ -227,6 +227,22 @@ class SourceCodeDisclosureFileInclusionScanRuleUnitTest
         rule.scan();
         // Then
         assertThat(alertsRaised, is(empty()));
+        assertThat(httpMessagesSent, is(not(empty())));
+    }
+
+    @Test
+    void shouldNotAlertWhenNoExtensionAndHtmlContainsClassOrPhpWord() throws IOException {
+        // Given: HTML class attributes and the word "php" are not source code
+        String path = "/shouldNotAlertWhenNoExtensionAndHtmlContainsClassOrPhpWord";
+        String html = "<html><body class=\"panel\"><p>php echo: value</p></body></html>";
+        nano.addHandler(new FiHandler(path, Response.Status.OK, "different", html));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, is(empty()));
+        assertThat(httpMessagesSent, is(not(empty())));
     }
 
     @Test
@@ -234,6 +250,42 @@ class SourceCodeDisclosureFileInclusionScanRuleUnitTest
         // Given: still alert when extensionless response looks like PHP source
         String path = "/shouldAlertWhenNoExtensionButBodyMatchesPhpSource";
         nano.addHandler(new FiHandler(path, Response.Status.OK, "different", "<?php echo 1;"));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+    }
+
+    @Test
+    void shouldAlertWhenNoExtensionButBodyMatchesJavaSource() throws IOException {
+        // Given
+        String path = "/shouldAlertWhenNoExtensionButBodyMatchesJavaSource";
+        nano.addHandler(
+                new FiHandler(
+                        path,
+                        Response.Status.OK,
+                        "different",
+                        "public class Echo {\n    void run() {}\n}"));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+    }
+
+    @Test
+    void shouldAlertWhenNoExtensionButJspSourceIsWrappedInHtml() throws IOException {
+        // Given: a JSP scriptlet still alerts when the same body also looks like HTML
+        String path = "/shouldAlertWhenNoExtensionButJspSourceIsWrappedInHtml";
+        nano.addHandler(
+                new FiHandler(
+                        path,
+                        Response.Status.OK,
+                        "different",
+                        "<% out.println(1); %><html><body class=\"x\"></body></html>"));
         HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
         rule.init(msg, parent);
         // When
