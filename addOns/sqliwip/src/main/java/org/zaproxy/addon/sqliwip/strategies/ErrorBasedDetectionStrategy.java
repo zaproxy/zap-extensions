@@ -40,6 +40,9 @@ import org.zaproxy.addon.sqliwip.ScanContext;
  */
 public class ErrorBasedDetectionStrategy implements DetectionStrategy {
 
+    /** The technique name, which keys this strategy's request budget. */
+    public static final String TECHNIQUE = "ERROR";
+
     /** String-context payloads: wrapped in quotes. */
     private static final List<String> ERROR_PAYLOADS_STRING =
             List.of("'", "\"", "';", "\");", "'(");
@@ -70,10 +73,13 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
                     Pattern.CASE_INSENSITIVE);
 
     @Override
+    public String technique() {
+        return TECHNIQUE;
+    }
+
+    @Override
     public boolean detect(ScanContext context) throws IOException {
         String originalValue = context.getOriginalValue() == null ? "" : context.getOriginalValue();
-        int budget = context.getRemainingBudget();
-        int used = 0;
 
         // The baseline fetched once for this parameter in scan(), before any technique ran.
         HttpMessage baseline = context.getCachedBaseline();
@@ -95,24 +101,23 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
             // Probe the bare payload first (the value replaced entirely), then the payload appended
             // to the original value, so the reported attack value matches the shape that broke the
             // page.
-            if (context.isStopped() || used >= budget) {
+            if (outOfRequests(context)) {
                 return false;
             }
 
             HttpMessage bareMsg = context.newMessage();
             context.setParam(bareMsg, payload);
             context.sendAndReceive(bareMsg);
-            used++;
 
             Optional<Dbms> bareDbms =
-                    DbErrorSignatures.identify(bareMsg.getResponseBody().toString());
+                    DbErrorSignatures.identify(
+                            bareMsg.getResponseBody().toString(), context.getTechSet());
             if (bareDbms.isPresent()) {
-                if (bareDbms.get() == Dbms.GENERIC && !originalValue.isEmpty()) {
-                    if (context.isStopped() || used >= budget) {
+                if (bareDbms.get() == Dbms.GENERIC) {
+                    if (outOfRequests(context)) {
                         return false;
                     }
-                    used++;
-                    if (isCannedResponse(context, bareMsg, originalValue + payload)) {
+                    if (isCannedResponse(context, bareMsg, originalValue, payload)) {
                         continue;
                     }
                 }
@@ -123,7 +128,12 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
                 return true;
             }
 
-            if (context.isStopped() || used >= budget) {
+            // With no original value the appended probe would repeat the bare one.
+            if (originalValue.isEmpty()) {
+                continue;
+            }
+
+            if (outOfRequests(context)) {
                 return false;
             }
 
@@ -131,7 +141,6 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
             HttpMessage attackMsg = context.newMessage();
             context.setParam(attackMsg, attackValue);
             context.sendAndReceive(attackMsg);
-            used++;
 
             if (raiseOnResponse(context, baseline, attackMsg, attackValue)) {
                 return true;
@@ -146,18 +155,22 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
      * again with a different surrounding value: a page that answers both probes identically is
      * dispensing the same rejection regardless of what the query did.
      *
-     * <p>Callers skip this when the original value is empty, as both probes would then be the same
-     * request and the comparison would carry no information.
-     *
      * @param bareMsg the response to the payload sent on its own
-     * @param confirmValue the payload with a different surrounding value
+     * @param originalValue the original value, or empty if there is none, in which case a stand-in
+     *     value is used so the two probes still differ
+     * @param payload the payload that produced {@code bareMsg}
      */
     private static boolean isCannedResponse(
-            ScanContext context, HttpMessage bareMsg, String confirmValue) throws IOException {
+            ScanContext context, HttpMessage bareMsg, String originalValue, String payload)
+            throws IOException {
         HttpMessage confirmMsg = context.newMessage();
-        context.setParam(confirmMsg, confirmValue);
+        context.setParam(confirmMsg, (originalValue.isEmpty() ? "1" : originalValue) + payload);
         context.sendAndReceive(confirmMsg);
         return isSameResponse(bareMsg, confirmMsg);
+    }
+
+    private static boolean outOfRequests(ScanContext context) {
+        return context.isStopped() || context.getRemainingBudget() <= 0;
     }
 
     /** Whether two probe responses are indistinguishable: same status and same body. */
@@ -193,7 +206,9 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
     private boolean raiseOnResponse(
             ScanContext context, HttpMessage baseline, HttpMessage attackMsg, String attackValue)
             throws IOException {
-        Optional<Dbms> dbms = DbErrorSignatures.identify(attackMsg.getResponseBody().toString());
+        Optional<Dbms> dbms =
+                DbErrorSignatures.identify(
+                        attackMsg.getResponseBody().toString(), context.getTechSet());
         if (dbms.isPresent()) {
             return raiseOnSignature(context, dbms.get(), attackMsg, attackValue);
         }

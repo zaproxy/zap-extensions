@@ -22,7 +22,7 @@ package org.zaproxy.addon.sqliwip;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.apache.logging.log4j.LogManager;
@@ -84,19 +84,15 @@ public class SqlInjectionModularScanRule extends AbstractAppParamPlugin {
         ALERT_TAGS = Collections.unmodifiableMap(alertTags);
     }
 
-    /**
-     * One entry per detection technique, keyed by the technique name used for its request budget.
-     * {@link #scan} stops at the first strategy that raises an alert.
-     */
-    private final Map<String, DetectionStrategy> strategies =
-            new LinkedHashMap<>(Map.of("ERROR", new ErrorBasedDetectionStrategy()));
+    /** The detection techniques, tried in order; {@link #scan} stops at the first alert. */
+    private final List<DetectionStrategy> strategies = List.of(new ErrorBasedDetectionStrategy());
 
     /**
      * Per-technique request budgets, indexed by attack strength (LOW, MEDIUM, HIGH, INSANE). The
      * baseline and the control are fetched once per parameter and are not charged to any technique.
      */
     private static final Map<String, int[]> TECHNIQUE_BUDGETS =
-            Map.of("ERROR", new int[] {4, 8, 16, 50});
+            Map.of(ErrorBasedDetectionStrategy.TECHNIQUE, new int[] {4, 8, 16, 50});
 
     @Override
     public int getId() {
@@ -169,13 +165,12 @@ public class SqlInjectionModularScanRule extends AbstractAppParamPlugin {
             return;
         }
 
-        for (Map.Entry<String, DetectionStrategy> entry : strategies.entrySet()) {
+        for (DetectionStrategy strategy : strategies) {
             if (isStop()) {
                 return;
             }
 
-            DetectionStrategy strategy = entry.getValue();
-            context.setCurrentTechnique(entry.getKey());
+            context.setCurrentTechnique(strategy.technique());
             try {
                 if (strategy.detect(context)) {
                     return;
