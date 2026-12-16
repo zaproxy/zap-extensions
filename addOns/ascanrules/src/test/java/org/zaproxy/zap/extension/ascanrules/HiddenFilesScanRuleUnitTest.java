@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import fi.iki.elonen.NanoHTTPD;
 import fi.iki.elonen.NanoHTTPD.IHTTPSession;
@@ -42,11 +43,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.parosproxy.paros.core.scanner.Alert;
 import org.parosproxy.paros.core.scanner.Plugin.AlertThreshold;
 import org.parosproxy.paros.network.HttpMalformedHeaderException;
@@ -425,6 +429,113 @@ class HiddenFilesScanRuleUnitTest extends ActiveScannerTest<HiddenFilesScanRule>
         assertEquals(Alert.CONFIDENCE_HIGH, alertsRaised.get(0).getConfidence());
         assertEquals(hiddenFile.getType(), alert.getOtherInfo());
         assertEquals(rule.getReference(), alert.getReference());
+    }
+
+    static Stream<Arguments> aiAgentConfigFiles() {
+        return Stream.of(
+                arguments(
+                        ".mcp.json",
+                        """
+                        {"mcpServers": {"db": {"command": "npx", "args": ["-y", "db-mcp"],
+                        "env": {"DB_PASSWORD": "password"}}}}
+                        """),
+                arguments(
+                        ".cursor/mcp.json",
+                        """
+                        {"mcpServers": {"api": {"url": "https://example.com/mcp",
+                        "headers": {"API_KEY": "value"}}}}
+                        """),
+                arguments(
+                        ".vscode/mcp.json",
+                        """
+                        {"servers": {"api": {"type": "http", "url": "https://example.com/mcp",
+                        "headers": {"Authorization": "Bearer token"}}}}
+                        """),
+                arguments(
+                        ".claude/settings.json",
+                        """
+                        {"permissions": {"allow": ["Bash(npm run test:*)"]},
+                        "env": {"API_KEY": "value"}}
+                        """),
+                arguments(
+                        ".claude/settings.local.json",
+                        """
+                        {"permissions": {"allow": ["Bash(npm run deploy:*)"]}}
+                        """),
+                arguments(
+                        ".gemini/settings.json",
+                        """
+                        {"mcpServers": {"api": {"httpUrl": "https://example.com/mcp",
+                        "headers": {"Authorization": "Bearer token"}}}}
+                        """));
+    }
+
+    @ParameterizedTest
+    @MethodSource("aiAgentConfigFiles")
+    void shouldRaiseAlertWithHighConfidenceForAiAgentConfigFile(String testPath, String content)
+            throws HttpMalformedHeaderException {
+        // Given
+        String servePath = "/shouldAlert";
+        HiddenFile hiddenFile = getIncludedPayload(testPath);
+
+        this.nano.addHandler(new OkResponse(servePath));
+        this.nano.addHandler(new StaticContentServerHandler('/' + testPath, content));
+
+        HttpMessage msg = this.getHttpMessage(servePath);
+
+        rule.init(msg, this.parent);
+        HiddenFilesScanRule.addTestPayload(hiddenFile);
+
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+        Alert alert = alertsRaised.get(0);
+        assertEquals(Alert.RISK_MEDIUM, alert.getRisk());
+        assertEquals(Alert.CONFIDENCE_HIGH, alert.getConfidence());
+        assertEquals(hiddenFile.getType() + "\n\n" + hiddenFile.getExtra(), alert.getOtherInfo());
+        assertEquals(
+                rule.getReference() + '\n' + hiddenFile.getLinks().get(0), alert.getReference());
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                ".mcp.json",
+                ".cursor/mcp.json",
+                ".vscode/mcp.json",
+                ".claude/settings.json",
+                ".claude/settings.local.json",
+                ".gemini/settings.json"
+            })
+    void shouldNotRaiseAlertForAiAgentConfigFilePathWithUnrelatedContent(String testPath)
+            throws HttpMalformedHeaderException {
+        // Given
+        String servePath = "/shouldAlert";
+        HiddenFile hiddenFile = getIncludedPayload(testPath);
+
+        this.nano.addHandler(new OkResponse(servePath));
+        this.nano.addHandler(
+                new StaticContentServerHandler('/' + testPath, "{\"name\": \"example\"}"));
+
+        HttpMessage msg = this.getHttpMessage(servePath);
+
+        rule.init(msg, this.parent);
+        HiddenFilesScanRule.addTestPayload(hiddenFile);
+
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(0));
+    }
+
+    private HiddenFile getIncludedPayload(String path) {
+        URL url =
+                HiddenFilesScanRule.class.getResource("/" + HiddenFilesScanRule.PAYLOADS_FILE_PATH);
+        return rule.readFromJsonFile(url.getPath()).stream()
+                .filter(file -> path.equals(file.getPath()))
+                .findFirst()
+                .orElseThrow();
     }
 
     @Test
