@@ -1,0 +1,86 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "version": "1.0.0",
+    "title": "Simple OpenAPI Example",
+    "description": "A simple API that defines one endpoint, with three operations, which requires authentication",
+    "contact": {
+      "name": "ZAP Core Team"
+    },
+    "license": {
+      "name": "MIT"
+    }
+  },
+  "host": "localhost:9091",
+  "basePath": "/api/openapi/simple-auth",
+  "schemes": [
+    "http"
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/test-api": {
+      "get": {
+        "description": "Gets the test data",
+        "operationId": "getTest",
+        "parameters": [] ,
+        "responses": {
+          "200": {
+            "description": "API response"
+          }
+        }
+      },
+      "post": {
+        "description": "Creates the test data",
+        "operationId": "postTest",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/Data"
+            }
+          }
+        ] ,
+        "responses": {
+          "200": {
+            "description": "API response"
+          }
+        }
+      },
+      "put": {
+        "description": "Updates the test data",
+        "operationId": "putTest",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/Data"
+            }
+          }
+        ] ,
+        "responses": {
+          "200": {
+            "description": "API response"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "Data": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" }
+      }
+    }
+  }
+
+}

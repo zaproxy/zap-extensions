@@ -1,0 +1,71 @@
+---
+# Checks the authentication report for OAuth2 authentication, when the authentication works and the token endpoint
+# is on a different host to the target.
+# Needs ZAP to be run in dev mode, which provides the mock OAuth2 server.
+# The report is written next to the plan, the check script finds it from the running plan.
+# The expectations of the shared check script (auth-report-check, added by this add-on) are in the vars.
+env:
+  contexts:
+    - name: "oauth2-report-pass"
+      urls:
+        - "https://api.oauth2.zap"
+      includePaths:
+        - 'https://api\.oauth2\.zap.*'
+      authentication:
+        method: "oauth2"
+        parameters:
+          grantType: "password"
+          tokenEndpoint: "https://authserver.oauth2.zap/token"
+          clientId: "test-client"
+          clientSecret: "test-secret"
+          diagnostics: true
+        verification:
+          method: "response"
+          loggedInRegex: "HTTP/\\d\\.\\d 200"
+          loggedOutRegex: "HTTP/\\d\\.\\d 401"
+      sessionManagement:
+        method: "headers"
+        parameters:
+          Authorization: "Bearer {%json:access_token%}"
+      users:
+        - name: "test-user-oauth2-report-pass"
+          credentials:
+            username: "test@test.com"
+            password: "password123"
+  parameters:
+    failOnError: true
+    failOnWarning: true
+    continueOnFailure: false
+    progressToStdout: true
+  vars:
+    checkSite: "https://api.oauth2.zap"
+    checkAuth: "true"
+    checkValues: "connection_successes=2, connection_failures=0"
+    checkItems: "session,verif"
+    checkAfEnv: "method: oauth2,tokenEndpoint: https://authserver.oauth2.zap/token,method: response,method: headers"
+    checkStats: "stats.auth.success@https://authserver.oauth2.zap,stats.auth.state.loggedin@https://authserver.oauth2.zap,stats.auth.session.set.header"
+    checkMethod: "OAuth2 Authentication"
+    checkUser: "test-user-oauth2-report-pass"
+    checkSteps: "Authenticated Message"
+    checkRequests: "POST https://authserver.oauth2.zap/token"
+jobs:
+  - type: "requestor"
+    name: "protected resource"
+    parameters:
+      user: "test-user-oauth2-report-pass"
+    requests:
+      - url: "https://api.oauth2.zap/userinfo"
+        method: "GET"
+        responseCode: 200
+  - type: "report"
+    name: "auth report"
+    parameters:
+      template: "auth-report-json"
+      reportFile: "oauth2-report-pass"
+  - type: "script"
+    name: "check auth report"
+    parameters:
+      action: "run"
+      type: "standalone"
+      name: "auth-report-check"
+      failureLevel: "error"
