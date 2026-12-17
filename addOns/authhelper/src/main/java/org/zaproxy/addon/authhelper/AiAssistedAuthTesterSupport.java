@@ -38,6 +38,9 @@ public interface AiAssistedAuthTesterSupport {
     /** Sets the free-text hint the LLM should use to navigate non-obvious UI steps. */
     void setHint(String hint);
 
+    /** Sets whether authentication diagnostics should be recorded. */
+    void setDiagnostics(boolean diagnostics);
+
     /**
      * Checks whether AI-assisted authentication is ready to run, e.g. that an LLM provider has been
      * configured.
