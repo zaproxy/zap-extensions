@@ -93,7 +93,7 @@ function raiseAlert(helper, evidence, username, contextname, hashType) {
 function createAlertBuilder(helper, evidence, username, contextname, hashType) {
   return helper
     .newAlert()
-    .setDescription(getDescription(username, contextname, hashType))
+    .setOtherInfo(getOtherInfo(username, contextname, hashType))
     .setEvidence(evidence);
 }
 
@@ -111,18 +111,14 @@ function getExampleAlerts() {
   ];
 }
 
-function getDescription(username, contextname, hashType) {
+function getOtherInfo(username, contextname, hashType) {
   return (
-    "A " +
     hashType +
     " hash of {" +
     username +
     " / context: " +
     contextname +
-    "} was found in incoming WebSocket message." +
-    " This may indicate that the application is subject to an Insecure Direct Object" +
-    " Reference (IDOR) vulnerability. Manual testing will be required to see if this" +
-    " discovery can be abused."
+    "} was found in the incoming WebSocket message."
   );
 }
 

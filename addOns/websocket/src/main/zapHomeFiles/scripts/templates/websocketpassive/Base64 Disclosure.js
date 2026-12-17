@@ -80,12 +80,7 @@ function raiseAlert(helper, evidence, decodedEvidence) {
 function createAlertBuilder(helper, evidence, decodedEvidence) {
   return helper
     .newAlert()
-    .setDescription(
-      "A Base64-encoded string has been found in the websocket incoming message. Base64-encoded data may contain sensitive " +
-        "information such as usernames, passwords or cookies which should be further inspected. Decoded evidence: " +
-        decodedEvidence +
-        ".",
-    )
+    .setOtherInfo("Decoded evidence: " + decodedEvidence)
     .setEvidence(evidence);
 }
 
