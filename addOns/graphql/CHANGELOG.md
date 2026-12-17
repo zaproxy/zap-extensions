@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 - Update dependency.
 - Updated alert reference links aligning with recent OWASP website changes.
 
+### Fixed
+- Stop generating messages when database or disk is full (Issue 9625).
+
 ## [0.35.0] - 2026-10-08
 ### Changed
 - Simplify tab names in the Automation Framework job dialogue (Issue 9408).
