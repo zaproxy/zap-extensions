@@ -21,6 +21,7 @@ package org.zaproxy.addon.mcp.importer;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -342,7 +343,7 @@ public class VariantMcpJsonRpc implements Variant {
         if (!HttpRequestHeader.POST.equals(msg.getRequestHeader().getMethod())) {
             return null;
         }
-        String body = msg.getRequestBody().toString();
+        String body = new String(msg.getRequestBody().getBytes(), StandardCharsets.UTF_8);
         if (body.isEmpty() || !body.contains("\"jsonrpc\"")) {
             return null;
         }
