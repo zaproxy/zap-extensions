@@ -25,6 +25,7 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -175,6 +176,36 @@ class VariantMcpJsonRpcUnitTest {
         assertThat(variant.getLeafName("/", msg), equalTo("POST: errors(limit,level)"));
     }
 
+    // ---- UTF-8 request bodies ----
+
+    @Test
+    void shouldBuildTreePathFromUtf8ResourceUri() throws Exception {
+        // Given
+        HttpMessage msg =
+                createPostMessageWithUtf8Body(
+                        "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"resources/read\","
+                                + "\"params\":{\"uri\":\"docs://caf\u00e9/\u65e5\u672c\u8a9e\"}}");
+        // When
+        List<String> treePath = variant.getTreePath(msg);
+        // Then
+        assertThat(
+                treePath, equalTo(List.of("resources", "docs", "caf\u00e9", "\u65e5\u672c\u8a9e")));
+    }
+
+    @Test
+    void shouldBuildLeafNameFromUtf8ToolName() throws Exception {
+        // Given
+        HttpMessage msg =
+                createPostMessageWithUtf8Body(
+                        "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\","
+                                + "\"params\":{\"name\":\"zap_scan_caf\u00e9\","
+                                + "\"arguments\":{\"target\":\"http://example.com\"}}}");
+        // When
+        String leafName = variant.getLeafName("/", msg);
+        // Then
+        assertThat(leafName, equalTo("POST: zap_scan_caf\u00e9(target)"));
+    }
+
     // ---- helpers ----
 
     private static HttpMessage createPostMessage(String body) throws Exception {
@@ -188,6 +219,18 @@ class VariantMcpJsonRpcUnitTest {
                         + "\r\n\r\n";
         msg.setRequestHeader(header);
         msg.setRequestBody(body);
+        return msg;
+    }
+
+    private static HttpMessage createPostMessageWithUtf8Body(String body) throws Exception {
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        HttpMessage msg = new HttpMessage();
+        msg.setRequestHeader(
+                "POST / HTTP/1.1\r\n"
+                        + "Host: localhost:8282\r\n"
+                        + "Content-Type: application/json\r\n\r\n");
+        msg.setRequestBody(bytes);
+        msg.getRequestHeader().setContentLength(bytes.length);
         return msg;
     }
 
