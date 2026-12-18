@@ -1,0 +1,106 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Script Types</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Script Types</H1>
+
+Zest scripts can be used for many of the ZAP script types.
+The ZAP script type determines when the script is run and which <a href="variables.html">variables</a> are set before it runs.
+<br>
+Templates for all of these script types apart from Sequence are available under the 'Templates' node in the Scripts tab.
+
+<table border="1">
+<tr><th>ZAP script type</th><th>Zest type</th><th>Description</th></tr>
+<tr><td>Stand Alone</td><td>StandAlone</td>
+<td>Run manually. Scripts recorded with the Record dialog are Stand Alone scripts by default.</td></tr>
+<tr><td>Active Rules</td><td>Active</td>
+<td>Called by the active scanner for every parameter in every request being scanned.
+ZAP replaces the value of the parameter being attacked with <code>{{target}}</code> - set the <code>target</code>
+parameter, or assign the <code>target</code> variable, to the payload you want to inject.
+Raise alerts using the <a href="statements/actions/fail.html">Fail action</a>.</td></tr>
+<tr><td>Passive Rules</td><td>Passive</td>
+<td>Called by the passive scanner for every request and response.
+Passive scripts cannot make new requests but can raise alerts using the Fail action.</td></tr>
+<tr><td>Targeted</td><td>Targeted</td>
+<td>Invoked manually for a specific request, typically via the right click 'Invoke with Script...' menu.</td></tr>
+<tr><td>Proxy</td><td>Targeted</td>
+<td>Called for every request and response that is proxied through ZAP.
+Changes to the <code>request.*</code> or <code>response.*</code> variables are applied to the message.</td></tr>
+<tr><td>HTTP Sender</td><td>Targeted</td>
+<td>Called for every request and response made through or by ZAP.
+Changes to the <code>request.*</code> or <code>response.*</code> variables are applied to the message.</td></tr>
+<tr><td>Authentication</td><td>StandAlone</td>
+<td>Used by ZAP to authenticate to an application.</td></tr>
+<tr><td>Sequence</td><td>Active</td>
+<td>Used by the Sequence Scanner add-on to scan a sequence of requests.</td></tr>
+</table>
+
+Requests can be recorded into, or added from other tabs to, Stand Alone, Authentication and Sequence scripts.
+The 'Add Request' menu is only available in Stand Alone and Authentication scripts - in other script types requests
+can be copied and pasted from another script.
+
+<H2>Proxy and HTTP Sender scripts</H2>
+These scripts are called twice for each message - once for the request and once for the response.
+When called for a request the <code>response.url</code> variable is empty.
+<ul>
+<li>Clearing the <code>request.header</code> variable in a Proxy script drops the request, and clearing the
+<code>response.header</code> variable drops the response</li>
+<li>Binary response bodies are not changed</li>
+<li>The <a href="statements/actions/intercept.html">Break action</a> in a Proxy script causes the request to be intercepted by ZAP's break functionality</li>
+<li>In HTTP Sender scripts the <code>zap.initiator</code> variable is the numeric ID of the part of ZAP that initiated the request</li>
+</ul>
+
+<H2>Authentication scripts</H2>
+<ul>
+<li>The <code>username</code> and <code>password</code> parameters are set to the credentials of the user being authenticated</li>
+<li>Any other script parameters become parameters of the Script-based Authentication method -
+required if they have no value in the script, optional if they do</li>
+<li><code>{{TOTP}}</code> can be used as the value of an <a href="statements/client/elementsendkeys.html">Element Send Keys</a>
+statement to type a TOTP code generated from the user's TOTP credentials</li>
+<li>Client side (browser) authentication scripts are typically recorded - see the
+<a href="https://www.zaproxy.org/docs/desktop/addons/authentication-helper/client-script/">Client Script Authentication</a> help</li>
+</ul>
+
+<H2><a name="properties">Script properties</a></H2>
+Double click a script node to edit its properties in the 'Edit Zest Script' dialog.
+
+<H3>Summary tab</H3>
+<table border="1">
+<tr><th>Field</th><th>Description</th></tr>
+<tr><td>Title</td><td>The name of the script</td></tr>
+<tr><td>Type</td><td>The ZAP script type - only shown when adding a script</td></tr>
+<tr><td>File</td><td>The file the script was loaded from or saved to (read only)</td></tr>
+<tr><td>Prefix</td><td>The URL prefix of the requests in the script, also used to filter the requests recorded by a server side recording.
+If the script already has a prefix, changing it replaces that prefix at the start of every request URL,
+which allows a script to be run against a different host. All of the requests must start with the current prefix.</td></tr>
+<tr><td>Load on start</td><td>If set then the script will be loaded when ZAP starts</td></tr>
+<tr><td>Description</td><td>A description of the script</td></tr>
+<tr><td>Debug</td><td>If set then debug messages are included in the script output</td></tr>
+</table>
+
+<H3>Parameters tab</H3>
+The <a href="variables.html#parameters">parameters</a> defined for the script.
+
+<H3>Authentication tab</H3>
+Stand Alone and Authentication scripts only - HTTP authentication details (site, realm, username and password).
+These are set when the script is added.
+
+<H3>Options tab</H3>
+Stand Alone and Authentication scripts only - the 'Statement Delay (msec)' to wait between statements,
+which can be useful when running client side scripts.
+
+<H3>Default Assertions tab</H3>
+Stand Alone and Authentication scripts only - whether status code and response length assertions are added to requests
+recorded or added to the script, and the percentage by which the response length can vary.
+These are set when the script is added.
+
+<H2>See also</H2>
+<ul>
+<li><a href="zest.html">Zest add-on</a></li>
+</ul>
+
+</BODY>
+</HTML>

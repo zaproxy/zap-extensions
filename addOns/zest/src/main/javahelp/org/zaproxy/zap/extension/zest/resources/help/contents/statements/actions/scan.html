@@ -1,0 +1,59 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Action - Scan</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Action - Scan</H1>
+
+Active scans the previous request made by the script using the default scan policy.
+If any alerts are found then the request is marked as failed in the Zest Results tab.
+<br><br>
+Added via the right click 'Add Zest Action' &gt; 'Action - Scan' menu, which is only available in Stand Alone
+and Targeted scripts (including Proxy and HTTP Sender scripts) - see <a href="../../scripttypes.html">Script types</a>.
+If a statement is selected the action is added after it, otherwise it is added at the end of the selected script or container.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Target Parameter</td><td><code>targetParameter</code></td>
+<td>Currently ignored - ZAP scans all of the parameters of the request, whatever is selected here.
+The name of a parameter in the request. When the action is added after a request the list contains the names of the
+parameters in its URL query and body, otherwise (including when editing an existing action) it is empty. Default blank.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The last request made by the script is active scanned using the default scan policy.
+Only that request is scanned, not any of the nodes under it in the Sites tree.
+If the script has not made a request then nothing is scanned.
+In Targeted, Proxy and HTTP Sender scripts the message the script is run against is not scanned - only requests the script makes.</li>
+<li>The script waits until the scan has finished before carrying on with the next statement.</li>
+<li>The requests made by the scanner are shown in the Zest Results tab.</li>
+<li>Any alerts found are added to the Alerts tab, and the scanned request is marked as failed in the Zest Results tab
+with the name of the first alert.</li>
+<li>Not allowed in Passive scripts.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "targetParameter": "name",
+  "index": 2,
+  "enabled": true,
+  "elementType": "ZestActionScan"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="actions.html">Actions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="../request.html">Request</a></li>
+<li><a href="../../running.html">Running and debugging scripts</a></li>
+</ul>
+
+</BODY>
+</HTML>

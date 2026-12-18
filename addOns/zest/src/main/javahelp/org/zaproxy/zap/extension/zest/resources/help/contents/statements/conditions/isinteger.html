@@ -1,0 +1,53 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Is Integer</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Is Integer</H1>
+
+An expression which is true if the value of a variable is an integer.
+<br><br>
+Added via the right click 'Add Zest Condition' &gt; 'Is Integer' menu, which creates a new <a href="conditional.html">conditional</a>
+using this expression, or via the 'Add Zest Expression' &gt; 'Is Integer' menu on an <a href="and.html">AND</a> or <a href="or.html">OR</a> expression.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The <a href="../../variables.html">variable</a> to check, chosen from the variables used in the script (the built-in variables, parameters and variables set by statements anywhere in the script).
+A new expression selects the first variable in the list (usually <code>request.body</code>).</td></tr>
+<tr><td>Inverse</td><td><code>not</code></td>
+<td>If selected the result is inverted, so the expression is true if the variable is not an integer
+(shown as 'Is Not Integer' in the script tree). Default not selected.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The whole value must be a 32 bit integer, optionally starting with <code>-</code> or <code>+</code>,
+for example <code>42</code> or <code>-7</code>. Values with spaces, decimal points or which are too big
+(larger than 2147483647 or smaller than -2147483648) are not integers.</li>
+<li>If the variable is not set the expression is false (or true if Inverse is selected).</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "variableName": "userId",
+  "not": true,
+  "elementType": "ZestExpressionIsInteger"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="conditions.html">Conditions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="conditional.html">Conditional</a></li>
+<li><a href="../assign/calc.html">Assign Calc</a></li>
+</ul>
+
+</BODY>
+</HTML>

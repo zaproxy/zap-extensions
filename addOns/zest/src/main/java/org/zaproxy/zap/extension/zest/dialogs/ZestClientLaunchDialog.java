@@ -33,6 +33,7 @@ import org.parosproxy.paros.Constant;
 import org.parosproxy.paros.view.View;
 import org.zaproxy.zap.extension.script.ScriptNode;
 import org.zaproxy.zap.extension.zest.ExtensionZest;
+import org.zaproxy.zap.extension.zest.ZestHelp;
 import org.zaproxy.zap.extension.zest.ZestScriptWrapper;
 import org.zaproxy.zap.extension.zest.ZestZapUtils;
 import org.zaproxy.zap.view.StandardFieldsDialog;
@@ -335,5 +336,10 @@ public class ZestClientLaunchDialog extends StandardFieldsDialog implements Zest
     @Override
     public ZestScriptWrapper getScript() {
         return this.script;
+    }
+
+    @Override
+    public String getHelpIndex() {
+        return ZestHelp.getHelpId(ZestClientLaunch.class);
     }
 }

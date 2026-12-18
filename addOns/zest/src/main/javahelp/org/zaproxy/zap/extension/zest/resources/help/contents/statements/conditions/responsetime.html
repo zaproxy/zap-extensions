@@ -1,0 +1,58 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Response Time</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Response Time</H1>
+
+An expression which is true if the last response took more (or less) than the given number of milliseconds.
+<br><br>
+Added via the right click 'Add Zest Condition' &gt; 'Response Time' menu, which creates a new <a href="conditional.html">conditional</a>
+using this expression, via the 'Surround with...' &gt; 'IF :Response Time' menu on selected statements,
+or via the 'Add Zest Expression' &gt; 'Response Time' menu on an <a href="and.html">AND</a> or <a href="or.html">OR</a> expression.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Greater than</td><td><code>greaterThan</code></td>
+<td>If selected the expression is true if the response time is greater than the given time,
+otherwise it is true if the response time is less than the given time. Default selected.</td></tr>
+<tr><td>Response Time (ms)</td><td><code>timeInMs</code></td>
+<td>The time to compare with, in milliseconds. Default 0.</td></tr>
+<tr><td>Inverse</td><td><code>not</code></td>
+<td>If selected the result is inverted, so with Greater than selected the expression is true if the response took the given time or less
+(or if there is no last response). Default not selected.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The comparison is strict: a response which took exactly the given time is neither greater than nor less than it.</li>
+<li>The last response is the response to the most recent <a href="../request.html">request</a> made by the script,
+or the response of the message the script is run against.</li>
+<li>If there is no last response the expression is false (or true if Inverse is selected).</li>
+<li>Inverse is not shown in the script tree.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "greaterThan": true,
+  "timeInMs": 5000,
+  "not": false,
+  "elementType": "ZestExpressionResponseTime"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="conditions.html">Conditions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="conditional.html">Conditional</a></li>
+<li><a href="statuscode.html">Status Code</a></li>
+</ul>
+
+</BODY>
+</HTML>

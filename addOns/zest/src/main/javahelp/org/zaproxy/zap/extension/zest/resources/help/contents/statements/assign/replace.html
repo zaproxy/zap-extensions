@@ -1,0 +1,73 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Assign replace in variable</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Assign replace in variable</H1>
+
+Replaces all occurrences of a string or regex in an existing variable.
+<br><br>
+Added via the right click 'Add Zest Assignment' &gt; 'Assign replace in variable' menu.
+If you select some text in the Request or Response tab of a request in a Zest script and use the same right click menu
+then the Replace field is set to the selected text.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The variable to change, chosen from the variables used in the script, including the
+<a href="../../variables.html">built in variables</a> and parameters. The result is stored back in the same variable.</td></tr>
+<tr><td>Replace</td><td><code>replace</code></td>
+<td>The text to find. If Regex is selected this is a Java regular expression, and must be valid.
+Variables are not supported. Should not be empty - an empty Replace inserts the With text between every character.</td></tr>
+<tr><td>With</td><td><code>replacement</code></td>
+<td>The text to replace it with. Can be empty. If Regex is selected <code>$1</code>, <code>$2</code> etc. refer to the groups in the regex.
+Can include <a href="../../variables.html">variables</a>.</td></tr>
+<tr><td>Regex</td><td><code>regex</code></td>
+<td>If selected Replace is treated as a regular expression, otherwise as literal text. Default not selected.</td></tr>
+<tr><td>Case exact</td><td><code>caseExact</code></td>
+<td>If selected the match is case sensitive. Default not selected, meaning the match ignores case.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The current value of the variable, with any variables it contains replaced, has every match of Replace changed to With.</li>
+<li>The With text is always a Java replacement string, even when Regex is not selected,
+so a <code>$</code> or <code>\</code> in it has a special meaning - use <code>\$</code> and <code>\\</code> for the literal characters.
+Variables in With are replaced after the replacement is done, so their values are inserted as they are -
+only <code>$</code> and <code>\</code> typed directly in With need escaping.</li>
+<li>If the variable has not been set the statement does not fail and the variable is left with no value.</li>
+<li>The statement does not use the previous response.</li>
+<li>The assignment fails if the regex or the replacement string is not valid.
+When run in ZAP a failure does not stop the script: the message is written to the script output,
+the variable keeps its previous value and, if the script is open in the Script Console, the most recent request in the
+Zest Results tab is marked as failed. See <a href="../../running.html">Running scripts</a>.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "replace": "/old/",
+  "replacement": "/new/",
+  "regex": false,
+  "caseExact": true,
+  "variableName": "path",
+  "index": 3,
+  "enabled": true,
+  "elementType": "ZestAssignReplace"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="assign.html">Assignments</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="string.html">Assign variable to string</a></li>
+<li><a href="../../variables.html">Variables</a></li>
+</ul>
+
+</BODY>
+</HTML>

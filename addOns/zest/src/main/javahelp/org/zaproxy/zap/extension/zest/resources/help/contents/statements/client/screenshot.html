@@ -1,0 +1,62 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Client Screenshot</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Client Screenshot</H1>
+
+Takes a screenshot of a browser window, saving it to a file and/or a variable.
+<br><br>
+Added via the right click 'Add Zest Client' &gt; 'Screenshot' menu.
+The menu item is only enabled if the script contains a <a href="launch.html">Launch</a> or <a href="windowhandle.html">Window Handle</a> statement.
+It is not recorded when <a href="../../recording.html">recording</a> a client side script.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Window Handle</td><td><code>windowHandle</code></td>
+<td>The window to act on, chosen from the window handles set by the <a href="launch.html">Launch</a>
+and <a href="windowhandle.html">Window Handle</a> statements in the script.</td></tr>
+<tr><td>File Location</td><td><code>filePath</code></td>
+<td>Optional - the path of the file to save the screenshot to, as a PNG image. Can include <a href="../../variables.html">variables</a>.</td></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>Optional - the name of the <a href="../../variables.html">variable</a> to set to the screenshot, as a Base64 encoded PNG image.
+The name is not checked by the dialog, so use one that starts with a letter, with the other characters being letters, digits, <code>-</code>, <code>:</code> or <code>.</code></td></tr>
+</table>
+At least one of File Location and Variable Name must be set.
+
+<H2>Behaviour</H2>
+<ul>
+<li>The screenshot is of the visible part of the page currently shown in the window, not the whole scrollable page.</li>
+<li>The file must not already exist, and its directory must exist. Relative paths are resolved against ZAP's working directory.
+A fixed file path therefore fails the second time the script is run - include a variable in the path, or remove the file first.</li>
+<li>The statement fails, stopping the script, if the window handle is not valid, the browser does not support screenshots,
+or the file cannot be written, for example because it already exists.</li>
+<li>Client statements are not available in Passive scripts.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "windowHandle": "client1",
+  "filePath": "/tmp/login-page.png",
+  "variableName": "screenshot",
+  "index": 6,
+  "enabled": true,
+  "elementType": "ZestClientScreenshot"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="client.html">Client statements</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="windowresize.html">Window Resize</a></li>
+<li><a href="../../running.html">Running scripts</a></li>
+</ul>
+
+</BODY>
+</HTML>

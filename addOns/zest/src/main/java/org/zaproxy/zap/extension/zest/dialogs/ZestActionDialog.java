@@ -34,6 +34,7 @@ import org.zaproxy.zap.extension.script.ExtensionScript;
 import org.zaproxy.zap.extension.script.ScriptNode;
 import org.zaproxy.zap.extension.script.ScriptWrapper;
 import org.zaproxy.zap.extension.zest.ExtensionZest;
+import org.zaproxy.zap.extension.zest.ZestHelp;
 import org.zaproxy.zap.extension.zest.ZestScriptWrapper;
 import org.zaproxy.zap.view.StandardFieldsDialog;
 import org.zaproxy.zest.core.v1.ZestAction;
@@ -82,6 +83,7 @@ public class ZestActionDialog extends StandardFieldsDialog implements ZestDialog
 
     public ZestActionDialog(ExtensionZest ext, Frame owner, Dimension dim) {
         super(owner, "zest.dialog.action.add.title", dim);
+        ZestHelp.addHelpButton(this, () -> ZestHelp.getHelpId(action));
         this.extension = ext;
     }
 

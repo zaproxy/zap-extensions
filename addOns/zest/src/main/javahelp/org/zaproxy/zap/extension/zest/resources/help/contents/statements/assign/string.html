@@ -1,0 +1,54 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Assign variable to string</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Assign variable to string</H1>
+
+Sets a variable to a fixed string, which can include other <a href="../../variables.html">variables</a>.
+<br><br>
+Added via the right click 'Add Zest Assignment' &gt; 'Assign variable to string' menu.
+If you select some text in the Request or Response tab of a request in a Zest script and use the same right click menu
+then the String field is set to the selected text.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The variable to set. You can type a new name or choose one of the variables already used in the script.
+A new name must start with a letter, the other characters may be letters, numbers or any of <code>.-:</code></td></tr>
+<tr><td>String</td><td><code>string</code></td>
+<td>The value to assign. Can include <a href="../../variables.html">variables</a>. Can be empty.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>Any variables in the string are replaced with their current values when the statement runs,
+so for example <code>{{count}}x</code> uses the value of <code>count</code> at that point in the script.</li>
+<li>The statement does not use the previous response and never fails.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "string": "Hello {{name}}",
+  "variableName": "greeting",
+  "index": 2,
+  "enabled": true,
+  "elementType": "ZestAssignString"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="assign.html">Assignments</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="replace.html">Assign replace in variable</a></li>
+<li><a href="../../variables.html">Variables</a></li>
+</ul>
+
+</BODY>
+</HTML>

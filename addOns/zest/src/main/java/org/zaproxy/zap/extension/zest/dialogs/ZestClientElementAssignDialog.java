@@ -24,6 +24,7 @@ import java.awt.Frame;
 import org.parosproxy.paros.Constant;
 import org.zaproxy.zap.extension.script.ScriptNode;
 import org.zaproxy.zap.extension.zest.ExtensionZest;
+import org.zaproxy.zap.extension.zest.ZestHelp;
 import org.zaproxy.zap.extension.zest.ZestScriptWrapper;
 import org.zaproxy.zap.extension.zest.ZestZapUtils;
 import org.zaproxy.zest.core.v1.ZestClientElement;
@@ -81,5 +82,10 @@ public class ZestClientElementAssignDialog extends ZestClientElementDialog {
             return Constant.messages.getString("zest.dialog.assign.error.variable");
         }
         return super.validateFields();
+    }
+
+    @Override
+    public String getHelpIndex() {
+        return ZestHelp.getHelpId(ZestClientElementAssign.class);
     }
 }

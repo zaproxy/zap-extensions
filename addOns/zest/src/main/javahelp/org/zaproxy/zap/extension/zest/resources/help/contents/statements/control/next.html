@@ -1,0 +1,49 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Next</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Next</H1>
+
+Skips the rest of the statements in the current <a href="../loops/loops.html">loop</a> and continues with the next value.
+<br><br>
+Added via the right click 'Add Control' &gt; 'Next' menu on a loop or on a container inside a loop, typically a
+<a href="../conditions/conditional.html">conditional</a>.
+The statement is added at the end of the container. The menu is not shown if the container already contains a control statement.
+
+<H2>Fields</H2>
+This statement has no fields, so it is added straight away and cannot be edited.
+
+<H2>Behaviour</H2>
+<ul>
+<li>The rest of the statements in the loop, including any after the Next in the same conditional, are not run for the current value.</li>
+<li>The loop continues from its first statement with the next value. If there are no more values the loop finishes.</li>
+<li>If loops are nested the innermost loop containing the Next is affected.</li>
+<li>Always put Next inside a <a href="../conditions/conditional.html">conditional</a> which is not the last statement in the loop.
+Known issue: a Next placed directly in the loop (which is what 'Add Control' on the loop node does) makes the first statement
+of the loop run again with the same value, and the statements after the Next never run.
+A Next inside the last statement of the loop skips the following value as well.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "index": 4,
+  "enabled": true,
+  "elementType": "ZestControlLoopNext"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="control.html">Control statements</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="break.html">Break</a></li>
+<li><a href="../loops/loops.html">Loops</a></li>
+</ul>
+
+</BODY>
+</HTML>

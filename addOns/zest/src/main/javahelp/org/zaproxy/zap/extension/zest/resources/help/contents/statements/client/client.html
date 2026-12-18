@@ -1,0 +1,78 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Client Statements</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Client Statements</H1>
+
+Client statements launch and control browsers. They are added via the right click 'Add Zest Client' menu,
+and are created automatically when you record a client side script - see
+<a href="../../recording.html">Creating and recording scripts</a>.
+<br><br>
+Client statements are not available in Passive scripts.
+Apart from Launch, Window Handle and Switch To Frame, the menu items are only enabled once the script contains a
+Launch or Window Handle statement.
+
+<H2>Windows</H2>
+Each browser window is identified by a 'window handle', which is a name you choose when the browser is launched
+or a window is found. The other client statements use the window handle to specify which window they act on.
+
+<table border="1">
+<tr><th>Statement</th><th>elementType</th><th>Description</th></tr>
+<tr><td><a href="launch.html">Launch</a></td><td><code>ZestClientLaunch</code></td>
+<td>Launches a browser and assigns it a window handle.</td></tr>
+<tr><td><a href="windowopenurl.html">Window Open URL</a></td><td><code>ZestClientWindowOpenUrl</code></td>
+<td>Opens a URL in a window.</td></tr>
+<tr><td><a href="windowhandle.html">Window Handle</a></td><td><code>ZestClientWindowHandle</code></td>
+<td>Finds a window, such as a popup, whose URL matches the given string or regex and assigns it a window handle.</td></tr>
+<tr><td><a href="windowresize.html">Window Resize</a></td><td><code>ZestClientWindowResize</code></td>
+<td>Resizes a window.</td></tr>
+<tr><td><a href="windowclose.html">Window Close</a></td><td><code>ZestClientWindowClose</code></td>
+<td>Closes a window, optionally after waiting for the given number of seconds.</td></tr>
+<tr><td><a href="switchtoframe.html">Switch To Frame</a></td><td><code>ZestClientSwitchToFrame</code></td>
+<td>Switches to a frame, specified by name or index, or to the parent frame.</td></tr>
+<tr><td><a href="screenshot.html">Screenshot</a></td><td><code>ZestClientScreenshot</code></td>
+<td>Takes a screenshot of a window, saving it to a file and/or a variable.</td></tr>
+<tr><td><a href="assigncookie.html">Cookie Assign</a></td><td><code>ZestClientAssignCookie</code></td>
+<td>Sets a variable to the value of a browser cookie, or to all of the cookies.</td></tr>
+</table>
+
+<H2>Elements</H2>
+The element statements act on an element in a page, which is found using one of the following selector types:
+<code>id</code>, <code>name</code>, <code>className</code>, <code>cssSelector</code>, <code>linkText</code>,
+<code>partialLinkText</code>, <code>tagName</code> or <code>xpath</code>.
+Elements in shadow roots can be found using a shadow path of CSS selectors.
+
+<table border="1">
+<tr><th>Statement</th><th>elementType</th><th>Description</th></tr>
+<tr><td><a href="elementclick.html">Element Click</a></td><td><code>ZestClientElementClick</code></td>
+<td>Clicks on an element.</td></tr>
+<tr><td><a href="elementsendkeys.html">Element Send Keys</a></td><td><code>ZestClientElementSendKeys</code></td>
+<td>Types text into an element, such as an input field.</td></tr>
+<tr><td><a href="elementclear.html">Element Clear</a></td><td><code>ZestClientElementClear</code></td>
+<td>Clears the value of an element, such as an input field.</td></tr>
+<tr><td><a href="elementsubmit.html">Element Submit</a></td><td><code>ZestClientElementSubmit</code></td>
+<td>Submits the form containing an element.</td></tr>
+<tr><td><a href="elementmouseover.html">Element MouseOver</a></td><td><code>ZestClientElementMouseOver</code></td>
+<td>Moves the mouse over an element.</td></tr>
+<tr><td><a href="elementscroll.html">Element Scroll</a></td><td><code>ZestClientElementScroll</code></td>
+<td>Scrolls the content of an element by the given x and y offsets.</td></tr>
+<tr><td><a href="elementscrollto.html">Element Scroll To</a></td><td><code>ZestClientElementScrollTo</code></td>
+<td>Scrolls an element into view.</td></tr>
+<tr><td><a href="elementassign.html">Element Assign</a></td><td><code>ZestClientElementAssign</code></td>
+<td>Sets a variable to the text or an attribute value of an element.</td></tr>
+</table>
+
+To check whether an element exists use the <a href="../conditions/clientelementexists.html">Client Element Exists</a> condition,
+and to loop through elements use the <a href="../loops/clientelements.html">Loop Client Elements</a> loop.
+
+<H2>See also</H2>
+<ul>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+</ul>
+
+</BODY>
+</HTML>

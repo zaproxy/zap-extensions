@@ -1,0 +1,55 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Conditions</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Conditions</H1>
+
+A conditional (<code>ZestConditional</code>) runs the statements in its THEN branch if its expression is true,
+and the statements in its ELSE branch otherwise.
+<br><br>
+Conditionals are added via the right click 'Add Zest Condition' menu, which creates a conditional with a single expression,
+or with an empty AND or OR expression ('Empty AND' / 'Empty OR').
+Further expressions can be added to AND and OR expressions via the right click 'Add Zest Expression' menu.
+See <a href="conditional.html">Conditional</a> for details.
+<br><br>
+All of the expressions apart from AND and OR can be inverted in their edit dialogs, for example 'Equals' becomes 'Not Equals'.
+
+<H2>Expressions</H2>
+<table border="1">
+<tr><th>Expression</th><th>elementType</th><th>Description</th></tr>
+<tr><td><a href="equals.html">Equals</a></td><td><code>ZestExpressionEquals</code></td>
+<td>True if a variable equals the given value, optionally ignoring case.</td></tr>
+<tr><td><a href="regex.html">Regex</a></td><td><code>ZestExpressionRegex</code></td>
+<td>True if a variable contains a match for the given regex.</td></tr>
+<tr><td><a href="isinteger.html">Is Integer</a></td><td><code>ZestExpressionIsInteger</code></td>
+<td>True if a variable is an integer.</td></tr>
+<tr><td><a href="length.html">Length</a></td><td><code>ZestExpressionLength</code></td>
+<td>True if the length of a variable is within the given percentage of the given length.</td></tr>
+<tr><td><a href="statuscode.html">Status Code</a></td><td><code>ZestExpressionStatusCode</code></td>
+<td>True if the status code of the last response is the given code.</td></tr>
+<tr><td><a href="responsetime.html">Response Time</a></td><td><code>ZestExpressionResponseTime</code></td>
+<td>True if the last response took more (or less) than the given number of milliseconds.</td></tr>
+<tr><td><a href="url.html">URL</a></td><td><code>ZestExpressionURL</code></td>
+<td>True if the URL of the last request contains a match for any of the include regexes and none of the exclude regexes.</td></tr>
+<tr><td><a href="clientelementexists.html">Client Element Exists</a></td><td><code>ZestExpressionClientElementExists</code></td>
+<td>True if the given element exists in a browser window - see <a href="../client/client.html">Client statements</a>.</td></tr>
+<tr><td><a href="and.html">AND</a></td><td><code>ZestExpressionAnd</code></td>
+<td>True if all of the expressions it contains are true.</td></tr>
+<tr><td><a href="or.html">OR</a></td><td><code>ZestExpressionOr</code></td>
+<td>True if any of the expressions it contains are true.</td></tr>
+</table>
+
+The Status Code, Length and Regex expressions can also be used as
+<a href="../assertion.html">assertions</a> on requests.
+
+<H2>See also</H2>
+<ul>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+</ul>
+
+</BODY>
+</HTML>

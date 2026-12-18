@@ -1,0 +1,52 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Comment</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Comment</H1>
+
+A comment which is not run. Use comments to explain what your script does.
+<br><br>
+Added via the right click 'Add Comment' menu. If a statement is selected the comment is added after it,
+otherwise it is added at the end of the selected script or container (for example a loop or conditional).
+<br><br>
+This is not the same as the right click 'Comment Statement(s)' / 'Uncomment Statement(s)' menu,
+which disables or re-enables the selected statements by changing their <code>enabled</code> property -
+see <a href="../editing.html">Editing scripts</a>. Disabled statements are not run.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Comment</td><td><code>comment</code></td>
+<td>The comment text, which can span multiple lines. Variables are not replaced.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The comment does nothing when the script is run.</li>
+<li>If the 'Debug' option is set in the <a href="../scripttypes.html#properties">script properties</a> then
+the comment is included in the script output, as a debug message.</li>
+<li>Comments can be used in all script types.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "comment": "Log in as the test user",
+  "index": 1,
+  "enabled": true,
+  "elementType": "ZestComment"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="statements.html">Statements</a></li>
+<li><a href="../zest.html">Zest add-on</a></li>
+<li><a href="../editing.html">Editing scripts</a></li>
+</ul>
+
+</BODY>
+</HTML>

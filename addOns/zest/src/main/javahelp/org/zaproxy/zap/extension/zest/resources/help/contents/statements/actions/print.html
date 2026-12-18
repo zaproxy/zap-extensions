@@ -1,0 +1,50 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Action - Print</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Action - Print</H1>
+
+Prints a message to the script output.
+This is useful for debugging scripts, for example to show the values of variables.
+<br><br>
+Added via the right click 'Add Zest Action' &gt; 'Action - Print' menu.
+If a statement is selected the action is added after it, otherwise it is added at the end of the selected script or container.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Message</td><td><code>message</code></td>
+<td>The message to print, which can span multiple lines. Can include <a href="../../variables.html">variables</a>.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The message, with any variables replaced, is written to the script output - in the desktop this is the Script Console output.
+See <a href="../../running.html">Running and debugging scripts</a>.</li>
+<li>Available in all script types.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "message": "The token is {{token}}",
+  "index": 2,
+  "enabled": true,
+  "elementType": "ZestActionPrint"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="actions.html">Actions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="fail.html">Action - Fail</a></li>
+<li><a href="../../variables.html">Variables</a></li>
+</ul>
+
+</BODY>
+</HTML>

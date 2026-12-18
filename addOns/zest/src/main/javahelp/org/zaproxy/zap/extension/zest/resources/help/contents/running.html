@@ -1,0 +1,56 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Running and Debugging Scripts</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Running and Debugging Scripts</H1>
+
+How a Zest script is run depends on its <a href="scripttypes.html">type</a>.
+Stand Alone scripts are run manually, for example via the 'Run' button in the Script Console,
+while scripts of other types are run by ZAP when needed, for example by the active or passive scanners.
+
+<H2>Parameters</H2>
+If a Stand Alone script has <a href="variables.html#parameters">parameters</a> without values then the 'Run Zest Script'
+dialog is shown so that you can supply them before the script runs.
+
+<H2>Zest Results tab</H2>
+The Zest Results tab shows each of the requests made by a Zest script along with the result,
+for example whether the request's assertions passed or failed.
+Results are only shown for the script that is open in the Script Console.
+The 'Clear' button removes all of the results.
+<br><br>
+When the Diff add-on is installed the right click 'Zest: Compare with original request' and
+'Zest: Compare with original response' menus show the differences between the request or response recorded in the script
+and the one made when the script was run.
+
+<H2>Output</H2>
+Messages from <a href="statements/actions/print.html">Print actions</a>, failures and errors are shown in the Script Console output.
+<br>
+If the 'Debug' option is set in the <a href="scripttypes.html#properties">script properties</a> then debug messages,
+such as the values that variables are set to, are also shown.
+
+<H2>Failures</H2>
+When run in ZAP:
+<ul>
+<li>A request whose <a href="statements/assertion.html">assertions</a> are not met is marked as failed in the
+Zest Results tab and the script continues</li>
+<li>An <a href="statements/assign/assign.html">assignment</a> that fails, for example because the delimiters are not found, is reported and the script continues - the variable keeps its previous value</li>
+<li>A <a href="statements/actions/fail.html">Fail action</a> raises an alert, with a risk based on the action's priority,
+and the script continues</li>
+<li>A <a href="statements/client/client.html">Client</a> statement that fails, for example because an element cannot be found,
+stops the script</li>
+<li>Other errors, such as a request that cannot be sent, stop the script</li>
+</ul>
+When the script is run by the Automation Framework, the failure, the script output and (for statements that act on an element,
+such as Element Click) a screenshot of the browser are recorded, and can be included in the 'Script Diagnostics' section of the
+Traditional reports.
+
+<H2>See also</H2>
+<ul>
+<li><a href="zest.html">Zest add-on</a></li>
+</ul>
+
+</BODY>
+</HTML>
