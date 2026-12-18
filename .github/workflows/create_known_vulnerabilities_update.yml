@@ -33,18 +33,31 @@ jobs:
         BRANCH="known-vulnerabilities-update"
         SHORT_DATE="$(date +"%Y-%m-%d")"
         DATA_DIR="addOns/pscanrules/src/main/resources/org/zaproxy/zap/extension/pscanrules/resources"
-        # The data file name prefix and changelog text of each technology
+        # The data file name prefix, Gradle task name part and changelog text of each technology
         TECHNOLOGIES=(
-          "php|PHP known vulnerabilities from the php-src security advisories"
-          "apache|Apache HTTP Server known vulnerabilities from the Apache HTTP Server project CVE records"
-          "nginx|nginx known vulnerabilities from the nginx security advisories"
+          "php|Php|PHP known vulnerabilities from the php-src security advisories"
+          "apache|Apache|Apache HTTP Server known vulnerabilities from the Apache HTTP Server project CVE records"
+          "nginx|Nginx|nginx known vulnerabilities from the nginx security advisories"
         )
         # Build the feature branch
         git checkout -b $BRANCH
-        # Regenerate the files from their sources, the token is only needed for GitHub API based sources
-        GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }} ./gradlew :addOns:pscanrules:updateKnownVulnerabilities | tee update.log
+        # Regenerate the files from their sources, one technology at a time so that a failing source does
+        # not stop the others, the token is only needed for GitHub API based sources
+        FAILED=()
+        for TECHNOLOGY in "${TECHNOLOGIES[@]}"; do
+          IFS='|' read -r ID TASK_NAME TEXT <<< "$TECHNOLOGY"
+          if ! GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }} ./gradlew ":addOns:pscanrules:update${TASK_NAME}KnownVulnerabilities" 2>&1 | tee -a update.log; then
+            echo "::error::Failed to update the $ID known vulnerabilities"
+            FAILED+=("$ID")
+            # Do not keep a partially written file
+            git checkout -- "$DATA_DIR/$ID-known-vulnerabilities.json"
+          fi
+        done
         # Warnings from the updaters need a human, they are added to the PR description
         WARNINGS="$(grep '^WARNING:' update.log || true)"
+        if [ ${#FAILED[@]} -gt 0 ]; then
+          WARNINGS="$WARNINGS"$'\n'"WARNING: Failed to update: ${FAILED[*]}"
+        fi
         rm update.log
         export GITHUB_TOKEN=${{ secrets.ZAPBOT_TOKEN }}
         ## Update the index to be sure git is aware of changes
@@ -52,8 +65,9 @@ jobs:
         ## If there are changes: comment, commit, PR
         if ! git diff-index --quiet HEAD --; then
           for TECHNOLOGY in "${TECHNOLOGIES[@]}"; do
-            if ! git diff --quiet -- "$DATA_DIR/${TECHNOLOGY%%|*}-known-vulnerabilities.json"; then
-              ./gradlew :addOns:pscanrules:updateChangelog --change="- Updated ${TECHNOLOGY#*|}."
+            IFS='|' read -r ID TASK_NAME TEXT <<< "$TECHNOLOGY"
+            if ! git diff --quiet -- "$DATA_DIR/$ID-known-vulnerabilities.json"; then
+              ./gradlew :addOns:pscanrules:updateChangelog --change="- Updated $TEXT."
             fi
           done
           git remote set-url origin https://$GITHUB_USER:$GITHUB_TOKEN@github.com/$GITHUB_USER/zap-extensions.git
@@ -66,4 +80,9 @@ jobs:
             BODY="$BODY"$'\n\n'"The updaters reported:"$'\n\n'"$WARNINGS"
           fi
           gh pr create --title "$(git log -1 --format=%s)" --body "$BODY"
+        fi
+        # Raise the PR with what did work, but still flag the run as failed
+        if [ ${#FAILED[@]} -gt 0 ]; then
+          echo "::error::Failed to update: ${FAILED[*]}"
+          exit 1
         fi
