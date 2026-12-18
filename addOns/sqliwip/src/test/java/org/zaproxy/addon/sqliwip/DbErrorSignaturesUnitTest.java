@@ -130,16 +130,80 @@ class DbErrorSignaturesUnitTest {
                         "you HAVE AN error in your sql SYNTAX"));
     }
 
-    @Test
-    void shouldOnlyIdentifyEnginesInScope() {
-        // Given
-        String body = "You have an error in your SQL syntax";
+    static Stream<Arguments> scopedEngineBodies() {
+        return Stream.of(
+                Arguments.of(
+                        "You have an error in your SQL syntax",
+                        Dbms.MYSQL,
+                        Tech.MySQL,
+                        Tech.Oracle),
+                Arguments.of(
+                        "You have an error in your SQL syntax",
+                        Dbms.MYSQL,
+                        Tech.MariaDB,
+                        Tech.Oracle),
+                Arguments.of(
+                        "ORA-00933: SQL command not properly ended",
+                        Dbms.ORACLE,
+                        Tech.Oracle,
+                        Tech.PostgreSQL),
+                Arguments.of("near \"'\": syntax error", Dbms.SQLITE, Tech.SQLite, Tech.MySQL),
+                Arguments.of(
+                        "Unexpected token: ' in statement [select 1]",
+                        Dbms.HYPERSONIC,
+                        Tech.HypersonicSQL,
+                        Tech.MySQL),
+                Arguments.of(
+                        "Syntax error: Encountered \"<EOF>\" at line 1",
+                        Dbms.DERBY,
+                        EngineTechs.DERBY,
+                        Tech.MySQL),
+                Arguments.of(
+                        "com.informix.jdbc.IfxSqliException",
+                        Dbms.INFORMIX,
+                        EngineTechs.INFORMIX,
+                        Tech.MySQL),
+                Arguments.of(
+                        "com.ingres.jdbc.IngresException",
+                        Dbms.INGRES,
+                        EngineTechs.INGRES,
+                        Tech.MySQL),
+                Arguments.of(
+                        "com.pointbase.jdbc.jdbcException",
+                        Dbms.POINTBASE,
+                        EngineTechs.POINTBASE,
+                        Tech.MySQL));
+    }
+
+    @ParameterizedTest
+    @MethodSource("scopedEngineBodies")
+    void shouldOnlyIdentifyAnEngineWhenItsTechIsInScope(
+            String body, Dbms engine, Tech inScope, Tech otherEngine) {
         // When / Then
         assertThat(
-                DbErrorSignatures.identify(body, new TechSet(Tech.Oracle)).isPresent(), is(false));
+                DbErrorSignatures.identify(body, new TechSet(inScope)),
+                is(equalTo(Optional.of(engine))));
         assertThat(
-                DbErrorSignatures.identify(body, new TechSet(Tech.MySQL)),
-                is(equalTo(Optional.of(Dbms.MYSQL))));
+                DbErrorSignatures.identify(body, new TechSet(otherEngine)).isPresent(), is(false));
+    }
+
+    @ParameterizedTest
+    @MethodSource("errorBodies")
+    void shouldIdentifyEveryEngineWhenTheWholeDatabaseGroupIsInScope(String body, Dbms expected) {
+        // When
+        Optional<Dbms> result = DbErrorSignatures.identify(body, new TechSet(Tech.Db));
+        // Then
+        assertThat(result, is(equalTo(Optional.of(expected))));
+    }
+
+    @Test
+    void shouldAlwaysIdentifyGenericSignaturesWhateverIsInScope() {
+        // When
+        Optional<Dbms> result =
+                DbErrorSignatures.identify(
+                        "java.sql.SQLException: something broke", new TechSet(Tech.Oracle));
+        // Then
+        assertThat(result, is(equalTo(Optional.of(Dbms.GENERIC))));
     }
 
     @Test

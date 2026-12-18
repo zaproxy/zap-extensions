@@ -37,6 +37,7 @@ import org.parosproxy.paros.core.scanner.Plugin.AttackStrength;
 import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.addon.commonlib.CommonAlertTag;
 import org.zaproxy.addon.commonlib.PolicyTag;
+import org.zaproxy.addon.sqliwip.ParameterContext.ValueShape;
 import org.zaproxy.addon.sqliwip.strategies.ErrorBasedDetectionStrategy;
 import org.zaproxy.zap.model.Tech;
 import org.zaproxy.zap.model.TechSet;
@@ -48,8 +49,8 @@ import org.zaproxy.zap.model.TechSet;
  * <p>Temporary plugin id -- for local iteration only, not a real coordinated ZAP plugin id. Must
  * not be treated as final if this is ever proposed upstream.
  *
- * <p>Foundation step: the detection-strategy list is deliberately empty here. Each technique is
- * ported in its own follow-up change, one at a time, with its own tests.
+ * <p>The detection techniques are added one at a time, each with its own tests. So far: error-based
+ * ({@link ErrorBasedDetectionStrategy}).
  */
 public class SqlInjectionModularScanRule extends AbstractAppParamPlugin {
 
@@ -262,7 +263,11 @@ public class SqlInjectionModularScanRule extends AbstractAppParamPlugin {
             parameterContext = SqliContextAnalyzer.analyze(originalValue, cachedBaseline);
 
             cachedControl = getNewMsg();
-            setParameter(cachedControl, paramName, originalValue + CONTROL_SUFFIX);
+            String controlSuffix =
+                    parameterContext.valueShape() == ValueShape.TEXT
+                            ? CONTROL_SUFFIX
+                            : UNQUOTED_CONTROL_SUFFIX;
+            setParameter(cachedControl, paramName, originalValue + controlSuffix);
             SqlInjectionModularScanRule.this.sendAndReceive(cachedControl);
         }
 

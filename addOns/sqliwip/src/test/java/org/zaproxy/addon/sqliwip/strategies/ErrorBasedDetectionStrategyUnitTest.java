@@ -32,6 +32,7 @@ import fi.iki.elonen.NanoHTTPD.Response;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.zaproxy.addon.sqliwip.AbstractSqlInjectionModularScanRuleTest;
 import org.zaproxy.addon.sqliwip.SqlInjectionModularScanRule;
@@ -158,6 +159,134 @@ class ErrorBasedDetectionStrategyUnitTest extends AbstractSqlInjectionModularSca
     }
 
     @Test
+    void shouldAlertOnNumericParameterThatErrorsOnNonNumericInput() throws Exception {
+        // Given
+        String path = "/sqli/error/numeric/";
+        nano.addHandler(new NumericSqlErrorHandler(path, "id"));
+        rule.init(getHttpMessage(path + "?id=1"), parent);
+
+        // When
+        rule.scan();
+
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+        assertThat(alertsRaised.get(0).getParam(), is(equalTo("id")));
+    }
+
+    @Test
+    void shouldAlertOnUnquotedDateThatOnlyFailsOnABareSemicolon() throws Exception {
+        // Given
+        String path = "/sqli/error/date/";
+        nano.addHandler(
+                new NanoServerHandler(path) {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        String value = getFirstParamValue(session, "d");
+                        if (";".equals(value)) {
+                            return newFixedLengthResponse(
+                                    Response.Status.INTERNAL_ERROR,
+                                    NanoHTTPD.MIME_HTML,
+                                    "You have an error in your SQL syntax near ''");
+                        }
+                        return newFixedLengthResponse("Some ordinary content for " + value);
+                    }
+                });
+        rule.init(getHttpMessage(path + "?d=2010-02-02"), parent);
+
+        // When
+        rule.scan();
+
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+        assertThat(alertsRaised.get(0).getAttack(), is(equalTo(";")));
+    }
+
+    @Test
+    void shouldNotSendAppendedProbesThatAreValidSql() throws Exception {
+        // Given
+        String path = "/sqli/error/numeric-recording/";
+        List<String> values = new ArrayList<>();
+        nano.addHandler(
+                new NanoServerHandler(path) {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        values.add(getFirstParamValue(session, "id"));
+                        return newFixedLengthResponse("Some ordinary content");
+                    }
+                });
+        rule.init(getHttpMessage(path + "?id=1"), parent);
+
+        // When
+        rule.scan();
+
+        // Then
+        assertThat(values.contains(";"), is(true));
+        assertThat(values.contains("1;"), is(false));
+        assertThat(values.contains("1 OR NULL"), is(false));
+        assertThat(values.contains("1 AND NULL"), is(false));
+    }
+
+    @Test
+    void shouldNotAlertWhenGenericSignatureOnAppendedProbeIsCanned() throws Exception {
+        // Given
+        String path = "/sqli/error/canned-appended/";
+        nano.addHandler(
+                new NanoServerHandler(path) {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        String value = getFirstParamValue(session, "id");
+                        if (value != null && value.length() > 1 && value.matches(".*['\"].*")) {
+                            return newFixedLengthResponse(
+                                    Response.Status.INTERNAL_ERROR,
+                                    NanoHTTPD.MIME_HTML,
+                                    "java.sql.SQLException: Invalid Input for SQL");
+                        }
+                        return newFixedLengthResponse("Some ordinary content for " + value);
+                    }
+                });
+        rule.init(getHttpMessage(path + "?id=test"), parent);
+
+        // When
+        rule.scan();
+
+        // Then
+        assertThat(alertsRaised, is(empty()));
+    }
+
+    @Test
+    void shouldNotAlertOnCannedGenericErrorWithVolatileContentElsewhereInThePage()
+            throws Exception {
+        // Given
+        String path = "/sqli/error/canned-volatile/";
+        AtomicInteger counter = new AtomicInteger();
+        nano.addHandler(
+                new NanoServerHandler(path) {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        String value = getFirstParamValue(session, "id");
+                        if (value != null && value.matches(".*['\"].*")) {
+                            return newFixedLengthResponse(
+                                    Response.Status.INTERNAL_ERROR,
+                                    NanoHTTPD.MIME_HTML,
+                                    "<input type=hidden name=csrf value=%d>%s%s"
+                                            .formatted(
+                                                    counter.incrementAndGet(),
+                                                    " ".repeat(300),
+                                                    "java.sql.SQLException: Invalid Input for SQL"));
+                        }
+                        return newFixedLengthResponse("Some ordinary content for " + value);
+                    }
+                });
+        rule.init(getHttpMessage(path + "?id=test"), parent);
+
+        // When
+        rule.scan();
+
+        // Then
+        assertThat(alertsRaised, is(empty()));
+    }
+
+    @Test
     void shouldNotAlertOnCannedGenericErrorWhenOriginalValueIsEmpty() throws Exception {
         // Given
         String path = "/sqli/error/canned-generic-empty/";
@@ -212,6 +341,32 @@ class ErrorBasedDetectionStrategyUnitTest extends AbstractSqlInjectionModularSca
         // Then
         assertThat(alertsRaised, hasSize(1));
         assertThat(alertsRaised.get(0).getParam(), is(equalTo("id")));
+    }
+
+    /**
+     * Errors the way an engine does when a number is compared unquoted: anything that is not an
+     * arithmetic expression, including a word glued to the number, is a syntax error.
+     */
+    private static class NumericSqlErrorHandler extends NanoServerHandler {
+
+        private final String param;
+
+        NumericSqlErrorHandler(String path, String param) {
+            super(path);
+            this.param = param;
+        }
+
+        @Override
+        protected Response serve(IHTTPSession session) {
+            String value = getFirstParamValue(session, param);
+            if (value != null && !value.matches("\\d+(-\\d+)?")) {
+                return newFixedLengthResponse(
+                        Response.Status.INTERNAL_ERROR,
+                        NanoHTTPD.MIME_HTML,
+                        "ORA-00933: SQL command not properly ended");
+            }
+            return newFixedLengthResponse("Some ordinary content for " + value);
+        }
     }
 
     /** Errors with a MySQL-shaped message only when the parameter contains a SQL metacharacter. */
