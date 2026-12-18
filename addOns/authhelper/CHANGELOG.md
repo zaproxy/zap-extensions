@@ -3,7 +3,7 @@ All notable changes to this add-on will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## Unreleased
+## [0.45.0] - 2026-12-18
 ### Added
 - Report failed authentication verification, including the verification request, in the diagnostics and the Authentication Report.
 - Include the matching context and the logged in/out indicator matches for each message in the diagnostics of the Authentication Report.
@@ -445,6 +445,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - Support of authentication request identification and configuration.
 
+[0.45.0]: https://github.com/zaproxy/zap-extensions/releases/authhelper-v0.45.0
 [0.44.0]: https://github.com/zaproxy/zap-extensions/releases/authhelper-v0.44.0
 [0.43.0]: https://github.com/zaproxy/zap-extensions/releases/authhelper-v0.43.0
 [0.42.0]: https://github.com/zaproxy/zap-extensions/releases/authhelper-v0.42.0
