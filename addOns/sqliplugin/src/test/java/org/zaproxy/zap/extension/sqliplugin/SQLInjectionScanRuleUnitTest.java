@@ -20,11 +20,14 @@
 package org.zaproxy.zap.extension.sqliplugin;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
 
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.parosproxy.paros.core.scanner.Alert;
 import org.parosproxy.paros.core.scanner.Plugin.AttackStrength;
 import org.zaproxy.addon.commonlib.CommonAlertTag;
 import org.zaproxy.addon.commonlib.PolicyTag;
@@ -96,5 +99,25 @@ class SQLInjectionScanRuleUnitTest extends ActiveScannerTestUtils<SQLInjectionSc
         assertThat(
                 tags.get(CommonAlertTag.WSTG_V42_INPV_05_SQLI.getTag()),
                 is(equalTo(CommonAlertTag.WSTG_V42_INPV_05_SQLI.getValue())));
+    }
+
+    @Test
+    void shouldHaveExpectedExampleAlert() {
+        // Given / When
+        List<Alert> alerts = rule.getExampleAlerts();
+        // Then
+        assertThat(alerts.size(), is(equalTo(1)));
+        Alert alert = alerts.get(0);
+        assertThat(
+                alert.getName(),
+                is(
+                        equalTo(
+                                "Advanced SQL Injection - AND boolean-based blind - WHERE or HAVING clause")));
+        assertThat(alert.getRisk(), is(equalTo(Alert.RISK_HIGH)));
+        assertThat(alert.getConfidence(), is(equalTo(Alert.CONFIDENCE_MEDIUM)));
+        assertThat(alert.getParam(), is(equalTo("id")));
+        assertThat(alert.getAttack(), is(equalTo("1 AND 4021=4021")));
+        assertThat(alert.getOtherInfo(), containsString("[1 AND 4021=7155]"));
+        assertThat(alert.getTags().containsKey(CommonAlertTag.TEST_TIMING.getTag()), is(false));
     }
 }
