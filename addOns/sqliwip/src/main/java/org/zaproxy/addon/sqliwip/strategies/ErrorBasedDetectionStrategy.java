@@ -43,20 +43,71 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
     /** The technique name, which keys this strategy's request budget. */
     public static final String TECHNIQUE = "ERROR";
 
+    /**
+     * A payload and whether it is also sent appended to the original value. A payload that is valid
+     * SQL when appended to the value (for example {@code 1 OR NULL}) can only break the query as a
+     * replacement for it, so the appended request would be wasted.
+     */
+    private record Payload(String value, boolean appended) {
+
+        static Payload both(String value) {
+            return new Payload(value, true);
+        }
+
+        static Payload replacementOnly(String value) {
+            return new Payload(value, false);
+        }
+    }
+
     /** String-context payloads: wrapped in quotes. */
-    private static final List<String> ERROR_PAYLOADS_STRING =
-            List.of("'", "\"", "';", "\");", "'(");
+    private static final List<Payload> ERROR_PAYLOADS_STRING =
+            List.of(
+                    Payload.both("'"),
+                    Payload.both("\""),
+                    Payload.both("';"),
+                    Payload.both("\");"),
+                    Payload.both("'("));
 
     /**
      * Numeric-context payloads. A digits-only value is often quoted in the query all the same
      * ({@code WHERE id='1'}), so the quotes go first; the unquoted shapes follow.
      */
-    private static final List<String> ERROR_PAYLOADS_NUMERIC =
-            List.of("'", "\"", "+NULL", ",NULL", " NULL", " OR NULL", " AND NULL");
+    private static final List<Payload> ERROR_PAYLOADS_NUMERIC =
+            List.of(
+                    Payload.both("'"),
+                    Payload.both("\""),
+                    Payload.replacementOnly(";"),
+                    Payload.both(",NULL"),
+                    Payload.both(" NULL"),
+                    Payload.replacementOnly(" OR NULL"),
+                    Payload.replacementOnly(" AND NULL"));
+
+    /**
+     * Date-context payloads. A date is quoted in some queries and left bare in others, so the quote
+     * payloads and the bare {@code ;} are both sent.
+     */
+    private static final List<Payload> ERROR_PAYLOADS_DATE =
+            List.of(
+                    Payload.both("'"),
+                    Payload.both("\""),
+                    Payload.replacementOnly(";"),
+                    Payload.both("';"),
+                    Payload.both("\");"));
 
     /** Fallback payloads for unknown context. */
-    private static final List<String> ERROR_PAYLOADS_FALLBACK =
-            List.of("'", "\"", "';", "\");", "'(", ")", "NULL", "'\"");
+    private static final List<Payload> ERROR_PAYLOADS_FALLBACK =
+            List.of(
+                    Payload.both("'"),
+                    Payload.both("\""),
+                    Payload.both("';"),
+                    Payload.both("\");"),
+                    Payload.both("'("),
+                    Payload.both(")"),
+                    Payload.both("NULL"),
+                    Payload.both("'\"'"));
+
+    /** How much response text on each side of a matched signature is compared. */
+    private static final int ERROR_WINDOW = 80;
 
     /**
      * Case-insensitive markers of database content in an error page, matched as whole words. Looser
@@ -89,47 +140,40 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
             return false;
         }
 
-        // Early exit: if a value with no SQL metacharacters at all already errors, the page errors
+        // Early exit: if a benign control value already errors, the page errors
         // on anything, so a signature match on a payload is not evidence of injection.
         if (StrictInputValidationGuard.errorsOnBenignInput(context)) {
             return false;
         }
 
-        List<String> payloads = selectPayloads(context);
-
-        for (String payload : payloads) {
-            // Probe the bare payload first (the value replaced entirely), then the payload appended
-            // to the original value, so the reported attack value matches the shape that broke the
+        for (Payload payload : selectPayloads(context)) {
+            // Probe the payload on its own first (the value replaced entirely), then appended to
+            // the original value, so the reported attack value matches the shape that broke the
             // page.
             if (outOfRequests(context)) {
                 return false;
             }
 
             HttpMessage bareMsg = context.newMessage();
-            context.setParam(bareMsg, payload);
+            context.setParam(bareMsg, payload.value());
             context.sendAndReceive(bareMsg);
 
             Optional<Dbms> bareDbms =
                     DbErrorSignatures.identify(
                             bareMsg.getResponseBody().toString(), context.getTechSet());
             if (bareDbms.isPresent()) {
-                if (bareDbms.get() == Dbms.GENERIC) {
-                    if (outOfRequests(context)) {
-                        return false;
-                    }
-                    if (isCannedResponse(context, bareMsg, originalValue, payload)) {
-                        continue;
-                    }
+                if (isConfirmed(context, bareDbms.get(), bareMsg, "", originalValue, payload)) {
+                    return raiseOnSignature(context, bareDbms.get(), bareMsg, payload.value());
                 }
-                return raiseOnSignature(context, bareDbms.get(), bareMsg, payload);
+                continue;
             }
 
-            if (raiseOnServerError(context, baseline, bareMsg, payload)) {
+            if (raiseOnServerError(context, baseline, bareMsg, payload.value())) {
                 return true;
             }
 
             // With no original value the appended probe would repeat the bare one.
-            if (originalValue.isEmpty()) {
+            if (!payload.appended() || originalValue.isEmpty()) {
                 continue;
             }
 
@@ -137,12 +181,12 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
                 return false;
             }
 
-            String attackValue = originalValue + payload;
+            String attackValue = originalValue + payload.value();
             HttpMessage attackMsg = context.newMessage();
             context.setParam(attackMsg, attackValue);
             context.sendAndReceive(attackMsg);
 
-            if (raiseOnResponse(context, baseline, attackMsg, attackValue)) {
+            if (raiseOnResponse(context, baseline, attackMsg, originalValue, payload)) {
                 return true;
             }
         }
@@ -150,33 +194,67 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
     }
 
     /**
-     * Whether a generic database error is a canned response rather than something the query
-     * produced. Generic signatures are too weak to accept on one response, so the payload is sent
-     * again with a different surrounding value: a page that answers both probes identically is
-     * dispensing the same rejection regardless of what the query did.
+     * Whether a database error is trustworthy enough to alert on. An engine-specific signature is.
+     * A generic one is too weak to accept on one response, so the payload is sent again with a
+     * different surrounding value: a page that shows the same error text both times is dispensing a
+     * canned rejection regardless of what the query did.
      *
-     * @param bareMsg the response to the payload sent on its own
-     * @param originalValue the original value, or empty if there is none, in which case a stand-in
-     *     value is used so the two probes still differ
-     * @param payload the payload that produced {@code bareMsg}
+     * @param msg the response that carried the error
+     * @param surround the text sent before the payload in {@code msg}, empty for the bare payload
+     * @param originalValue the original value of the parameter
      */
-    private static boolean isCannedResponse(
-            ScanContext context, HttpMessage bareMsg, String originalValue, String payload)
+    private static boolean isConfirmed(
+            ScanContext context,
+            Dbms dbms,
+            HttpMessage msg,
+            String surround,
+            String originalValue,
+            Payload payload)
             throws IOException {
+        if (dbms != Dbms.GENERIC) {
+            return true;
+        }
+        if (outOfRequests(context)) {
+            return false;
+        }
         HttpMessage confirmMsg = context.newMessage();
-        context.setParam(confirmMsg, (originalValue.isEmpty() ? "1" : originalValue) + payload);
+        context.setParam(confirmMsg, differentSurround(surround, originalValue) + payload.value());
         context.sendAndReceive(confirmMsg);
-        return isSameResponse(bareMsg, confirmMsg);
+        return !showSameError(dbms, msg, confirmMsg);
+    }
+
+    /** A value to put before the payload that differs from {@code surround}. */
+    private static String differentSurround(String surround, String originalValue) {
+        if (surround.isEmpty()) {
+            return originalValue.isEmpty() ? "1" : originalValue;
+        }
+        return surround.equals("1") ? "2" : "1";
     }
 
     private static boolean outOfRequests(ScanContext context) {
         return context.isStopped() || context.getRemainingBudget() <= 0;
     }
 
-    /** Whether two probe responses are indistinguishable: same status and same body. */
-    private static boolean isSameResponse(HttpMessage one, HttpMessage other) {
+    /**
+     * Whether two responses show the same error: same status and the same text around the matched
+     * signature. Only a window around the signature is compared, so volatile content elsewhere in
+     * the page (a token, a timestamp) does not make a canned error look payload-dependent.
+     */
+    private static boolean showSameError(Dbms dbms, HttpMessage one, HttpMessage other) {
         return one.getResponseHeader().getStatusCode() == other.getResponseHeader().getStatusCode()
-                && one.getResponseBody().toString().equals(other.getResponseBody().toString());
+                && errorWindow(dbms, one).equals(errorWindow(dbms, other));
+    }
+
+    private static String errorWindow(Dbms dbms, HttpMessage msg) {
+        String body = msg.getResponseBody().toString();
+        String fragment = dbms.findMatchedFragment(body).orElse("");
+        int start = fragment.isEmpty() ? -1 : body.indexOf(fragment);
+        if (start < 0) {
+            return body;
+        }
+        return body.substring(
+                Math.max(0, start - ERROR_WINDOW),
+                Math.min(body.length(), start + fragment.length() + ERROR_WINDOW));
     }
 
     /** Raises the medium-confidence alert for a matched database error signature. */
@@ -198,19 +276,26 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
     }
 
     /**
-     * Raises an alert if the response carries a database error signature or is a database-related
-     * server error.
+     * Raises an alert if the response to the appended payload carries a confirmed database error
+     * signature or is a database-related server error.
      *
      * @return true if an alert was raised
      */
     private boolean raiseOnResponse(
-            ScanContext context, HttpMessage baseline, HttpMessage attackMsg, String attackValue)
+            ScanContext context,
+            HttpMessage baseline,
+            HttpMessage attackMsg,
+            String originalValue,
+            Payload payload)
             throws IOException {
         Optional<Dbms> dbms =
                 DbErrorSignatures.identify(
                         attackMsg.getResponseBody().toString(), context.getTechSet());
+        String attackValue = originalValue + payload.value();
         if (dbms.isPresent()) {
-            return raiseOnSignature(context, dbms.get(), attackMsg, attackValue);
+            return isConfirmed(
+                            context, dbms.get(), attackMsg, originalValue, originalValue, payload)
+                    && raiseOnSignature(context, dbms.get(), attackMsg, attackValue);
         }
 
         return raiseOnServerError(context, baseline, attackMsg, attackValue);
@@ -253,17 +338,15 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
         return DB_ERROR_MENTION.matcher(msg.getResponseBody().toString()).find();
     }
 
-    private List<String> selectPayloads(ScanContext context) {
+    private List<Payload> selectPayloads(ScanContext context) {
         var paramCtx = context.getParameterContext();
         if (paramCtx == null) {
             return ERROR_PAYLOADS_FALLBACK;
         }
-        if (paramCtx.isNumericContext()) {
-            return ERROR_PAYLOADS_NUMERIC;
-        }
-        if (paramCtx.isStringLiteralContext()) {
-            return ERROR_PAYLOADS_STRING;
-        }
-        return ERROR_PAYLOADS_FALLBACK;
+        return switch (paramCtx.valueShape()) {
+            case NUMERIC -> ERROR_PAYLOADS_NUMERIC;
+            case DATE -> ERROR_PAYLOADS_DATE;
+            case TEXT -> ERROR_PAYLOADS_STRING;
+        };
     }
 }

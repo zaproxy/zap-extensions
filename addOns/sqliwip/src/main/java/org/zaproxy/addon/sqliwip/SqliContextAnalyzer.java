@@ -21,11 +21,13 @@ package org.zaproxy.addon.sqliwip;
 
 import java.util.regex.Pattern;
 import org.parosproxy.paros.network.HttpMessage;
+import org.zaproxy.addon.sqliwip.ParameterContext.ValueShape;
 
 /** Analyzes baseline response to infer parameter context (numeric, string, etc.). */
 public class SqliContextAnalyzer {
 
     private static final Pattern NUMERIC_VALUE = Pattern.compile("^\\d+$");
+    private static final Pattern DATE_VALUE = Pattern.compile("^\\d{4}-\\d{1,2}-\\d{1,2}$");
 
     /**
      * Analyzes the baseline response to detect parameter context hints.
@@ -37,6 +39,14 @@ public class SqliContextAnalyzer {
     public static ParameterContext analyze(String originalValue, HttpMessage baselineMsg) {
         boolean isNumericContext = NUMERIC_VALUE.matcher(originalValue).matches();
         boolean isStringLiteralContext = !isNumericContext;
-        return new ParameterContext(isNumericContext, isStringLiteralContext);
+        ValueShape shape;
+        if (isNumericContext) {
+            shape = ValueShape.NUMERIC;
+        } else if (DATE_VALUE.matcher(originalValue).matches()) {
+            shape = ValueShape.DATE;
+        } else {
+            shape = ValueShape.TEXT;
+        }
+        return new ParameterContext(isNumericContext, isStringLiteralContext, shape);
     }
 }

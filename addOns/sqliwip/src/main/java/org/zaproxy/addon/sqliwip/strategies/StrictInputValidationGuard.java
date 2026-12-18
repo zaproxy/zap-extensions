@@ -36,9 +36,9 @@ public final class StrictInputValidationGuard {
     private StrictInputValidationGuard() {}
 
     /**
-     * Whether a value with no SQL metacharacters at all (the scan's cached control value) already
-     * makes the page answer with a database error signature. Such a page errors on anything, so a
-     * signature match on an attack payload says nothing about the payload.
+     * Whether a benign value (the scan's cached control value) already makes the page answer with a
+     * database error signature. Such a page errors on anything, so a signature match on an attack
+     * payload says nothing about the payload.
      *
      * @param context the scan context
      * @return true if the cached control response carries a database error signature

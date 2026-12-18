@@ -91,7 +91,7 @@ public final class DbErrorSignatures {
         // Derby, covers both renderings of the same parse error: "Syntax error: Encountered ..."
         // and "ERROR 42X01: Syntax error: Encountered ..."
         DERBY(
-                Tech.Db,
+                EngineTechs.DERBY,
                 "Apache Derby",
                 List.of("org.apache.derby", "ERROR 42X", "Syntax error: Encountered"),
                 List.of()),
@@ -106,12 +106,15 @@ public final class DbErrorSignatures {
                         "each UNION query must have the same number of columns"),
                 List.of("each UNION query must have the same number of columns")),
         SYBASE(Tech.Sybase, "Sybase", List.of("com.sybase.jdbc"), List.of()),
-        INFORMIX(Tech.Db, "Informix", List.of("com.informix.jdbc"), List.of()),
+        INFORMIX(EngineTechs.INFORMIX, "Informix", List.of("com.informix.jdbc"), List.of()),
         FIREBIRD(Tech.Firebird, "Firebird", List.of("org.firebirdsql.jdbc"), List.of()),
-        IDSSERVER(Tech.Db, "IDS Server", List.of("ids.sql"), List.of()),
+        IDSSERVER(EngineTechs.IDS_SERVER, "IDS Server", List.of("ids.sql"), List.of()),
         INSTANTDB(
-                Tech.Db, "InstantDB", List.of("org.enhydra.instantdb.jdbc", "jdbc.idb"), List.of()),
-        INTERBASE(Tech.Db, "Interbase", List.of("interbase.interclient"), List.of()),
+                EngineTechs.INSTANTDB,
+                "InstantDB",
+                List.of("org.enhydra.instantdb.jdbc", "jdbc.idb"),
+                List.of()),
+        INTERBASE(EngineTechs.INTERBASE, "Interbase", List.of("interbase.interclient"), List.of()),
         HYPERSONIC(
                 Tech.HypersonicSQL,
                 "Hypersonic SQL",
@@ -131,13 +134,13 @@ public final class DbErrorSignatures {
                 List.of("Unexpected token: .{1,255} in statement \\[")),
         SYBASE_ANY(
                 Tech.Sybase, "Sybase SQL Anywhere", List.of("sybase.jdbc.sqlanywhere"), List.of()),
-        POINTBASE(Tech.Db, "Pointbase", List.of("com.pointbase.jdbc"), List.of()),
+        POINTBASE(EngineTechs.POINTBASE, "Pointbase", List.of("com.pointbase.jdbc"), List.of()),
         CLOUDSCAPE(
-                Tech.Db,
+                EngineTechs.DERBY,
                 "Cloudscape",
                 List.of("db2j.", "COM.cloudscape", "RmiJdbc.RJDriver"),
                 List.of()),
-        INGRES(Tech.Db, "Ingres", List.of("com.ingres.jdbc"), List.of()),
+        INGRES(EngineTechs.INGRES, "Ingres", List.of("com.ingres.jdbc"), List.of()),
         SQLITE(
                 Tech.SQLite,
                 "SQLite",
@@ -172,6 +175,7 @@ public final class DbErrorSignatures {
                         "java.sql.SQLException"));
 
         private final Optional<Tech> tech;
+        private final List<Tech> scopeTechs;
         private final String label;
         private final List<String> fragments;
         private final List<Pattern> patterns;
@@ -189,6 +193,9 @@ public final class DbErrorSignatures {
                 List<String> unionFragments,
                 List<String> regexFragments) {
             this.tech = Optional.of(tech);
+            // MariaDB reports MySQL-style errors, so enabling either one covers these signatures.
+            this.scopeTechs =
+                    tech == Tech.MySQL ? List.of(Tech.MySQL, Tech.MariaDB) : List.of(tech);
             this.label = label;
             this.fragments = literalFragments;
             this.patterns = literalFragments.stream().map(DbErrorSignatures::literal).toList();
@@ -198,6 +205,7 @@ public final class DbErrorSignatures {
 
         Dbms(String label, List<String> literalFragments) {
             this.tech = Optional.empty();
+            this.scopeTechs = List.of();
             this.label = label;
             this.fragments = literalFragments;
             this.patterns = literalFragments.stream().map(DbErrorSignatures::literal).toList();
@@ -212,6 +220,16 @@ public final class DbErrorSignatures {
         /** The tech constant for this engine, if any (GENERIC has none). */
         public Optional<Tech> getTech() {
             return tech;
+        }
+
+        /**
+         * Whether this engine is in scope. The generic group has no tech and is always in scope.
+         *
+         * @param scope the tech scope to check
+         * @return {@code true} if the engine is in scope
+         */
+        public boolean isInScope(TechSet scope) {
+            return scopeTechs.isEmpty() || scopeTechs.stream().anyMatch(scope::includes);
         }
 
         /** UNION-specific error fragments for this engine. */
@@ -267,9 +285,7 @@ public final class DbErrorSignatures {
         if (scope == null) {
             return List.of(Dbms.values());
         }
-        return Stream.of(Dbms.values())
-                .filter(dbms -> dbms.getTech().map(scope::includes).orElse(true))
-                .toList();
+        return Stream.of(Dbms.values()).filter(dbms -> dbms.isInScope(scope)).toList();
     }
 
     /**
