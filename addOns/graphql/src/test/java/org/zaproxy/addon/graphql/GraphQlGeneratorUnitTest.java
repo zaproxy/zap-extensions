@@ -22,19 +22,27 @@ package org.zaproxy.addon.graphql;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import graphql.schema.GraphQLSchema;
 import graphql.schema.idl.SchemaParser;
 import graphql.schema.idl.UnExecutableSchemaGenerator;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.zaproxy.addon.commonlib.ValueProvider;
 import org.zaproxy.addon.graphql.GraphQlParam.ArgsTypeOption;
 import org.zaproxy.addon.graphql.GraphQlParam.QuerySplitOption;
 import org.zaproxy.zap.testutils.TestUtils;
+import org.zaproxy.zap.utils.ErrorUtils;
+import org.zaproxy.zap.utils.OutOfDiskSpaceHandler;
 
 class GraphQlGeneratorUnitTest extends TestUtils {
     GraphQlGenerator generator;
@@ -46,6 +54,11 @@ class GraphQlGeneratorUnitTest extends TestUtils {
         setUpZap();
         param = new GraphQlParam(true, 5, true, 5, 5, true, null, null, null, null, 0);
         valueProvider = mock(ValueProvider.class);
+    }
+
+    @AfterEach
+    void cleanUp() {
+        ErrorUtils.setOutOfDiskSpaceHandler(null);
     }
 
     @Override
@@ -87,6 +100,80 @@ class GraphQlGeneratorUnitTest extends TestUtils {
 
         // Then
         verify(requestor, times(2)).sendQuery(anyString(), anyString(), any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(QuerySplitOption.class)
+    void shouldStopGeneratingWhenOutOfDiskSpace(QuerySplitOption splitOption) {
+        // Given
+        AtomicBoolean outOfSpace = new AtomicBoolean();
+        OutOfDiskSpaceHandler handler = mock(OutOfDiskSpaceHandler.class);
+        when(handler.isOutOfSpace()).thenAnswer(invocation -> outOfSpace.get());
+        ErrorUtils.setOutOfDiskSpaceHandler(handler);
+
+        Requestor requestor = mock(Requestor.class);
+        doAnswer(
+                        invocation -> {
+                            outOfSpace.set(true);
+                            return null;
+                        })
+                .when(requestor)
+                .sendQuery(anyString(), anyString(), any());
+
+        GraphQlParam testParam =
+                new GraphQlParam(
+                        true,
+                        5,
+                        true,
+                        5,
+                        5,
+                        true,
+                        ArgsTypeOption.BOTH,
+                        splitOption,
+                        GraphQlParam.RequestMethodOption.POST_JSON,
+                        GraphQlParam.CycleDetectionModeOption.DISABLED,
+                        0);
+        GraphQlGenerator testGenerator =
+                new GraphQlGenerator(
+                        valueProvider,
+                        getHtml("scalarFieldsOnly.graphql"),
+                        requestor,
+                        testParam,
+                        0);
+
+        // When
+        testGenerator.generateAndSend();
+
+        // Then
+        verify(requestor, times(1)).sendQuery(anyString(), anyString(), any());
+    }
+
+    @Test
+    void shouldStopCheckingServiceMethodsWhenOutOfDiskSpace() {
+        // Given
+        AtomicBoolean outOfSpace = new AtomicBoolean();
+        OutOfDiskSpaceHandler handler = mock(OutOfDiskSpaceHandler.class);
+        when(handler.isOutOfSpace()).thenAnswer(invocation -> outOfSpace.get());
+        ErrorUtils.setOutOfDiskSpaceHandler(handler);
+
+        Requestor requestor = mock(Requestor.class);
+        doAnswer(
+                        invocation -> {
+                            outOfSpace.set(true);
+                            return null;
+                        })
+                .when(requestor)
+                .sendQuery(anyString(), any());
+
+        GraphQlGenerator testGenerator =
+                new GraphQlGenerator(
+                        valueProvider, getHtml("scalarFieldsOnly.graphql"), requestor, param, 0);
+
+        // When
+        testGenerator.checkServiceMethods();
+
+        // Then
+        verify(requestor, times(1)).sendQuery(anyString(), any());
     }
 
     @Test

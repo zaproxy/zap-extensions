@@ -30,6 +30,7 @@ import org.parosproxy.paros.network.HttpSender;
 import org.zaproxy.zap.network.HttpRedirectionValidator;
 import org.zaproxy.zap.network.HttpRequestConfig;
 import org.zaproxy.zap.users.User;
+import org.zaproxy.zap.utils.ErrorUtils;
 
 public class Requestor {
 
@@ -59,7 +60,9 @@ public class Requestor {
             send(message);
             return message;
         } catch (IOException e) {
-            LOGGER.warn(e.getMessage(), e);
+            if (!ErrorUtils.handleDiskSpaceException(e)) {
+                LOGGER.warn(e.getMessage(), e);
+            }
         }
         return null;
     }
@@ -89,7 +92,9 @@ public class Requestor {
                 try {
                     listener.handleMessage(message, initiator);
                 } catch (Exception e) {
-                    LOGGER.warn(e.getMessage(), e);
+                    if (!ErrorUtils.handleDiskSpaceException(e)) {
+                        LOGGER.warn(e.getMessage(), e);
+                    }
                 }
             }
         }
