@@ -19,9 +19,11 @@
  */
 package org.zaproxy.zap.extension.saml;
 
+import java.util.List;
 import net.htmlparser.jericho.Source;
 import org.parosproxy.paros.Constant;
 import org.parosproxy.paros.core.scanner.Alert;
+import org.parosproxy.paros.network.HtmlParameter;
 import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.zap.extension.pscan.PluginPassiveScanner;
 
@@ -48,15 +50,29 @@ public class SAMLPassiveScanner extends PluginPassiveScanner {
     }
 
     private void raiseAlert(SAMLInspectionResult samlInspectionResult) {
-        newAlert()
+        createAlert(samlInspectionResult.getEvidence()).raise();
+    }
+
+    private AlertBuilder createAlert(HtmlParameter evidence) {
+        return newAlert()
                 .setRisk(Alert.RISK_INFO)
                 .setConfidence(Alert.CONFIDENCE_MEDIUM)
                 .setDescription(DESCRIPTION)
                 .setOtherInfo(OTHER_INFO)
                 .setReference(REFS)
-                .setParam(samlInspectionResult.getEvidence().getName())
-                .setEvidence(samlInspectionResult.getEvidence().getValue())
-                .raise();
+                .setParam(evidence.getName())
+                .setEvidence(evidence.getValue());
+    }
+
+    @Override
+    public List<Alert> getExampleAlerts() {
+        return List.of(
+                createAlert(
+                                new HtmlParameter(
+                                        HtmlParameter.Type.url,
+                                        "SAMLRequest",
+                                        "PHNhbWxwOkF1dGhuUmVxdWVzdC8+"))
+                        .build());
     }
 
     @Override
