@@ -34,6 +34,7 @@ import java.util.Map;
 import org.apache.commons.httpclient.URI;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.quality.Strictness;
 import org.parosproxy.paros.core.scanner.Alert;
@@ -203,6 +204,58 @@ class SubResourceIntegrityAttributeScanRuleUnitTest
         scanHttpResponseReceive(msg);
         // Then
         assertThat(alertsRaised, hasSize(0));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "preload, image",
+        "PRELOAD, IMAGE",
+        "preload, font",
+        "preload, fetch",
+        "preload, track",
+        "preload prefetch, image",
+        "icon, image"
+    })
+    void shouldNotRaiseAlertGivenMissingIntegrityAttributeInLinkElementWithIrrelevantRelAndAs(
+            String relVal, String asVal) throws HttpMalformedHeaderException {
+        // Given
+        HttpMessage msg =
+                buildMessage(
+                        "<html><head><link rel=\""
+                                + relVal
+                                + "\" as=\""
+                                + asVal
+                                + "\" href=\"https://site53.example.net/logo.png\"/></head><body></body></html>");
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised, hasSize(0));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "preload, script",
+        "preload, style",
+        "PRELOAD, SCRIPT",
+        "preload prefetch, style",
+        "stylesheet, image",
+        "modulepreload, image",
+        "preload stylesheet, image"
+    })
+    void shouldRaiseAlertGivenMissingIntegrityAttributeInLinkElementWithRelevantRelAndAs(
+            String relVal, String asVal) throws HttpMalformedHeaderException {
+        // Given
+        HttpMessage msg =
+                buildMessage(
+                        "<html><head><link rel=\""
+                                + relVal
+                                + "\" as=\""
+                                + asVal
+                                + "\" href=\"https://site53.example.net/resource\"/></head><body></body></html>");
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised, hasSize(1));
     }
 
     @Test
