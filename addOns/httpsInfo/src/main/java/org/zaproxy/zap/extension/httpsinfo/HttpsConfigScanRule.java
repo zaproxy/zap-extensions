@@ -45,10 +45,15 @@ import org.parosproxy.paros.core.scanner.Category;
 import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.addon.commonlib.CommonAlertTag;
 import org.zaproxy.addon.commonlib.PolicyTag;
+import org.zaproxy.zap.extension.httpsinfo.TlsInventory.ChainCertificate;
+import org.zaproxy.zap.extension.httpsinfo.TlsInventory.CipherSuite;
+import org.zaproxy.zap.extension.httpsinfo.TlsInventory.KeyExchange;
+import org.zaproxy.zap.extension.httpsinfo.TlsInventory.PqKeyExchange;
 
 /**
  * Active scan rule that performs HTTPS configuration analysis per host. Skips HTTP sites and raises
- * an info-level alert with certificate and cipher suite details for HTTPS sites.
+ * an info-level alert with certificate and cipher suite details for HTTPS sites, and an info-level
+ * alert with the TLS inventory and the {@link PqcPolicy} violations.
  */
 public class HttpsConfigScanRule extends AbstractHostPlugin {
 
@@ -58,6 +63,7 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
 
     private static final String ALERT_REF_INFO = PLUGIN_ID + "-1";
     private static final String ALERT_REF_FAILURE = PLUGIN_ID + "-2";
+    private static final String ALERT_REF_PQC = PLUGIN_ID + "-3";
 
     private static final Map<String, String> ALERT_TAGS;
 
@@ -146,9 +152,42 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
                         + "  - [SYS-0020100] Certificate expired (CRITICAL)\n\n";
         String exampleFailureReport =
                 buildFailureReport("45", "F", exampleFailureDetails, exampleConfigReport);
+        TlsInventory exampleInventory =
+                new TlsInventory(
+                        "example.com:443",
+                        "TLSv1.2",
+                        "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+                        List.of(
+                                new CipherSuite("TLS_RSA_WITH_3DES_EDE_CBC_SHA", "WEAK", "TLSv1.1"),
+                                new CipherSuite(
+                                        "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+                                        "MEDIUM",
+                                        "TLSv1.2")),
+                        List.of(
+                                new ChainCertificate(
+                                        "CN=example.com",
+                                        "CN=Example CA",
+                                        "RSA",
+                                        2048,
+                                        null,
+                                        "SHA256withRSA",
+                                        false,
+                                        "2027-01-01"),
+                                new ChainCertificate(
+                                        "CN=Example CA",
+                                        "CN=Example Root CA",
+                                        "RSA",
+                                        1024,
+                                        null,
+                                        "SHA1withRSA",
+                                        false,
+                                        "2030-01-01")),
+                        new KeyExchange(KeyExchange.ECDHE, 0, "secp256r1"),
+                        new PqKeyExchange(List.of(), false, "X25519"));
         return List.of(
                 buildInfoAlert(null, exampleUri, exampleConfigReport).build(),
-                buildFailureAlert(null, exampleUri, exampleFailureReport, Alert.RISK_HIGH).build());
+                buildFailureAlert(null, exampleUri, exampleFailureReport, Alert.RISK_HIGH).build(),
+                buildPqcAlert(null, exampleUri, exampleInventory).build());
     }
 
     public String getCodeLink() {
@@ -163,12 +202,24 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
                         .setRisk(Alert.RISK_INFO)
                         .setConfidence(Alert.CONFIDENCE_HIGH)
                         .setOtherInfo(configReport);
-        if (message != null) {
-            builder.setMessage(message);
-        } else {
-            builder.setUri(uri);
-        }
-        return builder;
+        return setTarget(builder, message, uri);
+    }
+
+    private AlertBuilder buildPqcAlert(HttpMessage message, String uri, TlsInventory inventory) {
+        var builder =
+                newAlert()
+                        .setAlertRef(ALERT_REF_PQC)
+                        .setRisk(Alert.RISK_INFO)
+                        .setConfidence(Alert.CONFIDENCE_HIGH)
+                        .setName(Constant.messages.getString(MESSAGE_PREFIX + "pqc.name"))
+                        .setDescription(Constant.messages.getString(MESSAGE_PREFIX + "pqc.desc"))
+                        .setSolution(Constant.messages.getString(MESSAGE_PREFIX + "pqc.soln"))
+                        .setReference(Constant.messages.getString(MESSAGE_PREFIX + "pqc.refs"))
+                        .setOtherInfo(
+                                inventory.formatReport()
+                                        + TlsInventory.formatViolations(
+                                                PqcPolicy.DEFAULT.check(inventory)));
+        return setTarget(builder, message, uri);
     }
 
     private AlertBuilder buildFailureAlert(
@@ -184,6 +235,10 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
                         .setSolution(Constant.messages.getString(MESSAGE_PREFIX + "failure.soln"))
                         .setReference(Constant.messages.getString(MESSAGE_PREFIX + "failure.refs"))
                         .setOtherInfo(failureReport);
+        return setTarget(builder, message, uri);
+    }
+
+    private static AlertBuilder setTarget(AlertBuilder builder, HttpMessage message, String uri) {
         if (message != null) {
             builder.setMessage(message);
         } else {
@@ -234,15 +289,14 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
                 return;
             }
 
-            IX509Certificate cert = null;
+            TlsInventory inventory = TlsInventory.from(TlsInventory.toHostAndPort(target), engine);
             ICipherSuite[] ciphers = null;
             try {
-                cert = engine.getCertificate();
                 ciphers = engine.getCipherSuites();
             } catch (DeepVioletException e) {
                 LOGGER.debug("Failed to get engine data: {}", e.getMessage());
             }
-            String report = buildConfigReport(target.getHost(), cert, ciphers);
+            String report = buildConfigReport(target.getHost(), inventory.certificate(), ciphers);
 
             buildInfoAlert(baseMsg, null, report).raise();
 
@@ -251,6 +305,12 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
             }
 
             raiseSecurityFailureAlertsIfNeeded(engine, baseMsg, report);
+
+            if (isStop()) {
+                return;
+            }
+
+            buildPqcAlert(baseMsg, null, inventory).raise();
 
         } catch (DeepVioletException e) {
             LOGGER.warn("HTTPS configuration scan failed for {}: {}", target, e.getMessage(), e);

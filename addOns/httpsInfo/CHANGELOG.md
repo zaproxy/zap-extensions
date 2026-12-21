@@ -4,7 +4,15 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Added
+- The HTTPS Configuration scan rule now raises an Info level "TLS Configuration and PQC Compliance Report" alert (10205-3),
+  with the protocols, cipher suites, certificate key sizes, key exchange (including the PQC key exchange support)
+  and certificate chain of the server,
+  along with the Post Quantum Cryptography (PQC) violations.
+- The HTTPS Info panel now also shows the TLS configuration details and the PQC violations.
 
+### Changed
+- Update to DeepViolet 6.1.2, which fixes under-reporting of supported protocol versions and cipher suites.
 
 ## [17] - 2026-10-08
 ### Changed
