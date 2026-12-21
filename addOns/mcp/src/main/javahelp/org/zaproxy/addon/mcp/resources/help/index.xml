@@ -13,4 +13,5 @@
 	<indexitem text="MCP - tools" target="addon.mcp.tools" />
 	<indexitem text="MCP - prompts" target="addon.mcp.prompts" />
 	<indexitem text="MCP - resources" target="addon.mcp.resources" />
+	<indexitem text="MCP - alerts" target="addon.mcp.alerts" />
 </index>
