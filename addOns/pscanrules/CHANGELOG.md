@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Improve JavaScript processing performance of the Information Disclosure - Suspicious Comments scan rule while retaining its existing comment extraction.
 - Loosely Scoped Cookie scan rule no longer fails when the response also sets an invalid cookie or a cookie with the same name and no domain.
 - HTTP Server Response Header scan rule: reduce false positives for Server headers that contain digits but no version number (e.g. `AmazonS3`, `CDN77-Turbo`) (Issue 9160).
+- Sub Resource Integrity Attribute Missing scan rule no longer alerts on preloads of resources other than scripts and styles (e.g. fonts, images), which do not make use of the integrity attribute (Issue 9636).
 
 ## [80] - 2026-12-02
 ### Changed
