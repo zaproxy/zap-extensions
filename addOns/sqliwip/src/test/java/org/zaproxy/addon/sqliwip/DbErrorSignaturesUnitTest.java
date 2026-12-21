@@ -63,6 +63,14 @@ class DbErrorSignaturesUnitTest {
                         "<html>Unexpected token: ' in statement [select * from t where a='']</html>",
                         Dbms.HYPERSONIC),
                 Arguments.of(DERBY_LOGIN_PAGE, Dbms.DERBY),
+                // Short fragments match at the start of a token.
+                Arguments.of("at ids.sql.IDSException: failed", Dbms.IDSSERVER),
+                Arguments.of("Class.forName(\"jdbc.idbDriver\")", Dbms.INSTANTDB),
+                Arguments.of(
+                        "java.lang.ClassNotFoundException: org.hsql.jdbcDriver", Dbms.HYPERSONIC),
+                Arguments.of("at com.ibm.db2j.core.Error", Dbms.CLOUDSCAPE),
+                // A hex code can follow 0x.
+                Arguments.of("Error 0x80040e14 in provider", Dbms.MSSQL),
                 // Strings no single engine owns resolve to the generic group.
                 Arguments.of("[Microsoft] ODBC driver does not support this", Dbms.GENERIC),
                 Arguments.of("net.sourceforge.jtds.jdbc.Driver failed", Dbms.GENERIC),
@@ -89,6 +97,9 @@ class DbErrorSignaturesUnitTest {
                 // Other parsers also say "Unexpected token".
                 "SyntaxError: Unexpected token ' in JSON at position 5; Unexpected token: '",
                 "<p>Product: [Microsoft] Office 365</p>",
+                // Short fragments do not match inside a longer word.
+                "<a href=\"/files/bids.sql\">bids.sql</a>",
+                "see mydb2j.txt and xjdbc.idb",
                 "<html><body>Welcome back, valued customer!</body></html>"
             })
     void shouldNotIdentifyNonDatabaseContent(String body) {

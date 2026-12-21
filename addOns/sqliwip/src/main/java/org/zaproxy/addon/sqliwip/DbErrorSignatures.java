@@ -120,7 +120,6 @@ public final class DbErrorSignatures {
                 "Hypersonic SQL",
                 List.of(
                         "org.hsql",
-                        "hSql.",
                         "Unexpected token , requires FROM in statement",
                         "Unexpected end of command in statement",
                         "Column count does not match in statement",
@@ -258,8 +257,15 @@ public final class DbErrorSignatures {
 
     private DbErrorSignatures() {}
 
+    /**
+     * Compiles a literal signature. One that starts with a letter has to start a token, so a short
+     * fragment such as {@code ids.sql} does not match inside {@code bids.sql}. Fragments that start
+     * otherwise (a bracket, or a hex code that may follow {@code 0x}) match anywhere.
+     */
     private static Pattern literal(String fragment) {
-        return Pattern.compile(Pattern.quote(fragment), Pattern.CASE_INSENSITIVE);
+        String quoted = Pattern.quote(fragment);
+        String regex = Character.isLetter(fragment.codePointAt(0)) ? "(?<!\\w)" + quoted : quoted;
+        return Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
     }
 
     /**
