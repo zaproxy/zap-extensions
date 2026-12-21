@@ -145,7 +145,14 @@ public final class GspmPolicyOperations {
      * @return the threshold, {@code null} if not defined.
      */
     static AlertThreshold getDefaultThreshold(GspmRegistry registry, String name, GspmPhase phase) {
-        GspmPolicy policy = getPolicy(registry, name);
+        return getDefaultThreshold(getPolicy(registry, name), phase);
+    }
+
+    /**
+     * Same as {@link #getDefaultThreshold(GspmRegistry, String, GspmPhase)}, for the given policy,
+     * which does not need to be in the registry.
+     */
+    static AlertThreshold getDefaultThreshold(GspmPolicy policy, GspmPhase phase) {
         synchronized (policy) {
             if (phase == null) {
                 return policy.getDefaultThreshold().orElse(null);
@@ -163,7 +170,14 @@ public final class GspmPolicyOperations {
      * @return the strength, {@code null} if not defined.
      */
     static AttackStrength getDefaultStrength(GspmRegistry registry, String name, GspmPhase phase) {
-        GspmPolicy policy = getPolicy(registry, name);
+        return getDefaultStrength(getPolicy(registry, name), phase);
+    }
+
+    /**
+     * Same as {@link #getDefaultStrength(GspmRegistry, String, GspmPhase)}, for the given policy,
+     * which does not need to be in the registry.
+     */
+    static AttackStrength getDefaultStrength(GspmPolicy policy, GspmPhase phase) {
         synchronized (policy) {
             if (phase == null) {
                 return policy.getDefaultStrength().orElse(null);
@@ -595,20 +609,31 @@ public final class GspmPolicyOperations {
     }
 
     /**
-     * Changes the policy and saves it, while holding its lock. The change is undone if it fails or
+     * Changes the policy, while holding its lock, and saves it. The change is undone if it fails or
      * the policy could not be saved.
+     *
+     * <p>Saved after releasing the lock, for the listeners notified of the save to not run with it
+     * held, as they might call other add-ons.
      */
     private static void change(GspmRegistry registry, String name, Consumer<GspmPolicy> change) {
         GspmPolicy policy = getPolicy(registry, name);
+        List<GspmRuleSet> original;
         synchronized (policy) {
-            List<GspmRuleSet> original = policy.copyRuleSets();
+            original = policy.copyRuleSets();
             try {
                 change.accept(policy);
-                save(policy);
             } catch (RuntimeException e) {
                 policy.setRuleSets(original);
                 throw e;
             }
+        }
+        try {
+            save(policy);
+        } catch (RuntimeException e) {
+            synchronized (policy) {
+                policy.setRuleSets(original);
+            }
+            throw e;
         }
     }
 
