@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Maintenance changes.
 - Include cause of invalid URL in error message of Spider job.
 
+### Fixed
+- Spider requests no longer have an empty `User-Agent` header when the `userAgent` job parameter is omitted or empty (Issue 9632), the Default User Agent from the Network add-on options is used. The job parameter is now deprecated and non-functional, and the undocumented Spider `userAgent` option (including the API action and view) was removed.
+
 ## [0.20.0] - 2026-04-02
 ### Added
 - Access to the spider job status.

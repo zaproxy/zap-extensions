@@ -224,9 +224,6 @@ public class SpiderParam extends VersionedAbstractParam {
     /** The pattern for skip url. */
     private Pattern patternSkipURL;
 
-    /** The user agent string, if different than the default one. */
-    private String userAgent;
-
     /** The handle parameters visited. */
     private HandleParametersOption handleParametersVisited = HandleParametersOption.USE_ALL;
 
@@ -579,24 +576,6 @@ public class SpiderParam extends VersionedAbstractParam {
         skipURL = skipURL.replaceAll("\\*", ".*?").replaceAll("(\\s+$)|(^\\s+)", "");
         skipURL = "\\A(" + skipURL.replaceAll("\\s+", "|") + ")";
         patternSkipURL = Pattern.compile(skipURL, Pattern.CASE_INSENSITIVE | Pattern.MULTILINE);
-    }
-
-    /**
-     * Gets the user agent.
-     *
-     * @return the user agent
-     */
-    public String getUserAgent() {
-        return userAgent;
-    }
-
-    /**
-     * Sets the user agent, if different from the default one.
-     *
-     * @param userAgent the new user agent
-     */
-    public void setUserAgent(String userAgent) {
-        this.userAgent = userAgent;
     }
 
     /**
