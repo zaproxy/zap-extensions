@@ -114,6 +114,16 @@ class DbErrorSignaturesUnitTest {
         assertThat(result.isPresent(), is(false));
     }
 
+    @Test
+    void shouldReportThePositionOfTheMatchNotOfAnEarlierLookalike() {
+        // Given
+        String body = "bids.sql at ids.sql.IDSException";
+        // When
+        int start = Dbms.GENERIC.findMatch(body).orElseThrow().start();
+        // Then
+        assertThat(start, is(equalTo(body.indexOf(" ids.sql") + 1)));
+    }
+
     @ParameterizedTest
     @NullAndEmptySource
     void shouldNotMatchNullOrEmptyBody(String body) {

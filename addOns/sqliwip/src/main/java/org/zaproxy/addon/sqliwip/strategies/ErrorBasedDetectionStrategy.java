@@ -22,6 +22,7 @@ package org.zaproxy.addon.sqliwip.strategies;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import org.parosproxy.paros.Constant;
 import org.parosproxy.paros.core.scanner.Alert;
@@ -247,14 +248,13 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
 
     private static String errorWindow(Dbms dbms, HttpMessage msg) {
         String body = msg.getResponseBody().toString();
-        String fragment = dbms.findMatchedFragment(body).orElse("");
-        int start = fragment.isEmpty() ? -1 : body.indexOf(fragment);
-        if (start < 0) {
+        Optional<MatchResult> match = dbms.findMatch(body);
+        if (match.isEmpty()) {
             return body;
         }
         return body.substring(
-                Math.max(0, start - ERROR_WINDOW),
-                Math.min(body.length(), start + fragment.length() + ERROR_WINDOW));
+                Math.max(0, match.get().start() - ERROR_WINDOW),
+                Math.min(body.length(), match.get().end() + ERROR_WINDOW));
     }
 
     /** Raises the medium-confidence alert for a matched database error signature. */

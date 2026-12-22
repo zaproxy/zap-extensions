@@ -21,6 +21,7 @@ package org.zaproxy.addon.sqliwip;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -243,14 +244,21 @@ public final class DbErrorSignatures {
 
         /** The first of this engine's error fragments found in {@code text}, if any. */
         public Optional<String> findMatchedFragment(String text) {
+            return findMatch(text).map(MatchResult::group);
+        }
+
+        /**
+         * The first of this engine's error fragments found in {@code text}, with its position. The
+         * text as it appears in the response is the evidence, not the signature as listed.
+         */
+        public Optional<MatchResult> findMatch(String text) {
             if (text == null || text.isEmpty()) {
                 return Optional.empty();
             }
-            // The text as it appears in the response is the evidence, not the listed signature.
             return Stream.concat(patterns.stream(), regexPatterns.stream())
                     .map(pattern -> pattern.matcher(text))
                     .filter(Matcher::find)
-                    .map(Matcher::group)
+                    .map(Matcher::toMatchResult)
                     .findFirst();
         }
     }
