@@ -478,6 +478,55 @@ class WSDLCustomParserTestCase extends TestUtils {
     }
 
     @Test
+    void shouldUseGlobalDefaultValueFromResolvedAttribute() throws Exception {
+        // Given / When – attribute ref without local value targets a global declaration with a
+        // default
+        Map<String, String> params = parseWsdlParams();
+        // Then
+        assertThat(
+                params,
+                hasEntry(
+                        "xpath:/Request/attrRefGlobalDefaultWrapper/@globalRefKeyWithDefault",
+                        "GLOBAL-DEFAULT-VAL"));
+    }
+
+    @Test
+    void shouldPreferLocalDefaultValueOverGlobalDefault() throws Exception {
+        // Given / When – attribute ref has its own default, the global one also has a default
+        Map<String, String> params = parseWsdlParams();
+        // Then
+        assertThat(
+                params,
+                hasEntry(
+                        "xpath:/Request/attrRefLocalDefaultWrapper/@globalRefKeyWithDefault",
+                        "LOCAL-DEFAULT-VAL"));
+    }
+
+    @Test
+    void shouldUseEnumerationValueFromNamedAttributeType() throws Exception {
+        // Given / When – the resolved attribute uses a named simpleType with enumerations
+        Map<String, String> params = parseWsdlParams();
+        // Then
+        assertThat(
+                params,
+                hasEntry(
+                        "xpath:/Request/attrRefNamedEnumWrapper/@globalRefKeyWithNamedEnum",
+                        "RED"));
+    }
+
+    @Test
+    void shouldUseInlineSimpleTypeBaseForAttributeWithoutType() throws Exception {
+        // Given / When – attribute has no type attribute, only an inline restriction of xs:int
+        Map<String, String> params = parseWsdlParams();
+        // Then – the base type is used to pick the default passed to the value provider
+        assertThat(
+                params,
+                hasEntry("xpath:/Request/attrInlineBaseWrapper/@boundedAttr", MOCK_FILL_VALUE));
+        verify(valueProvider)
+                .getValue(any(), any(), eq("boundedAttr"), eq("0"), any(), any(), any());
+    }
+
+    @Test
     void shouldMaskProhibitedAttributesAcrossMultipleEntries() throws Exception {
         // Given / When – a complex type has multiple prohibited attributes mixed with normal ones;
         // the parser must collect all prohibited names and filter them out consistently
