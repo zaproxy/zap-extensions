@@ -48,4 +48,21 @@ class SqliContextAnalyzerUnitTest {
         assertThat(context.valueShape(), is(equalTo(expected)));
         assertThat(context.isNumericContext(), is(expected == ValueShape.NUMERIC));
     }
+
+    @ParameterizedTest
+    @CsvSource({
+        "1,NUMERIC,10",
+        "042,NUMERIC,0420",
+        "2010-02-15,DATE,2010-02-01",
+        "2010-2-15,DATE,2010-2-01",
+        "2010-2-5,DATE,2010-2-1",
+        "jsmith,TEXT,jsmith_safe_control"
+    })
+    void shouldBuildAControlValueThatIsValidQuotedAndUnquoted(
+            String value, ValueShape shape, String expected) {
+        // When
+        String control = SqliContextAnalyzer.controlValue(value, shape);
+        // Then
+        assertThat(control, is(equalTo(expected)));
+    }
 }

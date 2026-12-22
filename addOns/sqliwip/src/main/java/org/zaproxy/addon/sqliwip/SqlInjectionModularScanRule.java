@@ -37,7 +37,6 @@ import org.parosproxy.paros.core.scanner.Plugin.AttackStrength;
 import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.addon.commonlib.CommonAlertTag;
 import org.zaproxy.addon.commonlib.PolicyTag;
-import org.zaproxy.addon.sqliwip.ParameterContext.ValueShape;
 import org.zaproxy.addon.sqliwip.strategies.ErrorBasedDetectionStrategy;
 import org.zaproxy.zap.model.Tech;
 import org.zaproxy.zap.model.TechSet;
@@ -263,11 +262,10 @@ public class SqlInjectionModularScanRule extends AbstractAppParamPlugin {
             parameterContext = SqliContextAnalyzer.analyze(originalValue, cachedBaseline);
 
             cachedControl = getNewMsg();
-            String controlSuffix =
-                    parameterContext.valueShape() == ValueShape.TEXT
-                            ? CONTROL_SUFFIX
-                            : UNQUOTED_CONTROL_SUFFIX;
-            setParameter(cachedControl, paramName, originalValue + controlSuffix);
+            setParameter(
+                    cachedControl,
+                    paramName,
+                    SqliContextAnalyzer.controlValue(originalValue, parameterContext.valueShape()));
             SqlInjectionModularScanRule.this.sendAndReceive(cachedControl);
         }
 

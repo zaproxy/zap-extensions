@@ -41,10 +41,9 @@ public final class DbErrorSignatures {
         MYSQL(
                 Tech.MySQL,
                 "MySQL",
+                List.of("com.mysql.jdbc.exceptions", "org.gjt.mm.mysql"),
                 List.of(
                         "You have an error in your SQL syntax",
-                        "com.mysql.jdbc.exceptions",
-                        "org.gjt.mm.mysql",
                         "The used SELECT statements have a different number of columns"),
                 List.of(
                         "You have an error in your SQL syntax",
@@ -57,7 +56,8 @@ public final class DbErrorSignatures {
                         "com.microsoft.jdbc",
                         "com.inet.tds",
                         "com.ashna.jturbo",
-                        "weblogic.jdbc.mssqlserver",
+                        "weblogic.jdbc.mssqlserver"),
+                List.of(
                         "[SQLServer]",
                         "[SQLServer 2000 Driver for JDBC]",
                         "80040e14",
@@ -77,8 +77,8 @@ public final class DbErrorSignatures {
         ORACLE(
                 Tech.Oracle,
                 "Oracle",
+                List.of("oracle.jdbc"),
                 List.of(
-                        "oracle.jdbc",
                         "ORA-00933",
                         "ORA-06512",
                         "SQL command not properly ended",
@@ -88,31 +88,36 @@ public final class DbErrorSignatures {
                         "query block has incorrect number of result columns",
                         "ORA-01789"),
                 List.of("query block has incorrect number of result columns", "ORA-01789")),
-        DB2(Tech.Db2, "IBM DB2", List.of("com.ibm.db2.jcc", "COM.ibm.db2.jdbc"), List.of()),
+        DB2(
+                Tech.Db2,
+                "IBM DB2",
+                List.of("com.ibm.db2.jcc", "COM.ibm.db2.jdbc"),
+                List.of(),
+                List.of()),
         // Derby, covers both renderings of the same parse error: "Syntax error: Encountered ..."
         // and "ERROR 42X01: Syntax error: Encountered ..."
         DERBY(
                 EngineTechs.DERBY,
                 "Apache Derby",
-                List.of("org.apache.derby", "ERROR 42X", "Syntax error: Encountered"),
+                List.of("org.apache.derby"),
+                List.of("ERROR 42X", "Syntax error: Encountered"),
                 List.of()),
         POSTGRESQL(
                 Tech.PostgreSQL,
                 "PostgreSQL",
+                List.of("org.postgresql"),
                 List.of(
-                        "org.postgresql.util.PSQLException",
-                        "org.postgresql",
                         "unterminated quoted string at or near",
                         "syntax error at or near",
                         "each UNION query must have the same number of columns"),
                 List.of("each UNION query must have the same number of columns")),
-        SYBASE(Tech.Sybase, "Sybase", List.of("com.sybase.jdbc"), List.of()),
-        FIREBIRD(Tech.Firebird, "Firebird", List.of("org.firebirdsql.jdbc"), List.of()),
+        SYBASE(Tech.Sybase, "Sybase", List.of("com.sybase.jdbc"), List.of(), List.of()),
+        FIREBIRD(Tech.Firebird, "Firebird", List.of("org.firebirdsql.jdbc"), List.of(), List.of()),
         HYPERSONIC(
                 Tech.HypersonicSQL,
                 "Hypersonic SQL",
+                List.of("org.hsql"),
                 List.of(
-                        "org.hsql",
                         "Unexpected token , requires FROM in statement",
                         "Unexpected end of command in statement",
                         "Column count does not match in statement",
@@ -125,15 +130,21 @@ public final class DbErrorSignatures {
                 // is what makes this an engine message.
                 List.of("Unexpected token: .{1,255} in statement \\[")),
         SYBASE_ANY(
-                Tech.Sybase, "Sybase SQL Anywhere", List.of("sybase.jdbc.sqlanywhere"), List.of()),
+                Tech.Sybase,
+                "Sybase SQL Anywhere",
+                List.of("sybase.jdbc.sqlanywhere"),
+                List.of(),
+                List.of()),
         CLOUDSCAPE(
                 EngineTechs.DERBY,
                 "Cloudscape",
                 List.of("db2j.", "COM.cloudscape", "RmiJdbc.RJDriver"),
+                List.of(),
                 List.of()),
         SQLITE(
                 Tech.SQLite,
                 "SQLite",
+                List.of(),
                 List.of(
                         "SQLITE_ERROR",
                         "SELECTs to the left and right of UNION do not have the same number of"
@@ -146,9 +157,9 @@ public final class DbErrorSignatures {
                 List.of("near \".{1,255}\": syntax error")),
         // Signatures that no single engine owns, so they carry no engine label and, like the
         // driver-framework ones, are confirmed by a second probe before they are trusted. The
-        // driver packages of engines with no message text of their own (Informix, IDS Server,
-        // InstantDB, Interbase, Pointbase, and Ingres) are here too, as a package name alone
-        // does not say which engine, or whether a database error, produced it:
+        // driver packages of engines with no message text of their own (Informix, InstantDB,
+        // Interbase, Pointbase, and Ingres) are here too, as a package name alone does not say
+        // which engine, or whether a database error, produced it:
         // "[Microsoft][ODBC" prefixes ODBC driver messages from Access, Excel and others (SQL
         // Server's own are matched above), "SQLSTATE[HY" is PDO's rendering of the general-error
         // class for any driver (it is also what a refused connection prints), and
@@ -167,7 +178,6 @@ public final class DbErrorSignatures {
                         "System.Data.OleDb",
                         "java.sql.SQLException",
                         "com.informix.jdbc",
-                        "ids.sql",
                         "org.enhydra.instantdb.jdbc",
                         "jdbc.idb",
                         "interbase.interclient",
@@ -177,18 +187,31 @@ public final class DbErrorSignatures {
         private final Optional<Tech> tech;
         private final List<Tech> scopeTechs;
         private final String label;
-        private final List<String> fragments;
+        private final List<Pattern> packagePatterns;
         private final List<Pattern> patterns;
         private final List<String> unionFragments;
         private final List<Pattern> regexPatterns;
 
-        Dbms(Tech tech, String label, List<String> literalFragments, List<String> unionFragments) {
-            this(tech, label, literalFragments, unionFragments, List.of());
-        }
-
         Dbms(
                 Tech tech,
                 String label,
+                List<String> packageFragments,
+                List<String> literalFragments,
+                List<String> unionFragments) {
+            this(tech, label, packageFragments, literalFragments, unionFragments, List.of());
+        }
+
+        /**
+         * @param packageFragments driver or class names. They show a database driver was involved,
+         *     not that a query failed, so a match on one alone needs a confirmation probe.
+         * @param literalFragments error message text
+         * @param unionFragments the subset of messages specific to a UNION column mismatch
+         * @param regexFragments error messages that interpolate text and so cannot be literal
+         */
+        Dbms(
+                Tech tech,
+                String label,
+                List<String> packageFragments,
                 List<String> literalFragments,
                 List<String> unionFragments,
                 List<String> regexFragments) {
@@ -197,7 +220,8 @@ public final class DbErrorSignatures {
             this.scopeTechs =
                     tech == Tech.MySQL ? List.of(Tech.MySQL, Tech.MariaDB) : List.of(tech);
             this.label = label;
-            this.fragments = literalFragments;
+            this.packagePatterns =
+                    packageFragments.stream().map(DbErrorSignatures::literal).toList();
             this.patterns = literalFragments.stream().map(DbErrorSignatures::literal).toList();
             this.unionFragments = unionFragments;
             this.regexPatterns = regexFragments.stream().map(DbErrorSignatures::pattern).toList();
@@ -207,7 +231,7 @@ public final class DbErrorSignatures {
             this.tech = Optional.empty();
             this.scopeTechs = List.of();
             this.label = label;
-            this.fragments = literalFragments;
+            this.packagePatterns = List.of();
             this.patterns = literalFragments.stream().map(DbErrorSignatures::literal).toList();
             this.unionFragments = List.of();
             this.regexPatterns = List.of();
@@ -255,11 +279,23 @@ public final class DbErrorSignatures {
             if (text == null || text.isEmpty()) {
                 return Optional.empty();
             }
-            return Stream.concat(patterns.stream(), regexPatterns.stream())
+            return Stream.of(patterns, regexPatterns, packagePatterns)
+                    .flatMap(List::stream)
                     .map(pattern -> pattern.matcher(text))
                     .filter(Matcher::find)
                     .map(Matcher::toMatchResult)
                     .findFirst();
+        }
+
+        /**
+         * Whether a match in {@code text} needs a confirmation probe before it is trusted: the
+         * generic group always does, and an engine does when only a driver package name matched,
+         * with no error message text.
+         */
+        public boolean needsConfirmation(String text) {
+            return tech.isEmpty()
+                    || Stream.concat(patterns.stream(), regexPatterns.stream())
+                            .noneMatch(pattern -> pattern.matcher(text).find());
         }
     }
 

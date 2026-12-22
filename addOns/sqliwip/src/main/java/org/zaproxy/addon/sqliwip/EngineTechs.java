@@ -23,8 +23,9 @@ import org.zaproxy.zap.model.Tech;
 
 /**
  * Database engines with error signatures here but no constant in {@link Tech}. Each is a child of
- * {@link Tech#Db}, so it is in scope whenever the whole database group is, and out of scope when
- * only other engines are selected.
+ * {@link Tech#Db}, so it is in scope whenever the whole database group is. A scope that lists
+ * individual engines leaves it out, but one built as "everything except what is unticked" (as the
+ * context UI does) cannot exclude it, because the UI does not know it exists.
  */
 final class EngineTechs {
 

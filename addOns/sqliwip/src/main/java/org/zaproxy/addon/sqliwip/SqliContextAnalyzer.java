@@ -30,6 +30,26 @@ public class SqliContextAnalyzer {
     private static final Pattern DATE_VALUE = Pattern.compile("^\\d{4}-\\d{1,2}-\\d{1,2}$");
 
     /**
+     * The benign control value for a parameter: one a working page accepts, whether the query
+     * quotes the value or not. A number gets a digit appended ({@code 10}) and a date keeps its
+     * shape with the day changed, so neither is a type error in a quoted or an unquoted comparison.
+     * Anything else gets {@link ScanContext#CONTROL_SUFFIX}.
+     */
+    public static String controlValue(String originalValue, ValueShape shape) {
+        return switch (shape) {
+            case NUMERIC -> originalValue + "0";
+            case DATE -> withDayOne(originalValue);
+            case TEXT -> originalValue + ScanContext.CONTROL_SUFFIX;
+        };
+    }
+
+    /** The date with its day set to the first of the month, in the same one or two digits. */
+    private static String withDayOne(String date) {
+        int dayStart = date.lastIndexOf('-') + 1;
+        return date.substring(0, dayStart) + (date.length() - dayStart == 2 ? "01" : "1");
+    }
+
+    /**
      * Analyzes the baseline response to detect parameter context hints.
      *
      * @param originalValue the un-injected parameter value

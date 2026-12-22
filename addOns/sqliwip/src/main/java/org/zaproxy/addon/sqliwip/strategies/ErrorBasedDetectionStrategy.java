@@ -21,6 +21,7 @@ package org.zaproxy.addon.sqliwip.strategies;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
@@ -31,6 +32,8 @@ import org.zaproxy.addon.sqliwip.DbErrorSignatures;
 import org.zaproxy.addon.sqliwip.DbErrorSignatures.Dbms;
 import org.zaproxy.addon.sqliwip.DetectionStrategy;
 import org.zaproxy.addon.sqliwip.ScanContext;
+import org.zaproxy.zap.model.Tech;
+import org.zaproxy.zap.model.TechSet;
 
 /**
  * Detects SQL injection by breaking the query with a metacharacter and recognizing a database error
@@ -113,16 +116,27 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
     /**
      * Case-insensitive markers of database content in an error page, matched as whole words. Looser
      * than {@link DbErrorSignatures} on purpose: the server-error path also has to work with custom
-     * error pages that mention the database without quoting any engine's message verbatim. Whole
-     * words, and an {@code ORA-nnnnn} code rather than the name "Oracle", so a page that merely
-     * names its application server (Oracle WebLogic) or contains "db2" inside a token does not
-     * count.
+     * error pages that mention the database without quoting any engine's message verbatim. Yet not
+     * as loose as the bare words "sql" or "jdbc", which a page template can carry whatever the
+     * failure was, and an {@code ORA-nnnnn} code stands for Oracle rather than the name, so a page
+     * that merely names its application server (Oracle WebLogic) does not count.
      */
     private static final Pattern DB_ERROR_MENTION =
-            Pattern.compile(
-                    "\\b(?:sql|sqlite|mysql|mariadb|postgres|postgresql|pgsql|jdbc|odbc|db2|sqlstate"
-                            + "|sqlexception|ora-\\d{5})\\b",
-                    Pattern.CASE_INSENSITIVE);
+            Pattern.compile("\\b(?:sqlexception|sqlstate)\\b", Pattern.CASE_INSENSITIVE);
+
+    /** Markers that name an engine, which count only while that engine is in scope. */
+    private static final Map<Tech, Pattern> ENGINE_MENTIONS =
+            Map.of(
+                    Tech.MySQL, engineMention("mysql"),
+                    Tech.MariaDB, engineMention("mariadb"),
+                    Tech.PostgreSQL, engineMention("postgres|postgresql|pgsql"),
+                    Tech.SQLite, engineMention("sqlite"),
+                    Tech.Db2, engineMention("db2"),
+                    Tech.Oracle, engineMention("ora-\\d{5}"));
+
+    private static Pattern engineMention(String alternatives) {
+        return Pattern.compile("\\b(?:" + alternatives + ")\\b", Pattern.CASE_INSENSITIVE);
+    }
 
     @Override
     public String technique() {
@@ -136,7 +150,9 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
         // The baseline fetched once for this parameter in scan(), before any technique ran.
         HttpMessage baseline = context.getCachedBaseline();
 
-        // Early exit: if baseline itself contains an error signature, the page is broken
+        // Early exit: if baseline itself contains an error signature, the page is broken. This
+        // check and the control check below deliberately ignore the tech scope: an error from any
+        // engine means the page cannot tell an injection from its own failure.
         if (DbErrorSignatures.identify(baseline.getResponseBody().toString()).isPresent()) {
             return false;
         }
@@ -195,10 +211,11 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
     }
 
     /**
-     * Whether a database error is trustworthy enough to alert on. An engine-specific signature is.
-     * A generic one is too weak to accept on one response, so the payload is sent again with a
-     * different surrounding value: a page that shows the same error text both times is dispensing a
-     * canned rejection regardless of what the query did.
+     * Whether a database error is trustworthy enough to alert on. An engine's error message is. A
+     * generic signature, or a driver package name with no message, is too weak to accept on one
+     * response, so the payload is sent again with a different surrounding value: a page that shows
+     * the same error text both times is dispensing a canned rejection regardless of what the query
+     * did.
      *
      * @param msg the response that carried the error
      * @param surround the text sent before the payload in {@code msg}, empty for the bare payload
@@ -212,7 +229,7 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
             String originalValue,
             Payload payload)
             throws IOException {
-        if (dbms != Dbms.GENERIC) {
+        if (!dbms.needsConfirmation(msg.getResponseBody().toString())) {
             return true;
         }
         if (outOfRequests(context)) {
@@ -315,7 +332,7 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
                 && !isServerError(baseline)
                 && (context.getCachedControl() == null
                         || !isServerError(context.getCachedControl()))
-                && mentionsDbErrorText(attackMsg)) {
+                && mentionsDbErrorText(context, attackMsg)) {
             context.newAlert()
                     .setConfidence(Alert.CONFIDENCE_LOW)
                     .setParam(context.getParamName())
@@ -333,9 +350,19 @@ public class ErrorBasedDetectionStrategy implements DetectionStrategy {
         return status >= 500 && status < 600;
     }
 
-    /** Whether the response body mentions the database, driver content, or an engine name. */
-    private static boolean mentionsDbErrorText(HttpMessage msg) {
-        return DB_ERROR_MENTION.matcher(msg.getResponseBody().toString()).find();
+    /**
+     * Whether the response body mentions the database: a driver-level marker, or the name of an
+     * engine that is in scope.
+     */
+    private static boolean mentionsDbErrorText(ScanContext context, HttpMessage msg) {
+        String body = msg.getResponseBody().toString();
+        TechSet scope = context.getTechSet();
+        return DB_ERROR_MENTION.matcher(body).find()
+                || ENGINE_MENTIONS.entrySet().stream()
+                        .anyMatch(
+                                entry ->
+                                        (scope == null || scope.includes(entry.getKey()))
+                                                && entry.getValue().matcher(body).find());
     }
 
     private List<Payload> selectPayloads(ScanContext context) {

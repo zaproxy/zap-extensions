@@ -64,7 +64,6 @@ class DbErrorSignaturesUnitTest {
                         Dbms.HYPERSONIC),
                 Arguments.of(DERBY_LOGIN_PAGE, Dbms.DERBY),
                 // Short fragments match at the start of a token.
-                Arguments.of("at ids.sql.IDSException: failed", Dbms.GENERIC),
                 Arguments.of("Class.forName(\"jdbc.idbDriver\")", Dbms.GENERIC),
                 Arguments.of(
                         "java.lang.ClassNotFoundException: org.hsql.jdbcDriver", Dbms.HYPERSONIC),
@@ -117,11 +116,37 @@ class DbErrorSignaturesUnitTest {
     @Test
     void shouldReportThePositionOfTheMatchNotOfAnEarlierLookalike() {
         // Given
-        String body = "bids.sql at ids.sql.IDSException";
+        String body = "xjdbc.idb at jdbc.idbDriver";
         // When
         int start = Dbms.GENERIC.findMatch(body).orElseThrow().start();
         // Then
-        assertThat(start, is(equalTo(body.indexOf(" ids.sql") + 1)));
+        assertThat(start, is(equalTo(body.indexOf(" jdbc.idb") + 1)));
+    }
+
+    static Stream<Arguments> confirmationNeeds() {
+        return Stream.of(
+                Arguments.of(Dbms.MYSQL, "You have an error in your SQL syntax", false),
+                Arguments.of(Dbms.MYSQL, "com.mysql.jdbc.exceptions.Timeout", true),
+                // A message alongside the package is enough.
+                Arguments.of(
+                        Dbms.MYSQL,
+                        "com.mysql.jdbc.exceptions: You have an error in your SQL syntax",
+                        false),
+                Arguments.of(Dbms.ORACLE, "ORA-00933: SQL command not properly ended", false),
+                Arguments.of(Dbms.ORACLE, "oracle.jdbc.OracleDriver", true),
+                Arguments.of(Dbms.POSTGRESQL, "org.postgresql.util.PSQLException", true),
+                Arguments.of(Dbms.DB2, "com.ibm.db2.jcc.am.SqlException", true),
+                Arguments.of(Dbms.GENERIC, "java.sql.SQLException", true));
+    }
+
+    @ParameterizedTest
+    @MethodSource("confirmationNeeds")
+    void shouldNeedConfirmationUnlessAnEngineMessageMatched(
+            Dbms dbms, String body, boolean expected) {
+        // When
+        boolean needed = dbms.needsConfirmation(body);
+        // Then
+        assertThat(needed, is(expected));
     }
 
     @ParameterizedTest

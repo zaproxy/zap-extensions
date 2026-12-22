@@ -40,16 +40,10 @@ public interface ScanContext {
     /**
      * Suffix appended to a text value to build the benign control value, sent once per parameter
      * before any technique runs. A page that errors on it is erroring on anything, which is what
-     * makes it a control rather than a payload.
+     * makes it a control rather than a payload. See {@link SqliContextAnalyzer#controlValue} for
+     * the other value shapes.
      */
     String CONTROL_SUFFIX = "_safe_control";
-
-    /**
-     * Suffix appended to a numeric or date value to build the control value. Such a value is often
-     * compared unquoted, where {@link #CONTROL_SUFFIX} would itself be a syntax error, so this one
-     * keeps the expression valid SQL ({@code id=1-0}).
-     */
-    String UNQUOTED_CONTROL_SUFFIX = "-0";
 
     /** The message as originally seen, before any injection. */
     HttpMessage getBaseMessage();

@@ -36,6 +36,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.zaproxy.addon.sqliwip.AbstractSqlInjectionModularScanRuleTest;
 import org.zaproxy.addon.sqliwip.SqlInjectionModularScanRule;
+import org.zaproxy.zap.model.Tech;
+import org.zaproxy.zap.model.TechSet;
 import org.zaproxy.zap.testutils.NanoServerHandler;
 
 /**
@@ -536,6 +538,108 @@ class ErrorBasedDetectionStrategyUnitTest extends AbstractSqlInjectionModularSca
 
         // Then
         assertThat(alertsRaised, hasSize(1));
+    }
+
+    @Test
+    void shouldNotAlertWhenADriverPackageAloneIsTheSameForDifferentProbes() throws Exception {
+        // Given
+        String path = "/sqli/error/package-canned/";
+        nano.addHandler(
+                new NanoServerHandler(path) {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        String value = getFirstParamValue(session, "id");
+                        if (value != null && value.contains("'")) {
+                            return newFixedLengthResponse(
+                                    "org.postgresql.util.PSQLException: Connection refused");
+                        }
+                        return newFixedLengthResponse("Some ordinary content for " + value);
+                    }
+                });
+        rule.init(getHttpMessage(path + "?id=test"), parent);
+
+        // When
+        rule.scan();
+
+        // Then
+        assertThat(alertsRaised, is(empty()));
+    }
+
+    @Test
+    void shouldAlertWhenADriverPackageChangesWithTheProbe() throws Exception {
+        // Given
+        String path = "/sqli/error/package-varies/";
+        nano.addHandler(
+                new NanoServerHandler(path) {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        String value = getFirstParamValue(session, "id");
+                        if (value != null && value.contains("'")) {
+                            return newFixedLengthResponse(
+                                    "org.postgresql.util.PSQLException: bad value " + value);
+                        }
+                        return newFixedLengthResponse("Some ordinary content for " + value);
+                    }
+                });
+        rule.init(getHttpMessage(path + "?id=test"), parent);
+
+        // When
+        rule.scan();
+
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+    }
+
+    @Test
+    void shouldNotAlertWhenPage500sWithAnEngineCodeOutOfScope() throws Exception {
+        // Given
+        String path = "/sqli/error/ora-500-out-of-scope/";
+        nano.addHandler(new Quote500Handler(path, "ORA-01756 in statement"));
+        rule.setTechSet(new TechSet(Tech.MySQL));
+        rule.init(getHttpMessage(path + "?id=test"), parent);
+
+        // When
+        rule.scan();
+
+        // Then
+        assertThat(alertsRaised, is(empty()));
+    }
+
+    @Test
+    void shouldNotAlertWhenPage500sOnlyMentionsSql() throws Exception {
+        // Given
+        String path = "/sqli/error/sql-word-500/";
+        nano.addHandler(new Quote500Handler(path, "Powered by SQL Reports, JDBC pool v2"));
+        rule.init(getHttpMessage(path + "?id=test"), parent);
+
+        // When
+        rule.scan();
+
+        // Then
+        assertThat(alertsRaised, is(empty()));
+    }
+
+    /** Answers 500 with the given text whenever the value has a quote. */
+    private static class Quote500Handler extends NanoServerHandler {
+
+        private final String text;
+
+        Quote500Handler(String path, String text) {
+            super(path);
+            this.text = text;
+        }
+
+        @Override
+        protected Response serve(IHTTPSession session) {
+            String value = getFirstParamValue(session, "id");
+            if (value != null && value.contains("'")) {
+                return newFixedLengthResponse(
+                        Response.Status.INTERNAL_ERROR,
+                        NanoHTTPD.MIME_HTML,
+                        "<html><body>" + text + "</body></html>");
+            }
+            return newFixedLengthResponse("Some ordinary content for " + value);
+        }
     }
 
     /**
