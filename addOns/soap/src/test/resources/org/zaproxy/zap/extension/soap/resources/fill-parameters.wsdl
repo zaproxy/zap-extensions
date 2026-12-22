@@ -45,6 +45,15 @@
         </xs:simpleType>
       </xs:attribute>
 
+      <xs:simpleType name="ColorType">
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="RED"/>
+          <xs:enumeration value="GREEN"/>
+        </xs:restriction>
+      </xs:simpleType>
+
+      <xs:attribute name="globalRefKeyWithNamedEnum" type="tns:ColorType"/>
+
       <xs:element name="Request">
         <xs:complexType>
           <xs:sequence>
@@ -197,6 +206,36 @@
             <xs:element name="attrRefGlobalFixedWrapper" minOccurs="0" maxOccurs="1">
               <xs:complexType>
                 <xs:attribute ref="tns:globalRefKeyWithFixed"/>
+              </xs:complexType>
+            </xs:element>
+
+            <xs:element name="attrRefGlobalDefaultWrapper" minOccurs="0" maxOccurs="1">
+              <xs:complexType>
+                <xs:attribute ref="tns:globalRefKeyWithDefault"/>
+              </xs:complexType>
+            </xs:element>
+
+            <xs:element name="attrRefLocalDefaultWrapper" minOccurs="0" maxOccurs="1">
+              <xs:complexType>
+                <xs:attribute ref="tns:globalRefKeyWithDefault" default="LOCAL-DEFAULT-VAL"/>
+              </xs:complexType>
+            </xs:element>
+
+            <xs:element name="attrRefNamedEnumWrapper" minOccurs="0" maxOccurs="1">
+              <xs:complexType>
+                <xs:attribute ref="tns:globalRefKeyWithNamedEnum"/>
+              </xs:complexType>
+            </xs:element>
+
+            <xs:element name="attrInlineBaseWrapper" minOccurs="0" maxOccurs="1">
+              <xs:complexType>
+                <xs:attribute name="boundedAttr">
+                  <xs:simpleType>
+                    <xs:restriction base="xs:int">
+                      <xs:minInclusive value="0"/>
+                    </xs:restriction>
+                  </xs:simpleType>
+                </xs:attribute>
               </xs:complexType>
             </xs:element>
 
