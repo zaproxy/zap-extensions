@@ -48,7 +48,6 @@ import org.parosproxy.paros.network.HttpSender;
 import org.zaproxy.addon.commonlib.CommonAlertTag;
 import org.zaproxy.zap.extension.alert.ExtensionAlert;
 import org.zaproxy.zap.users.User;
-import org.zaproxy.zap.utils.ErrorUtils;
 import org.zaproxy.zap.utils.Stats;
 
 public class GraphQlParser {
@@ -230,9 +229,7 @@ public class GraphQlParser {
             }
             generator.generateAndSend();
         } catch (Exception e) {
-            if (!ErrorUtils.handleDiskSpaceException(e)) {
-                LOGGER.error(e.getMessage(), e);
-            }
+            LOGGER.error(e.getMessage(), e);
         }
     }
 
