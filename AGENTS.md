@@ -25,7 +25,7 @@ Examples in parentheses are illustrations, not limits.
 - Prefer use of imports over fully qualified class names, unless there is a collision.
 - Avoid unnecessary intermediate variables.
 - Keep the diff minimal: no unrelated reformatting, moves, renames, or drive-by edits. Defer out-of-scope work to a follow-up and say so.
-- Reuse existing utilities and constants before writing new ones. Do not duplicate code, instead create reusable methods. Do not add overloads, constructors, or helpers that are unused or single-use.
+- Reuse existing utilities and constants, including those of other add-ons, before writing new ones, and put code in the add-on that owns the behaviour. Do not duplicate code, instead create reusable methods. Do not add overloads, constructors, or helpers that are unused or single-use.
 - Remove code, keys, and comments that your change made dead.
 - No compat shims or migrations for unreleased code.
 - Dependency versions live in `gradle/libs.versions.toml`. Keep dependencies minimal.
@@ -33,11 +33,13 @@ Examples in parentheses are illustrations, not limits.
 
 ### Java
 - Fix at the owning component, not downstream (upstream for vendored code). Fail fast; do not return success after a failure.
-- No defensive null checks for guaranteed objects, but still guard data that can legitimately be null.
+- No defensive null checks for guaranteed objects, (e.g. an extension the add-on depends on), but still guard data that can legitimately be null.
 - Release what you acquire on every exit path; pair each registration with an unregistration.
 - Shared state touched by several threads must be thread-safe (e.g. `ConcurrentHashMap.newKeySet()`). No static state, or state in the (copied) scan rule instance, for per-scan or per-plan data.
 - Public API gets `@since`; internal classes stay package-private. Do not silently drop existing behaviour; deprecate replaced public API (`@since`, `forRemoval`).
 - Do not add overloads or overrides on internal classes; change the existing signature.
+- Use Jackson for JSON unless core requires another library.
+- Never derive config keys or persisted values from translatable text.
 - Use an explicit charset when converting bytes to strings, and `Locale.ROOT` for case conversion.
 - Comments only for non-obvious deliberate choices: no narration, history, or AI-style comments. Options and Javadoc do not describe implementations or name callers.
 - Log at the right level; never log response bodies; do not log and rethrow.
@@ -51,7 +53,7 @@ Examples in parentheses are illustrations, not limits.
 - Parameterize tests that differ only in data, including by extending existing parameterized tests (`@ValueSource`, `@CsvSource`, `@EnumSource`, `@MethodSource`, whichever fits).
 - No unneeded setup, mocks, or helpers (follow the file's existing mocking style). Smallest fixture scope. No reflection, real network, or (where avoidable) sleeps.
 - Prefer real input files over mocks of library types; do not re-test third-party behaviour.
-- Put tests in the existing class for the code under test.
+- Put tests in the existing class for the code under test. Name tests `should<Outcome>On<Condition>`, and use `@Nested` classes, not comments, to separate sections.
 - Prefer `// Given` `// When` `// Then` markers, grouped logically where that reads better; favour text blocks for multi-line literals.
 - Config or option changes need a legacy-config test using hard-coded keys.
 - Behaviour that needs a live app gets an integration test (test app plus Automation Framework plan in the add-on's test add-on), or a stated reason why not.
