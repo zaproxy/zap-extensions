@@ -64,8 +64,8 @@ class DbErrorSignaturesUnitTest {
                         Dbms.HYPERSONIC),
                 Arguments.of(DERBY_LOGIN_PAGE, Dbms.DERBY),
                 // Short fragments match at the start of a token.
-                Arguments.of("at ids.sql.IDSException: failed", Dbms.IDSSERVER),
-                Arguments.of("Class.forName(\"jdbc.idbDriver\")", Dbms.INSTANTDB),
+                Arguments.of("at ids.sql.IDSException: failed", Dbms.GENERIC),
+                Arguments.of("Class.forName(\"jdbc.idbDriver\")", Dbms.GENERIC),
                 Arguments.of(
                         "java.lang.ClassNotFoundException: org.hsql.jdbcDriver", Dbms.HYPERSONIC),
                 Arguments.of("at com.ibm.db2j.core.Error", Dbms.CLOUDSCAPE),
@@ -74,6 +74,11 @@ class DbErrorSignaturesUnitTest {
                 // Strings no single engine owns resolve to the generic group.
                 Arguments.of("[Microsoft] ODBC driver does not support this", Dbms.GENERIC),
                 Arguments.of("net.sourceforge.jtds.jdbc.Driver failed", Dbms.GENERIC),
+                Arguments.of("com.informix.jdbc.IfxSqliException", Dbms.GENERIC),
+                Arguments.of("com.ingres.jdbc.IngresException", Dbms.GENERIC),
+                Arguments.of("com.pointbase.jdbc.jdbcException", Dbms.GENERIC),
+                Arguments.of("interbase.interclient.Driver", Dbms.GENERIC),
+                Arguments.of("org.enhydra.instantdb.jdbc.Driver", Dbms.GENERIC),
                 Arguments.of(
                         "[Microsoft][ODBC Microsoft Access Driver] Syntax error in string in query",
                         Dbms.GENERIC),
@@ -168,21 +173,6 @@ class DbErrorSignaturesUnitTest {
                         "Syntax error: Encountered \"<EOF>\" at line 1",
                         Dbms.DERBY,
                         EngineTechs.DERBY,
-                        Tech.MySQL),
-                Arguments.of(
-                        "com.informix.jdbc.IfxSqliException",
-                        Dbms.INFORMIX,
-                        EngineTechs.INFORMIX,
-                        Tech.MySQL),
-                Arguments.of(
-                        "com.ingres.jdbc.IngresException",
-                        Dbms.INGRES,
-                        EngineTechs.INGRES,
-                        Tech.MySQL),
-                Arguments.of(
-                        "com.pointbase.jdbc.jdbcException",
-                        Dbms.POINTBASE,
-                        EngineTechs.POINTBASE,
                         Tech.MySQL));
     }
 

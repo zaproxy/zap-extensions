@@ -106,15 +106,7 @@ public final class DbErrorSignatures {
                         "each UNION query must have the same number of columns"),
                 List.of("each UNION query must have the same number of columns")),
         SYBASE(Tech.Sybase, "Sybase", List.of("com.sybase.jdbc"), List.of()),
-        INFORMIX(EngineTechs.INFORMIX, "Informix", List.of("com.informix.jdbc"), List.of()),
         FIREBIRD(Tech.Firebird, "Firebird", List.of("org.firebirdsql.jdbc"), List.of()),
-        IDSSERVER(EngineTechs.IDS_SERVER, "IDS Server", List.of("ids.sql"), List.of()),
-        INSTANTDB(
-                EngineTechs.INSTANTDB,
-                "InstantDB",
-                List.of("org.enhydra.instantdb.jdbc", "jdbc.idb"),
-                List.of()),
-        INTERBASE(EngineTechs.INTERBASE, "Interbase", List.of("interbase.interclient"), List.of()),
         HYPERSONIC(
                 Tech.HypersonicSQL,
                 "Hypersonic SQL",
@@ -133,13 +125,11 @@ public final class DbErrorSignatures {
                 List.of("Unexpected token: .{1,255} in statement \\[")),
         SYBASE_ANY(
                 Tech.Sybase, "Sybase SQL Anywhere", List.of("sybase.jdbc.sqlanywhere"), List.of()),
-        POINTBASE(EngineTechs.POINTBASE, "Pointbase", List.of("com.pointbase.jdbc"), List.of()),
         CLOUDSCAPE(
                 EngineTechs.DERBY,
                 "Cloudscape",
                 List.of("db2j.", "COM.cloudscape", "RmiJdbc.RJDriver"),
                 List.of()),
-        INGRES(EngineTechs.INGRES, "Ingres", List.of("com.ingres.jdbc"), List.of()),
         SQLITE(
                 Tech.SQLite,
                 "SQLite",
@@ -154,7 +144,10 @@ public final class DbErrorSignatures {
                 // error, and the captured text becomes the alert evidence.
                 List.of("near \".{1,255}\": syntax error")),
         // Signatures that no single engine owns, so they carry no engine label and, like the
-        // driver-framework ones, are confirmed by a second probe before they are trusted:
+        // driver-framework ones, are confirmed by a second probe before they are trusted. The
+        // driver packages of engines with no message text of their own (Informix, IDS Server,
+        // InstantDB, Interbase, Pointbase, and Ingres) are here too, as a package name alone
+        // does not say which engine, or whether a database error, produced it:
         // "[Microsoft][ODBC" prefixes ODBC driver messages from Access, Excel and others (SQL
         // Server's own are matched above), "SQLSTATE[HY" is PDO's rendering of the general-error
         // class for any driver (it is also what a refused connection prints), and
@@ -171,7 +164,14 @@ public final class DbErrorSignatures {
                         "[ODBC Driver Manager]",
                         "ODBC driver does not support",
                         "System.Data.OleDb",
-                        "java.sql.SQLException"));
+                        "java.sql.SQLException",
+                        "com.informix.jdbc",
+                        "ids.sql",
+                        "org.enhydra.instantdb.jdbc",
+                        "jdbc.idb",
+                        "interbase.interclient",
+                        "com.pointbase.jdbc",
+                        "com.ingres.jdbc"));
 
         private final Optional<Tech> tech;
         private final List<Tech> scopeTechs;

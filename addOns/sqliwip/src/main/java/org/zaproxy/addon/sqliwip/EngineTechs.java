@@ -29,12 +29,6 @@ import org.zaproxy.zap.model.Tech;
 final class EngineTechs {
 
     static final Tech DERBY = new Tech(Tech.Db, "Apache Derby");
-    static final Tech INFORMIX = new Tech(Tech.Db, "Informix");
-    static final Tech INGRES = new Tech(Tech.Db, "Ingres");
-    static final Tech INSTANTDB = new Tech(Tech.Db, "InstantDB");
-    static final Tech INTERBASE = new Tech(Tech.Db, "Interbase");
-    static final Tech IDS_SERVER = new Tech(Tech.Db, "IDS Server");
-    static final Tech POINTBASE = new Tech(Tech.Db, "Pointbase");
 
     private EngineTechs() {}
 }
