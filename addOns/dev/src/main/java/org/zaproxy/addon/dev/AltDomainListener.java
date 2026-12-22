@@ -19,8 +19,8 @@
  */
 package org.zaproxy.addon.dev;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import org.apache.commons.httpclient.URI;
 import org.apache.commons.httpclient.URIException;
 import org.apache.logging.log4j.LogManager;
@@ -32,7 +32,7 @@ import org.zaproxy.zap.network.HttpSenderListener;
 
 public class AltDomainListener implements HttpSenderListener {
 
-    private Map<String, HttpSenderListener> domainMap = new HashMap<>();
+    private Map<String, HttpSenderListener> domainMap = new ConcurrentHashMap<>();
 
     /** The request header with the URL originally requested, as requests are redirected. */
     static final String ZAP_SSO_HEADER = "zap-dev-sso";
@@ -41,6 +41,10 @@ public class AltDomainListener implements HttpSenderListener {
 
     public void addDomainListener(String domain, HttpSenderListener listener) {
         this.domainMap.put(domain, listener);
+    }
+
+    public void removeDomainListener(String domain) {
+        this.domainMap.remove(domain);
     }
 
     @Override

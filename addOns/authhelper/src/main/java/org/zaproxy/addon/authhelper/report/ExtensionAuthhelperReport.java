@@ -380,17 +380,12 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
                                     ClientScriptBasedAuthenticationMethodType
                                             .ClientScriptBasedAuthenticationMethod;
 
-                    // Add all of the stats
-                    List<String> otherHosts = getOtherAuthHosts(authMethod, hostname);
-                    otherHosts.forEach(host -> addSiteStats(ard, inMemoryStats, host));
-
-                    inMemoryStats.getStats("").forEach((k, v) -> ard.addStatsItem(k, "global", v));
-                    addSiteStats(ard, inMemoryStats, hostname);
-
                     /*
                      * The AUTH_SUCCESS_STATS / AUTH_FAILURE_STATS stats can get raised on another domain.
                      * Any successes are good, as long as there are not more failures.
                      */
+                    List<String> otherHosts =
+                            new ArrayList<>(getOtherAuthHosts(authMethod, hostname));
                     List<String> authHosts = new ArrayList<>();
                     authHosts.add(hostname);
                     authHosts.addAll(otherHosts);
@@ -399,6 +394,31 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
                                     inMemoryStats,
                                     authHosts,
                                     AuthenticationHelper.AUTH_SUCCESS_STATS);
+                    if (successStat == null) {
+                        /*
+                         * The login can be on unknown domains, e.g. done through a script.
+                         * The stats are not per context, so this might include the logins of other
+                         * contexts, which is preferable to not finding the successful logins.
+                         */
+                        List<String> successHosts =
+                                getHostsWithStat(
+                                        inMemoryStats,
+                                        authHosts,
+                                        AuthenticationHelper.AUTH_SUCCESS_STATS);
+                        otherHosts.addAll(successHosts);
+                        authHosts.addAll(successHosts);
+                        successStat =
+                                sumStat(
+                                        inMemoryStats,
+                                        authHosts,
+                                        AuthenticationHelper.AUTH_SUCCESS_STATS);
+                    }
+
+                    // Add all of the stats
+                    otherHosts.forEach(host -> addSiteStats(ard, inMemoryStats, host));
+                    inMemoryStats.getStats("").forEach((k, v) -> ard.addStatsItem(k, "global", v));
+                    addSiteStats(ard, inMemoryStats, hostname);
+
                     Long failureStat =
                             sumStat(
                                     inMemoryStats,
@@ -593,6 +613,15 @@ public class ExtensionAuthhelperReport extends ExtensionAdaptor {
                 hosts.add(getHost(oauth2.getTokenEndpoint()));
             }
             return hosts.stream().filter(h -> !h.equals(hostname)).distinct().toList();
+        }
+
+        /** Gets the hosts, other than the excluded ones, that have the given stat. */
+        static List<String> getHostsWithStat(
+                InMemoryStats inMemoryStats, List<String> excludedHosts, String stat) {
+            return inMemoryStats.getSites().stream()
+                    .filter(site -> !excludedHosts.contains(site))
+                    .filter(site -> inMemoryStats.getStat(site, stat) != null)
+                    .toList();
         }
 
         /** Sums the stat over the given hosts, or returns {@code null} if none have it. */

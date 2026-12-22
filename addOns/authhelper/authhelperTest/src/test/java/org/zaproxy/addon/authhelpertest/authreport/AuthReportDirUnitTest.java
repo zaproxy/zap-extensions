@@ -55,6 +55,40 @@ class AuthReportDirUnitTest {
     }
 
     @Test
+    void shouldLoginOnLoginDomainWithValidCredentials() throws Exception {
+        // Given
+        HttpMessage msg = createLoginMessage(AuthReportDir.LOGIN_DOMAIN + "/login", "password123");
+        // When
+        dir.handleLoginDomainRequest(msg);
+        // Then
+        assertThat(msg.getResponseHeader().getStatusCode(), is(200));
+        JSONObject response = JSONObject.fromObject(msg.getResponseBody().toString());
+        assertThat(response.getString("result"), is("OK"));
+        assertThat(dir.getUser(response.getString("accesstoken")), is("test@test.com"));
+    }
+
+    @Test
+    void shouldNotRespondOnLoginDomainToOtherPages() throws Exception {
+        // Given
+        HttpMessage msg = createLoginMessage(AuthReportDir.LOGIN_DOMAIN + "/data", "password123");
+        // When
+        dir.handleLoginDomainRequest(msg);
+        // Then
+        assertThat(msg.getResponseHeader().isEmpty(), is(true));
+    }
+
+    @Test
+    void shouldNotRespondOnLoginDomainToGet() throws Exception {
+        // Given
+        HttpMessage msg =
+                createMessage(HttpRequestHeader.GET, AuthReportDir.LOGIN_DOMAIN + "/login");
+        // When
+        dir.handleLoginDomainRequest(msg);
+        // Then
+        assertThat(msg.getResponseHeader().isEmpty(), is(true));
+    }
+
+    @Test
     void shouldFailLoginWithInvalidCredentials() throws Exception {
         // Given / When
         JSONObject response = login("not-the-right-password");
@@ -112,10 +146,10 @@ class AuthReportDirUnitTest {
     @Test
     void shouldRespondFromSlowPageAfterDelay() throws Exception {
         // Given
-        HttpMessage allowed = createMessage(HttpRequestHeader.GET, "slow?delay=50");
+        HttpMessage allowed = createMessage(HttpRequestHeader.GET, BASE_URL + "slow?delay=50");
         allowed.getRequestHeader()
                 .setHeader(HttpHeader.AUTHORIZATION, "Bearer " + AuthReportDir.STATIC_TOKEN);
-        HttpMessage denied = createMessage(HttpRequestHeader.GET, "slow?delay=0");
+        HttpMessage denied = createMessage(HttpRequestHeader.GET, BASE_URL + "slow?delay=0");
         long start = System.currentTimeMillis();
         // When
         handle("slow", allowed);
@@ -132,20 +166,26 @@ class AuthReportDirUnitTest {
     }
 
     private JSONObject login(String password) throws HttpMalformedHeaderException {
-        HttpMessage msg = createMessage(HttpRequestHeader.POST, "login");
+        HttpMessage msg = createLoginMessage(BASE_URL + "login", password);
+        handle("login", msg);
+        assertThat(msg.getResponseHeader().getStatusCode(), is(200));
+        return JSONObject.fromObject(msg.getResponseBody().toString());
+    }
+
+    private static HttpMessage createLoginMessage(String url, String password)
+            throws HttpMalformedHeaderException {
+        HttpMessage msg = createMessage(HttpRequestHeader.POST, url);
         msg.getRequestHeader().setHeader(HttpHeader.CONTENT_TYPE, "application/json");
         msg.setRequestBody(
                 new JSONObject()
                         .element("user", "test@test.com")
                         .element("password", password)
                         .toString());
-        handle("login", msg);
-        assertThat(msg.getResponseHeader().getStatusCode(), is(200));
-        return JSONObject.fromObject(msg.getResponseBody().toString());
+        return msg;
     }
 
     private HttpMessage get(String page, String authorization) throws Exception {
-        HttpMessage msg = createMessage(HttpRequestHeader.GET, page);
+        HttpMessage msg = createMessage(HttpRequestHeader.GET, BASE_URL + page);
         if (authorization != null) {
             msg.getRequestHeader().setHeader(HttpHeader.AUTHORIZATION, authorization);
         }
@@ -157,10 +197,9 @@ class AuthReportDirUnitTest {
         dir.getPage(page).handleMessage(mock(HttpMessageHandlerContext.class), msg);
     }
 
-    private static HttpMessage createMessage(String method, String page)
+    private static HttpMessage createMessage(String method, String url)
             throws HttpMalformedHeaderException {
-        return new HttpMessage(
-                new HttpRequestHeader(method + " " + BASE_URL + page + " HTTP/1.1\r\n\r\n"));
+        return new HttpMessage(new HttpRequestHeader(method + " " + url + " HTTP/1.1\r\n\r\n"));
     }
 
     private static void assertOk(HttpMessage msg) {

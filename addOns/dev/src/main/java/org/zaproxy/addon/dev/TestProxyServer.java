@@ -390,6 +390,10 @@ public class TestProxyServer {
         this.extension.addDomainListener(domain, listener);
     }
 
+    public void removeDomainListener(String domain) {
+        this.extension.removeDomainListener(domain);
+    }
+
     /**
      * Adds a handler for a fake domain. Requests to the domain are redirected to this server, which
      * passes them to the handler, so the responses are real responses from the server.
@@ -408,6 +412,17 @@ public class TestProxyServer {
                         // Nothing to do, the response is from the handler.
                     }
                 });
+    }
+
+    /**
+     * Removes the handler of a fake domain, previously added with {@link #addDomainHandler(String,
+     * DomainHandler)}. Requests to the domain are no longer redirected to this server.
+     *
+     * @param domain the domain, with the scheme, for example {@code https://api.oauth2.zap}.
+     */
+    public void removeDomainHandler(String domain) {
+        domainHandlers.remove(domain);
+        removeDomainListener(domain);
     }
 
     /**
