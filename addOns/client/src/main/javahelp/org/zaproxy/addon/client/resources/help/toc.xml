@@ -9,6 +9,7 @@
 			<tocitem text="Client Side Integration" image="client-icon" target="addon.client">
 				<tocitem text="Automation" target="addon.client.auto"/>
 				<tocitem text="Recording" target="addon.client.record"/>
+				<tocitem text="Recording Troubleshooting" target="addon.client.record.troubleshooting"/>
 				<tocitem text="Spider" target="addon.client.spider"/>
 				<tocitem text="Spider API" target="addon.client.spider.api"/>
 				<tocitem text="Spider Options" target="addon.client.spider.options"/>
