@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Maintenance changes.
 - Formatted JavaScript files for consistency.
 
+### Fixed
+- A bug which could cause the dialog to open with the input text area hidden/collapsed.
+
 ## [1.9.0] - 2026-03-02
 
 ### Changed
