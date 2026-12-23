@@ -21,11 +21,34 @@ package org.zaproxy.addon.sqliwip;
 
 import java.util.regex.Pattern;
 import org.parosproxy.paros.network.HttpMessage;
+import org.zaproxy.addon.sqliwip.ParameterContext.ValueShape;
 
 /** Analyzes baseline response to infer parameter context (numeric, string, etc.). */
 public class SqliContextAnalyzer {
 
     private static final Pattern NUMERIC_VALUE = Pattern.compile("^\\d+$");
+    private static final Pattern DATE_VALUE = Pattern.compile("^\\d{4}-\\d{1,2}-\\d{1,2}$");
+
+    /**
+     * The benign control value for a parameter: one a working page accepts, whether the query
+     * quotes the value or not. A number gets a leading zero ({@code 01}), which keeps its value and
+     * cannot overflow the way an appended digit can, and a date keeps its shape with the day
+     * changed, so neither is a type error in a quoted or an unquoted comparison. Anything else gets
+     * {@link ScanContext#CONTROL_SUFFIX}.
+     */
+    public static String controlValue(String originalValue, ValueShape shape) {
+        return switch (shape) {
+            case NUMERIC -> "0" + originalValue;
+            case DATE -> withDayOne(originalValue);
+            case TEXT -> originalValue + ScanContext.CONTROL_SUFFIX;
+        };
+    }
+
+    /** The date with its day set to the first of the month, in the same one or two digits. */
+    private static String withDayOne(String date) {
+        int dayStart = date.lastIndexOf('-') + 1;
+        return date.substring(0, dayStart) + (date.length() - dayStart == 2 ? "01" : "1");
+    }
 
     /**
      * Analyzes the baseline response to detect parameter context hints.
@@ -37,6 +60,14 @@ public class SqliContextAnalyzer {
     public static ParameterContext analyze(String originalValue, HttpMessage baselineMsg) {
         boolean isNumericContext = NUMERIC_VALUE.matcher(originalValue).matches();
         boolean isStringLiteralContext = !isNumericContext;
-        return new ParameterContext(isNumericContext, isStringLiteralContext);
+        ValueShape shape;
+        if (isNumericContext) {
+            shape = ValueShape.NUMERIC;
+        } else if (DATE_VALUE.matcher(originalValue).matches()) {
+            shape = ValueShape.DATE;
+        } else {
+            shape = ValueShape.TEXT;
+        }
+        return new ParameterContext(isNumericContext, isStringLiteralContext, shape);
     }
 }

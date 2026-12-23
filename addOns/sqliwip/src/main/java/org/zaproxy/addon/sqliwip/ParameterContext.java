@@ -24,5 +24,18 @@ package org.zaproxy.addon.sqliwip;
  *
  * @param isNumericContext whether the parameter's value looks numeric
  * @param isStringLiteralContext whether the parameter's value is likely a quoted string literal
+ * @param valueShape what the original value looks like, independent of how the query quotes it
  */
-public record ParameterContext(boolean isNumericContext, boolean isStringLiteralContext) {}
+public record ParameterContext(
+        boolean isNumericContext, boolean isStringLiteralContext, ValueShape valueShape) {
+
+    /** What a parameter's original value looks like. */
+    public enum ValueShape {
+        /** Digits only, typically compared unquoted. */
+        NUMERIC,
+        /** An ISO-style date, which applications both quote and leave unquoted. */
+        DATE,
+        /** Anything else. */
+        TEXT
+    }
+}

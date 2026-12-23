@@ -38,9 +38,10 @@ import org.zaproxy.zap.model.TechSet;
 public interface ScanContext {
 
     /**
-     * Suffix appended to the original value to build the benign control value, sent once per
-     * parameter before any technique runs. No SQL metacharacters, so a page that errors on it is
-     * erroring on anything, which is what makes it a control rather than a payload.
+     * Suffix appended to a text value to build the benign control value, sent once per parameter
+     * before any technique runs. A page that errors on it is erroring on anything, which is what
+     * makes it a control rather than a payload. See {@link SqliContextAnalyzer#controlValue} for
+     * the other value shapes.
      */
     String CONTROL_SUFFIX = "_safe_control";
 

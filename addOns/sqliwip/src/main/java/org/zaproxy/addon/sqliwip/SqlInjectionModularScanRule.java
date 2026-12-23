@@ -37,6 +37,7 @@ import org.parosproxy.paros.core.scanner.Plugin.AttackStrength;
 import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.addon.commonlib.CommonAlertTag;
 import org.zaproxy.addon.commonlib.PolicyTag;
+import org.zaproxy.addon.sqliwip.strategies.ErrorBasedDetectionStrategy;
 import org.zaproxy.zap.model.Tech;
 import org.zaproxy.zap.model.TechSet;
 
@@ -47,8 +48,8 @@ import org.zaproxy.zap.model.TechSet;
  * <p>Temporary plugin id -- for local iteration only, not a real coordinated ZAP plugin id. Must
  * not be treated as final if this is ever proposed upstream.
  *
- * <p>Foundation step: the detection-strategy list is deliberately empty here. Each technique is
- * ported in its own follow-up change, one at a time, with its own tests.
+ * <p>The detection techniques are added one at a time, each with its own tests. So far: error-based
+ * ({@link ErrorBasedDetectionStrategy}).
  */
 public class SqlInjectionModularScanRule extends AbstractAppParamPlugin {
 
@@ -83,14 +84,15 @@ public class SqlInjectionModularScanRule extends AbstractAppParamPlugin {
         ALERT_TAGS = Collections.unmodifiableMap(alertTags);
     }
 
-    /**
-     * One entry per detection technique. {@link #scan} stops at the first strategy that raises an
-     * alert.
-     */
-    private final List<DetectionStrategy> strategies = List.of();
+    /** The detection techniques, tried in order; {@link #scan} stops at the first alert. */
+    private final List<DetectionStrategy> strategies = List.of(new ErrorBasedDetectionStrategy());
 
-    /** Per-technique request budgets, indexed by attack strength (LOW, MEDIUM, HIGH, INSANE). */
-    private static final Map<String, int[]> TECHNIQUE_BUDGETS = Map.of();
+    /**
+     * Per-technique request budgets, indexed by attack strength (LOW, MEDIUM, HIGH, INSANE). The
+     * baseline and the control are fetched once per parameter and are not charged to any technique.
+     */
+    private static final Map<String, int[]> TECHNIQUE_BUDGETS =
+            Map.of(ErrorBasedDetectionStrategy.TECHNIQUE, new int[] {4, 8, 16, 50});
 
     @Override
     public int getId() {
@@ -168,6 +170,7 @@ public class SqlInjectionModularScanRule extends AbstractAppParamPlugin {
                 return;
             }
 
+            context.setCurrentTechnique(strategy.technique());
             try {
                 if (strategy.detect(context)) {
                     return;
@@ -259,7 +262,10 @@ public class SqlInjectionModularScanRule extends AbstractAppParamPlugin {
             parameterContext = SqliContextAnalyzer.analyze(originalValue, cachedBaseline);
 
             cachedControl = getNewMsg();
-            setParameter(cachedControl, paramName, originalValue + CONTROL_SUFFIX);
+            setParameter(
+                    cachedControl,
+                    paramName,
+                    SqliContextAnalyzer.controlValue(originalValue, parameterContext.valueShape()));
             SqlInjectionModularScanRule.this.sendAndReceive(cachedControl);
         }
 
