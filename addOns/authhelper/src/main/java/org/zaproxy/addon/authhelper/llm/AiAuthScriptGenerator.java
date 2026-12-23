@@ -21,11 +21,15 @@ package org.zaproxy.addon.authhelper.llm;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ResponseFormat;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.TokenUsage;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -38,6 +42,8 @@ import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.Select;
 import org.parosproxy.paros.Constant;
+import org.zaproxy.addon.authhelper.AuthenticationDiagnostics;
+import org.zaproxy.addon.authhelper.internal.InitiatorHistoryType;
 import org.zaproxy.addon.authhelper.llm.AiAssistedAuthenticationMethodType.AiAssistedAuthenticationMethod;
 import org.zaproxy.addon.llm.services.LlmCommunicationService;
 import org.zaproxy.addon.llm.ui.LlmChatTabPanel;
@@ -196,16 +202,32 @@ public class AiAuthScriptGenerator {
     private final LlmCommunicationService llm;
     private final ObjectMapper mapper;
     private final LlmChatTabPanel chatTab;
+    private final AuthenticationDiagnostics diags;
+    private final LlmExchangeCapture capture;
     private final List<AiAuthActionResult> successfulActions = new ArrayList<>();
 
+    /**
+     * Constructs an {@code AiAuthScriptGenerator}.
+     *
+     * @param config the AI Assisted Authentication method.
+     * @param llm the LLM to use.
+     * @param chatTab the chat tab to report to, might be {@code null}.
+     * @param diags the diagnostics.
+     * @param capture the capture of the requests sent to the LLM, which must be a listener of the
+     *     given LLM, to record them in the diagnostics.
+     */
     public AiAuthScriptGenerator(
             AiAssistedAuthenticationMethod config,
             LlmCommunicationService llm,
-            LlmChatTabPanel chatTab) {
+            LlmChatTabPanel chatTab,
+            AuthenticationDiagnostics diags,
+            LlmExchangeCapture capture) {
         this.config = config;
         this.llm = llm;
         this.mapper = new ObjectMapper();
         this.chatTab = chatTab;
+        this.diags = diags;
+        this.capture = capture;
     }
 
     /**
@@ -225,13 +247,14 @@ public class AiAuthScriptGenerator {
         waitSeconds(config.getLoginPageWait());
 
         List<AiAuthActionResult> previousActions = new ArrayList<>();
+        CredentialMask mask = new CredentialMask(username, password);
 
         for (int step = 1; step <= MAX_TURNS; step++) {
-            List<AiAuthInputElement> elements =
-                    maskCredentialValues(extractPageElements(wd), username, password);
-            String currentUrl = wd.getCurrentUrl();
-            String pageTitle = wd.getTitle();
-            String visibleText = extractVisibleText(wd);
+            List<AiAuthInputElement> elements = maskCredentialValues(extractPageElements(wd), mask);
+            // The page might show the credentials, which must never be sent to the LLM.
+            String currentUrl = mask.mask(wd.getCurrentUrl());
+            String pageTitle = mask.mask(wd.getTitle());
+            String visibleText = mask.mask(extractVisibleText(wd));
             LOGGER.debug("Turn {}: url={}, elements={}", step, currentUrl, elements.size());
 
             logTurnContext(step, currentUrl, pageTitle, elements, visibleText);
@@ -246,11 +269,12 @@ public class AiAuthScriptGenerator {
                             Map.of(
                                     "username", AiAuthTurnPayload.USERNAME_PLACEHOLDER,
                                     "password", AiAuthTurnPayload.PASSWORD_PLACEHOLDER),
-                            config.getHint(),
+                            mask.mask(config.getHint()),
                             visibleText);
 
             AiAuthResponse response = askLlm(payload);
             if (response == null) {
+                diags.recordErrorStep(wd);
                 AiAuthResult failure =
                         AiAuthResult.failure(
                                 Constant.messages.getString(
@@ -265,6 +289,11 @@ public class AiAuthScriptGenerator {
                     response.state(),
                     response.reasoning());
             logLlmResponse(response);
+            recordStep(
+                    wd,
+                    Constant.messages.getString(
+                            "authhelper.auth.method.diags.steps.ai.turn", step, response.state()),
+                    null);
 
             if (response.isTerminal()) {
                 boolean success = response.state() == AiAuthState.SUCCESS;
@@ -282,9 +311,11 @@ public class AiAuthScriptGenerator {
             }
 
             previousActions = new ArrayList<>();
+            int actionNumber = 1;
             for (AiAuthAction action :
                     response.actions() != null ? response.actions() : List.<AiAuthAction>of()) {
-                AiAuthActionResult result = executeAction(wd, action, username, password);
+                ActionExecution execution = performAction(wd, action, username, password);
+                AiAuthActionResult result = execution.result();
                 LOGGER.debug(
                         "Action {}: selector={}, success={}",
                         action.type(),
@@ -294,6 +325,10 @@ public class AiAuthScriptGenerator {
                     successfulActions.add(result);
                 }
                 previousActions.add(result);
+                recordStep(
+                        wd,
+                        actionStepDescription(step, actionNumber++, result),
+                        execution.element());
             }
 
             waitMillis(PAGE_SETTLE_MS);
@@ -305,6 +340,18 @@ public class AiAuthScriptGenerator {
                                 "authhelper.auth.method.ai.chat.max.turns", MAX_TURNS));
         logFinalResult(maxTurns);
         return maxTurns;
+    }
+
+    /**
+     * Records the given step in the diagnostics. Never fails, as the diagnostics must not affect
+     * the authentication, for example, if the browser can not be accessed while an alert is shown.
+     */
+    private void recordStep(WebDriver wd, String description, WebElement element) {
+        try {
+            diags.recordStep(wd, description, element);
+        } catch (Exception e) {
+            LOGGER.warn("Failed to record the diagnostics step: {}", e.getMessage());
+        }
     }
 
     /** Returns all successfully-executed actions, in order, for Zest script generation. */
@@ -337,55 +384,52 @@ public class AiAuthScriptGenerator {
     }
 
     /**
-     * Replaces any real credential value found in extracted page elements with its placeholder
-     * token, so a value typed via {@code SEND_KEYS} is never read back off the DOM and sent to the
-     * LLM on a later turn. Leaves genuinely empty fields untouched, so the LLM can still tell that
-     * they haven't been filled in yet.
+     * Replaces any real credential found in extracted page elements with its placeholder token
+     * (with the given mask), so a value typed via {@code SEND_KEYS}, or a credential shown in the
+     * page, is never read back off the DOM and sent to the LLM. Leaves genuinely empty fields
+     * untouched, so the LLM can still tell that they haven't been filled in yet.
      */
-    List<AiAuthInputElement> maskCredentialValues(
-            List<AiAuthInputElement> elements, String username, String password) {
-        return elements.stream().map(e -> maskCredentialValue(e, username, password)).toList();
+    static List<AiAuthInputElement> maskCredentialValues(
+            List<AiAuthInputElement> elements, CredentialMask mask) {
+        return elements.stream().map(e -> maskElement(e, mask)).toList();
     }
 
-    private AiAuthInputElement maskCredentialValue(
-            AiAuthInputElement element, String username, String password) {
+    /**
+     * Masks the credentials in the texts of the given element that are shown to the LLM (the label,
+     * the placeholder, the value, and the options), the whole value of a password field. The
+     * attributes used to build the selectors (for example, the ID and the name) are kept as they
+     * are, so that the selectors still match.
+     */
+    private static AiAuthInputElement maskElement(AiAuthInputElement element, CredentialMask mask) {
         String value = element.value();
-        if (value == null || value.isEmpty()) {
-            return element;
-        }
-        if ("password".equals(element.type()) || value.equals(password)) {
-            return withValue(element, AiAuthTurnPayload.PASSWORD_PLACEHOLDER);
-        }
-        if (value.equals(username)) {
-            return withValue(element, AiAuthTurnPayload.USERNAME_PLACEHOLDER);
-        }
-        return element;
-    }
-
-    private static AiAuthInputElement withValue(AiAuthInputElement element, String value) {
         return new AiAuthInputElement(
                 element.tag(),
                 element.type(),
                 element.id(),
                 element.name(),
-                element.label(),
-                element.placeholder(),
-                value,
-                element.options(),
+                mask.mask(element.label()),
+                mask.mask(element.placeholder()),
+                value != null && !value.isEmpty() && "password".equals(element.type())
+                        ? AiAuthTurnPayload.PASSWORD_PLACEHOLDER
+                        : mask.mask(value),
+                element.options() != null
+                        ? element.options().stream().map(mask::mask).toList()
+                        : null,
                 element.visible());
     }
 
     // ─── LLM turn ─────────────────────────────────────────────────────────────
 
     AiAuthResponse askLlm(AiAuthTurnPayload payload) {
+        Instant start = Instant.now();
+        ChatRequest request = null;
         ChatResponse response;
         try {
-            String payloadJson = mapper.writeValueAsString(payload);
-            ChatRequest request =
+            request =
                     ChatRequest.builder()
                             .messages(
                                     SystemMessage.from(SYSTEM_PROMPT),
-                                    UserMessage.from(payloadJson))
+                                    UserMessage.from(mapper.writeValueAsString(payload)))
                             .responseFormat(ResponseFormat.JSON)
                             .build();
             response = llm.chat(request);
@@ -394,6 +438,7 @@ public class AiAuthScriptGenerator {
             reportLlmError(
                     Constant.messages.getString(
                             "authhelper.auth.method.ai.chat.error.call.failed", e.getMessage()));
+            recordLlmExchange(payload.step(), request, null, null, null, e, start);
             return null;
         }
 
@@ -401,15 +446,75 @@ public class AiAuthScriptGenerator {
             chatTab.addTokenUsage(response.tokenUsage());
         }
 
+        AiAuthResponse parsed;
         try {
-            return LlmCommunicationService.mapResponse(response, AiAuthResponse.class);
+            parsed = LlmCommunicationService.mapResponse(response, AiAuthResponse.class);
         } catch (Exception e) {
-            String rawResponse = response.aiMessage() != null ? response.aiMessage().text() : null;
+            String rawResponse = getReply(response);
             LOGGER.error("Failed to parse LLM response: {}", rawResponse, e);
             reportLlmError(
                     Constant.messages.getString(
                             "authhelper.auth.method.ai.chat.error.unparseable", rawResponse));
+            recordLlmExchange(payload.step(), request, response, null, e.getMessage(), null, start);
             return null;
+        }
+        recordLlmExchange(
+                payload.step(),
+                request,
+                response,
+                parsed != null ? parsed.state() : null,
+                null,
+                null,
+                start);
+        return parsed;
+    }
+
+    private static String getReply(ChatResponse response) {
+        return response.aiMessage() != null ? response.aiMessage().text() : null;
+    }
+
+    /**
+     * Records the exchange in the diagnostics, with the messages exactly as sent (including the
+     * ones of the chat memory), if captured, otherwise the messages of the given request. Never
+     * fails, as the diagnostics must not affect the authentication.
+     */
+    private void recordLlmExchange(
+            int turn,
+            ChatRequest request,
+            ChatResponse response,
+            AiAuthState state,
+            String parseError,
+            Exception callError,
+            Instant start) {
+        // Always taken, so that it is not used for a later exchange.
+        ChatRequest sent = capture.takeLastRequest();
+        if (!diags.isRecordingMessages()) {
+            return;
+        }
+        try {
+            List<ChatMessage> messages =
+                    sent != null
+                            ? sent.messages()
+                            : request != null ? request.messages() : List.of();
+            TokenUsage tokenUsage = response != null ? response.tokenUsage() : null;
+            diags.recordMessage(
+                    LlmExchangeMessage.create(
+                            new LlmExchangeData(
+                                    turn,
+                                    capture.getProviderUrl(),
+                                    response != null ? response.modelName() : null,
+                                    messages,
+                                    response != null ? getReply(response) : null,
+                                    state != null ? state.name() : null,
+                                    parseError,
+                                    callError != null ? callError.toString() : null,
+                                    tokenUsage != null ? tokenUsage.inputTokenCount() : null,
+                                    tokenUsage != null ? tokenUsage.outputTokenCount() : null,
+                                    start,
+                                    Duration.between(start, Instant.now()))),
+                    InitiatorHistoryType.LLM_EXCHANGE_INITIATOR);
+        } catch (Exception e) {
+            LOGGER.warn("Failed to record the LLM exchange in the diagnostics:", e);
         }
     }
 
@@ -421,43 +526,59 @@ public class AiAuthScriptGenerator {
 
     // ─── Action execution ─────────────────────────────────────────────────────
 
-    AiAuthActionResult executeAction(
+    /** The result of an action, paired with the element it was performed on, if any. */
+    record ActionExecution(AiAuthActionResult result, WebElement element) {}
+
+    ActionExecution performAction(
             WebDriver wd, AiAuthAction action, String username, String password) {
         AiAuthActionType type = action.type();
 
         if (type == AiAuthActionType.WAIT) {
-            try {
-                int seconds = Integer.parseInt(action.value());
-                if (seconds < 0 || seconds > MAX_WAIT_SECONDS) {
-                    return AiAuthActionResult.failed(
-                            type,
-                            "WAIT value out of range [0, "
-                                    + MAX_WAIT_SECONDS
-                                    + "]: "
-                                    + action.value());
-                }
-                waitSeconds(seconds);
-                return AiAuthActionResult.ok(type, "wait", action.value());
-            } catch (Exception e) {
-                return AiAuthActionResult.failed(type, "Invalid WAIT value: " + action.value());
-            }
+            return new ActionExecution(executeWait(action), null);
         }
 
         SelectorMatch match = resolveSelector(wd, action.selectors());
         if (match == null) {
-            return AiAuthActionResult.failed(
-                    type, "No element matched selectors: " + action.selectors());
+            return new ActionExecution(
+                    AiAuthActionResult.failed(
+                            type, "No element matched selectors: " + action.selectors()),
+                    null);
         }
         WebElement element = match.element();
-        String usedSelector = match.selector();
+        return new ActionExecution(
+                executeOnElement(element, match.selector(), action, username, password), element);
+    }
 
+    private AiAuthActionResult executeWait(AiAuthAction action) {
+        AiAuthActionType type = action.type();
+        try {
+            int seconds = Integer.parseInt(action.value());
+            if (seconds < 0 || seconds > MAX_WAIT_SECONDS) {
+                return AiAuthActionResult.failed(
+                        type,
+                        "WAIT value out of range [0, " + MAX_WAIT_SECONDS + "]: " + action.value());
+            }
+            waitSeconds(seconds);
+            return AiAuthActionResult.ok(type, "wait", action.value());
+        } catch (Exception e) {
+            return AiAuthActionResult.failed(type, "Invalid WAIT value: " + action.value());
+        }
+    }
+
+    private AiAuthActionResult executeOnElement(
+            WebElement element,
+            String usedSelector,
+            AiAuthAction action,
+            String username,
+            String password) {
+        AiAuthActionType type = action.type();
         return switch (type) {
             case CLICK -> {
                 try {
                     element.click();
                     yield AiAuthActionResult.ok(type, usedSelector, null);
                 } catch (Exception e) {
-                    yield AiAuthActionResult.failed(type, e.getMessage());
+                    yield AiAuthActionResult.failed(type, describeError(e, username, password));
                 }
             }
             case SEND_KEYS -> {
@@ -467,15 +588,18 @@ public class AiAuthScriptGenerator {
                     element.sendKeys(value);
                     yield AiAuthActionResult.ok(type, usedSelector, action.value());
                 } catch (Exception e) {
-                    yield AiAuthActionResult.failed(type, e.getMessage());
+                    yield AiAuthActionResult.failed(type, describeError(e, username, password));
                 }
             }
             case SELECT -> {
                 try {
-                    new Select(element).selectByVisibleText(action.value());
+                    // The option might be a credential, which the LLM sees as its placeholder.
+                    new Select(element)
+                            .selectByVisibleText(
+                                    substituteCredentials(action.value(), username, password));
                     yield AiAuthActionResult.ok(type, usedSelector, action.value());
                 } catch (Exception e) {
-                    yield AiAuthActionResult.failed(type, e.getMessage());
+                    yield AiAuthActionResult.failed(type, describeError(e, username, password));
                 }
             }
             default -> AiAuthActionResult.failed(type, "Unhandled action type: " + type);
@@ -483,6 +607,37 @@ public class AiAuthScriptGenerator {
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
+
+    /**
+     * Describes the given error of an action, to tell the LLM and to record in the diagnostics: the
+     * first line of its message (Selenium adds lines with details of the session and the driver),
+     * with the credentials masked, as the message might include them.
+     */
+    static String describeError(Exception e, String username, String password) {
+        String message = e.getMessage();
+        if (message == null || message.isBlank()) {
+            return e.getClass().getSimpleName();
+        }
+        return new CredentialMask(username, password)
+                .mask(message.strip().lines().findFirst().orElseThrow());
+    }
+
+    /** Returns the description of the diagnostic step recorded after the given action. */
+    static String actionStepDescription(int turn, int actionNumber, AiAuthActionResult result) {
+        return result.success()
+                ? Constant.messages.getString(
+                        "authhelper.auth.method.diags.steps.ai.action",
+                        turn,
+                        actionNumber,
+                        result.type(),
+                        result.usedSelector())
+                : Constant.messages.getString(
+                        "authhelper.auth.method.diags.steps.ai.action.failed",
+                        turn,
+                        actionNumber,
+                        result.type(),
+                        result.error());
+    }
 
     /** A selector that matched an element, paired with the element it matched. */
     private record SelectorMatch(String selector, WebElement element) {}

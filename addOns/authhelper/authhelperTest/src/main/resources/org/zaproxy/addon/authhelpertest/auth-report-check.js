@@ -26,11 +26,20 @@
 //                       is whether the request has the Authorization header, both optional.
 //   checkScript       - a string which the script of the diagnostics must contain.
 //   checkScreenshots  - "true" if a step of the diagnostics must have a screenshot.
-// The diagnostics checked are the last ones of the plan's context.
+//   checkAiAuth       - "true" or "false", whether the AI Assisted Authentication must succeed, checking its stats
+//                       and diagnostics: the turn and action steps, with screenshots and no errors, and one LLM
+//                       message per turn, the last turn being SUCCESS or FAILURE, and the generated script only
+//                       when successful. When it fails, each failed AI login must be a stats.auth.failure.
+//   checkAiSecret     - a text (e.g. the password) which must never be in the LLM messages, required with checkAiAuth.
+//   checkAiScript     - a string which the generated script must contain, when the AI auth succeeds.
+//   checkAiAuthRequest - a request line prefix, the authentication message of the generated script's diagnostics.
+//   checkAiVerifRequest - a request line prefix, the verified message of the generated script's diagnostics.
+// The diagnostics checked are the last ones of the plan's context, except for checkAiAuth.
 var Files = Java.type("java.nio.file.Files");
 var File = Java.type("java.io.File");
 // A checkMessages entry, and the description of a message.
-var MESSAGE_ENTRY = /^(\S+ \S+=\d+)([+-]auth)?(?:@(\d+))?$/;
+// The initiator is negative if not known.
+var MESSAGE_ENTRY = /^(\S+ \S+=\d+)([+-]auth)?(?:@(-?\d+))?$/;
 
 var plan = null;
 control
@@ -401,6 +410,250 @@ function checkMessages(messages) {
     );
   }
 }
+
+// AI Assisted Authentication
+var LLM_EXCHANGE_INITIATOR = 1000;
+
+function getStat(key) {
+  var found = (report.statistics || []).filter(function (s) {
+    return s.key === key;
+  })[0];
+  return found ? found.value : 0;
+}
+
+function getHeader(headers, name) {
+  var prefix = name.toLowerCase() + ":";
+  var line = headers.split(/\r?\n/).filter(function (l) {
+    return l.toLowerCase().indexOf(prefix) === 0;
+  })[0];
+  return line !== undefined ? line.substring(prefix.length).trim() : null;
+}
+
+function getDiagnostics(authMethod) {
+  return (report.diagnostics || []).filter(function (d) {
+    return d.context === contextName && d.authenticationMethod === authMethod;
+  })[0];
+}
+
+function checkAiAuth() {
+  var expected = getVar("checkAiAuth");
+  if (expected === "") {
+    return;
+  }
+  var expectSuccess = expected === "true";
+  var secret = getVar("checkAiSecret");
+  if (secret === "") {
+    errors.push("No checkAiSecret var, required with checkAiAuth");
+  }
+
+  // A failed login is retried, so it can fail more than once.
+  var succeeded = getStat("stats.auth.ai.succeeded");
+  var failed = getStat("stats.auth.ai.failed");
+  if (
+    expectSuccess
+      ? succeeded !== 1 || failed !== 0
+      : succeeded !== 0 || failed < 1
+  ) {
+    errors.push(
+      "AI auth succeeded=" +
+        succeeded +
+        " failed=" +
+        failed +
+        ", expected " +
+        (expectSuccess
+          ? "1 success and no failures"
+          : "failures and no successes"),
+    );
+  }
+  // The report only gives failure reasons for Browser and Client Script Based Authentication.
+  if (!expectSuccess && getStat("stats.auth.failure") !== failed) {
+    errors.push(
+      "Expected a stats.auth.failure for each failed AI login, got " +
+        getStat("stats.auth.failure"),
+    );
+  }
+
+  var diag = getDiagnostics("AI Assisted Authentication");
+  if (!diag) {
+    errors.push(
+      "No AI Assisted Authentication diagnostics for context " + contextName,
+    );
+    return;
+  }
+  var steps = diag.steps || [];
+  var turnSteps = steps.filter(function (s) {
+    return /^AI Turn \d+: /.test(s.description);
+  });
+  var actionSteps = steps.filter(function (s) {
+    return /^AI Action \(\d+\.\d+\)/.test(s.description);
+  });
+  // The multi-step login has 3 pages, then the home page or the login page again.
+  if (turnSteps.length < 4 || actionSteps.length < 3) {
+    errors.push(
+      "Expected at least 4 turn and 3 action steps, got " +
+        turnSteps.length +
+        " and " +
+        actionSteps.length,
+    );
+  }
+  steps.forEach(function (s) {
+    if (
+      s.description === "Error" ||
+      s.description.indexOf(") Failed: ") !== -1
+    ) {
+      errors.push("Unexpected AI step: " + s.description);
+    }
+  });
+  turnSteps.concat(actionSteps).forEach(function (s) {
+    if (!s.screenshot) {
+      errors.push("Missing screenshot in AI step: " + s.description);
+    }
+  });
+  if (
+    !actionSteps.some(function (s) {
+      return s.webElement;
+    })
+  ) {
+    errors.push("No AI action step has the element it was performed on");
+  }
+
+  turnSteps.forEach(function (s, i) {
+    checkLlmMessage(s, i + 1, secret);
+  });
+
+  var lastTurn = turnSteps[turnSteps.length - 1];
+  var finalState = expectSuccess ? "SUCCESS" : "FAILURE";
+  if (!lastTurn || !lastTurn.description.endsWith(": " + finalState)) {
+    errors.push(
+      "Last AI turn should be " +
+        finalState +
+        ": " +
+        (lastTurn ? lastTurn.description : "none"),
+    );
+  }
+
+  var scriptSteps = steps.filter(function (s) {
+    return /^AI Script Generated: /.test(s.description);
+  });
+  if (!expectSuccess) {
+    if (scriptSteps.length > 0 || diag.script) {
+      errors.push("Unexpected generated script in the AI diagnostics");
+    }
+    return;
+  }
+  if (scriptSteps.length !== 1) {
+    errors.push(
+      "Expected 1 AI script generated step, got " + scriptSteps.length,
+    );
+  }
+  var script = getVar("checkAiScript");
+  if (!diag.script || (script !== "" && diag.script.indexOf(script) === -1)) {
+    errors.push("Generated script missing or does not contain: " + script);
+  }
+  // The generated script logs in straight away.
+  var scriptDiag = getDiagnostics("Client Script Authentication");
+  checkStepRequest(
+    scriptDiag,
+    "Authentication With Primary Message",
+    getVar("checkAiAuthRequest"),
+  );
+  checkStepRequest(
+    scriptDiag,
+    "Authenticated Message",
+    getVar("checkAiVerifRequest"),
+  );
+}
+
+// Checks the LLM message of the given AI turn step.
+function checkLlmMessage(step, turn, secret) {
+  var llmMessages = (step.messages || []).filter(function (m) {
+    return m.initiator === LLM_EXCHANGE_INITIATOR;
+  });
+  if (llmMessages.length !== 1) {
+    errors.push(
+      "Expected 1 LLM message in step '" +
+        step.description +
+        "', got " +
+        llmMessages.length,
+    );
+    return;
+  }
+  var m = llmMessages[0];
+  var problems = [];
+  if (getHeader(m.requestHeader, "X-ZAP-LLM-Turn") !== String(turn)) {
+    problems.push("not for turn " + turn);
+  }
+  if (m.requestHeader.indexOf("POST http") !== 0) {
+    problems.push("not sent to the LLM provider");
+  }
+  if (getHeader(m.requestHeader, "X-ZAP-Synthetic") !== "llm-exchange") {
+    problems.push("no X-ZAP-Synthetic header");
+  }
+  if (
+    getHeader(m.requestHeader, "Content-Type") !== "text/plain; charset=UTF-8"
+  ) {
+    problems.push("request not plain text");
+  }
+  if (
+    m.requestBody.indexOf("=== SYSTEM ===") === -1 ||
+    m.requestBody.indexOf("=== USER ===") === -1
+  ) {
+    problems.push("missing prompts");
+  }
+  if (m.requestBody.indexOf("{{password}}") === -1) {
+    problems.push("missing credential placeholder");
+  }
+  if (
+    secret !== "" &&
+    (m.requestBody.indexOf(secret) !== -1 ||
+      m.responseBody.indexOf(secret) !== -1)
+  ) {
+    problems.push("contains the checkAiSecret");
+  }
+  if (m.responseHeader.indexOf(" 200 OK") === -1) {
+    problems.push("LLM call failed: " + m.responseHeader.split("\r\n")[0]);
+  }
+  if (
+    getHeader(m.responseHeader, "X-ZAP-LLM-State") !==
+    step.description.replace(/^AI Turn \d+: /, "")
+  ) {
+    problems.push("state header does not match");
+  }
+  if (m.responseBody.indexOf('"state"') === -1) {
+    problems.push("missing LLM reply");
+  }
+  if (problems.length > 0) {
+    errors.push(
+      "LLM message of step '" + step.description + "': " + problems.join(", "),
+    );
+  }
+}
+
+// Checks the first message of the step with the given description starts with the given prefix.
+function checkStepRequest(diag, description, prefix) {
+  if (prefix === "") {
+    return;
+  }
+  var step = (diag ? diag.steps || [] : []).filter(function (s) {
+    return s.description === description;
+  })[0];
+  var requestLine =
+    step && step.messages && step.messages.length > 0
+      ? step.messages[0].requestHeader.split(/\r?\n/)[0]
+      : "none";
+  if (requestLine.indexOf(prefix) !== 0) {
+    errors.push(
+      "Step '" +
+        description +
+        "' request " +
+        requestLine +
+        ", expected " +
+        prefix,
+    );
+  }
+}
+
+checkAiAuth();
 
 if (errors.length > 0) {
   throw new Error(errors.join("; "));

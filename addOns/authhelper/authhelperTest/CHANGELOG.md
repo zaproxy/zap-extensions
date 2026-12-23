@@ -3,6 +3,16 @@ All notable changes to this add-on will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## Unreleased
+### Added
+- The script which checks the authentication reports can check the AI Assisted Authentication (`checkAiAuth` and related vars).
+
+### Changed
+- The AI auth tests to generate and check the authentication report, with the shared check script.
+
+### Fixed
+- The script which checks the authentication reports failed with the messages whose initiator is not known (`checkMessages`).
+
 ## 2026-12-11
 ### Added
 - The script which checks the authentication reports is added to ZAP as `auth-report-check`, so plans of other test add-ons can run it by name.
