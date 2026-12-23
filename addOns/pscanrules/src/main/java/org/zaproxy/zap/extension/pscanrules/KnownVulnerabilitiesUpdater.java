@@ -189,7 +189,7 @@ final class KnownVulnerabilitiesUpdater {
     private static List<Vulnerability> fetchNginx(HttpClient client)
             throws IOException, InterruptedException {
         List<NginxAdvisories.Advisory> advisories =
-                NginxAdvisories.parse(get(client, NginxAdvisories.ADVISORIES_URL, Map.of()).body());
+                NginxAdvisories.parse(get(client, NginxAdvisories.XML_URL, Map.of()).body());
         System.out.printf("Fetching %d CVE records.%n", advisories.size());
         List<Vulnerability> generated = new ArrayList<>();
         for (NginxAdvisories.Advisory advisory : advisories) {
@@ -201,8 +201,8 @@ final class KnownVulnerabilitiesUpdater {
                     record = MAPPER.readTree(body.get());
                 } else {
                     System.out.printf(
-                            "WARNING: No CVE record for %s, its description, CVSS score and date are"
-                                    + " missing.%n",
+                            "WARNING: No CVE record for %s, its description, severity, CVSS score and"
+                                    + " date are missing.%n",
                             advisory.id());
                 }
                 Thread.sleep(CVE_API_DELAY.toMillis());
