@@ -4,6 +4,10 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Changed
+- Updated Apache HTTP Server known vulnerabilities from the Apache HTTP Server project CVE records.
+- Updated PHP known vulnerabilities from the php-src security advisories.
+
 ### Fixed
 - Improve JavaScript processing performance of the Information Disclosure - Suspicious Comments scan rule while retaining its existing comment extraction.
 - Loosely Scoped Cookie scan rule no longer fails when the response also sets an invalid cookie or a cookie with the same name and no domain.
