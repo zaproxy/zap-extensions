@@ -1,0 +1,342 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<TITLE>
+Client Side Integration - Troubleshooting Client Side Scripts
+</TITLE>
+</HEAD>
+<BODY>
+<H1>Troubleshooting Client Side Scripts</H1>
+
+Modern web apps are complicated, and a script that worked when you recorded it will sometimes fail when it is replayed.
+This page explains how to find out what is going wrong, how to fix the most common problems,
+and what to collect if you need to report a bug to us.
+
+<h2>Update Everything First</h2>
+Browsers, web apps and ZAP all change frequently, and we fix recording and replay problems on a regular basis.
+Before doing anything else:
+<ul>
+<li>In ZAP, use "Check for Updates" and install any updated add-ons, in particular
+Client Side Integration, Zest, Authentication Helper, Selenium and the webdrivers.
+<li>If you installed the ZAP Recorder extension from a browser store then make sure it is up to date.
+<li>Update your browser.
+</ul>
+Then record your script again. Scripts recorded by older versions of the extensions may not include fixes that
+are applied at recording time.
+
+<h2>Find Out Where It Fails</h2>
+A recorded script can fail in several different places, and knowing which one tells you (and us) a lot.
+Work through these steps in order and note the first one that fails:
+<ol>
+<li><b>Recording</b> - the actions you performed are not all recorded, or are recorded incorrectly.
+Open the Script Viewer (the "View Script" button in the extension popup) while you are recording.
+It shows each statement as it is recorded.
+<li><b>Replaying in the browser extension</b> - in the Script Viewer choose "in New Window", tick "Step through" and click "Run".
+Each statement is run only when you click "Next", so you can watch exactly what happens on the page
+and see which statement fails.
+Clear the browser state first, as described in "The Browser Is Not in the Same State" below.
+<li><b>Replaying in the ZAP desktop</b> - run the script from the Scripts tab. The browser used is the one in the
+first "Launch" statement, which is normally not headless, so you can watch it.
+<li><b>Replaying for authentication in the ZAP desktop</b> - use the
+<a href="https://www.zaproxy.org/docs/desktop/addons/authentication-helper/auth-tester/">Authentication Tester</a>
+with the "Client Script" auth method, and tick "Record Diagnostics".
+<li><b>Replaying in automation</b> - for example via
+<a href="https://www.zaproxy.org/docs/desktop/addons/authentication-helper/client-script/">Client Script Authentication</a>
+in the Automation Framework, in Docker or in CI/CD.
+This is often in a different environment and on a slower machine.
+Whether the browser is headless is up to you: it is controlled by the "Headless" option of the first "Launch"
+statement in the script (shown as "Client Launch" in ZAP), which is off in recorded scripts.
+You can change it by double clicking the statement in the ZAP Scripts tab, or by setting <code>"headless"</code>
+in the script JSON. Environments without a display, such as most CI/CD pipelines, typically need it to be on.
+</ol>
+If a script works in one step but fails in the next one then concentrate on what is different between them,
+such as the browser, headless vs non-headless, the screen size, the network, the speed of the machine,
+or any state the browser already has.
+
+<h2>The Browser Is Not in the Same State</h2>
+A script is replayed in a fresh browser, with no cookies, local storage or saved passwords.
+If you recorded it in a browser which was already logged in, or had already accepted a cookie banner,
+then those steps will be missing from the script.
+<ul>
+<li>Record in a private / incognito window so that the browser has no existing application state.
+<li>If private / incognito mode is not available, for example because it is disabled by your organization,
+then clear the site data (cookies, local storage and session storage) for the app before recording,
+via the browser settings or the Dev Tools (Application tab in Chrome and Edge, Storage tab in Firefox).
+<li>Replaying a script in the Script Viewer uses the same browser that you recorded it in, so it will still have
+any cookies and storage set while recording, such as a logged in session. Clear the site data again before replaying,
+or if you recorded in a private / incognito window then close all of them and replay in a new one.
+Otherwise the replay may work in the browser but fail in ZAP, which always starts with a fresh browser.
+<li>Start recording <i>before</i> you dismiss any dialogs, such as cookie warnings and other disclaimers,
+as ZAP will need to do the same things.
+<li>We recommend that you always enter the starting URL in the "Login URL" field in the Recorder Dialog,
+rather than starting to record on the page you are currently on.
+The extension then opens that URL in a new tab when you start recording, so the recording includes the page loading,
+which takes into account the time the page takes to load, just as it will when the script is replayed.
+If the URL is dynamic, for example it redirects to a one-time URL, then enter a suitable static URL which leads to it -
+this URL will then be recorded in the script and the browser will handle the dynamic redirects as required.
+When you record from ZAP using the "Record Zest Script" dialog the URL you supply is always used in this way.
+</ul>
+
+<h2>Elements Cannot Be Found</h2>
+Each statement finds an element using a locator, such as an <code>id</code>, <code>name</code>,
+<code>cssSelector</code> or <code>xpath</code>.
+The extensions try to choose locators that will not change, but some apps generate ids and class names dynamically,
+or have deeply nested HTML where the only option is a long CSS selector like
+<code>body &gt; app-root &gt; div &gt; main &gt; div &gt; div &gt; form &gt; div &gt; input</code>.
+These can break as soon as the page layout changes.
+<ul>
+<li>Record the same script twice, making sure you perform exactly the same actions, and diff the two scripts.
+Any locators which are different between the two recordings are unlikely to work reliably.
+<li>Edit unreliable statements (in the Script Viewer or in ZAP) to use a more stable locator,
+for example an <code>id</code> or <code>name</code> that is the same every time, a <code>data-testid</code>
+or <code>aria-label</code> attribute, or <code>linkText</code> for links.
+<li>If you control the app then adding stable <code>id</code> or <code>data-testid</code> attributes to key elements
+is the most reliable fix.
+</ul>
+
+<h2>Things Happen Too Fast</h2>
+Scripts are usually replayed much faster than a person would interact with an app,
+and apps which are still loading or animating may not respond as expected.
+This is a particularly common reason for scripts which work in the desktop but fail in automation.
+<ul>
+<li>Increase the "Statement Delay" - in the extension configuration options (the default is 1 second) for replays
+in the Script Viewer, or in the Zest script dialog in ZAP (double click the script in the Scripts tab)
+for replays in ZAP.
+<li>Increase the "Wait For" time on the statements that fail - this is the maximum time Zest will wait
+for the element to become accessible, so increasing it does not slow down successful runs.
+<li>For authentication in the Automation Framework use the <code>minWaitFor</code> parameter to increase the wait time
+for all statements, and <code>loginPageWait</code> to give the app longer to finish loading after the script has run.
+<li>Add a "Sleep" statement before a step that depends on something which happens in the background,
+such as a redirect to an identity provider.
+</ul>
+
+<h2>Buttons and Other Components Cannot Be Clicked</h2>
+The "buttons" on some modern web apps can be complicated HTML components that are sometimes hard to click on using automation,
+for example because another element is on top of them.
+<ul>
+<li>If your forms can be submitted using the RETURN key then that is often a better option to use when recording.
+<li>Try changing the locator so that it targets the element that actually handles the click,
+which may be a parent or child of the element that was recorded.
+</ul>
+
+<h2>Frames, Popups and Shadow DOM</h2>
+<ul>
+<li>Actions in frames are recorded with a "Switch to frame" statement (shown as "Client Switch To Frame" in ZAP). Frames from a different site to the main page
+cannot be replayed in the Script Viewer, but may work in ZAP.
+<li>Popup windows, such as the ones used by some login providers, get their own window handle and a "Find window"
+statement (shown as "Client Window Handle" in ZAP). If the popup is not found then check the URL in that statement, which should not include
+values which change every time.
+<li>Actions on elements in shadow DOMs are recorded - if they are not then make sure you are using the latest version
+of the extensions.
+</ul>
+
+<h2>Headless Browsers Behave Differently</h2>
+Headless browsers often use a smaller default window size, which can make responsive apps show a different layout,
+for example a "hamburger" menu instead of a link.
+Some sites also detect and block headless browsers.
+<ul>
+<li>Test the same script with and without the "Headless" option of the "Launch" statement, using the same browser.
+<li>If the layout is different when headless then add a "Client Window Resize" statement in ZAP
+after the "Launch" statement, to set the size you used when recording. This statement cannot be added in the Script Viewer.
+<li>If it only fails when headless then that is a key fact to include in any bug report.
+</ul>
+
+<h2>Things That Cannot Be Automated</h2>
+Some login flows are deliberately designed to stop automation, for example CAPTCHAs and many bot detection services.
+Multi-factor authentication which requires a person, such as a code sent by email or SMS, also cannot be replayed.
+In these cases you will typically need a test account or a test environment which does not use these controls.
+
+<h2>Use Diagnostics for Authentication Problems</h2>
+If you are using a recorded script for authentication then ZAP can record diagnostic data including
+screenshots, the web elements found on each page, local and session storage, and the HTTP messages:
+<ul>
+<li>In the desktop, tick "Record Diagnostics" in the
+<a href="https://www.zaproxy.org/docs/desktop/addons/authentication-helper/auth-tester/">Authentication Tester</a>.
+<li>In the Automation Framework, set <code>diagnostics: true</code> in the
+<a href="https://www.zaproxy.org/docs/desktop/addons/authentication-helper/client-script/">Client Script Authentication</a>
+parameters.
+Alternatively use the
+<a href="https://www.zaproxy.org/docs/desktop/addons/authentication-helper/automation/">diagnostics job</a>,
+but do not use both in the same plan as that may cause duplicate diagnostic records.
+</ul>
+Then generate the <a href="https://www.zaproxy.org/docs/desktop/addons/authentication-helper/auth-report-json/">Authentication Report</a>
+including the diagnostics sections. The screenshots alone will often show you exactly where the script went wrong,
+for example an unexpected error page, a cookie banner or a different layout.
+
+<h2>Recorder Diagnostics</h2>
+If you still have problems recording or replaying client side scripts then please report them to the ZAP team
+via a <a href="https://github.com/zaproxy/zaproxy/issues/new?template=bug-report.yml">new issue</a>.
+Recording and replay problems are very hard for us to fix unless we can understand exactly what your app is doing,
+so the more of this information you can include the better.
+<p>
+We will need to know:
+<ul>
+<li><b>Versions</b> - the ZAP and add-on versions (Help / Support Info...), the browser extension version,
+the browser and its version, and the operating system.
+The first comment statement in a recorded script includes the extension version and browser details.
+<li><b>Where it fails</b> - which of the steps in "Find Out Where It Fails" above work, and which is the first to fail.
+<li><b>Whether the problem is consistent</b> - does it fail every time, or only sometimes? Does it fail in every browser?
+Does it only fail when headless?
+<li><b>A detailed description</b> of what you are doing, what you expected to happen, and what actually happened.
+<li><b>The script</b> - the recorded script, or at least the failing Zest statement and the ones just before it,
+obfuscating anything sensitive.
+<li><b>The HTML for the element that is causing problems:</b>
+  <ul>
+  <li>In your browser, right click the element and "Inspect"
+  <li>In the Dev Tools (Chrome, Edge) / Inspector (Firefox) right click the element
+  <li>Select "Copy" -&gt; "Copy outerHTML" / "Outer HTML"
+  <li>If possible also include its parent elements, as these are often needed to work out a better locator
+  </ul>
+<li><b>Any relevant error messages</b> - from the Script Viewer, the ZAP Output tab, or the zap.log file.
+The browser extensions log to the browser console: recording errors appear in the Dev Tools console of the page
+you are recording, and you can see the background logs via <code>about:debugging</code> in Firefox
+("Inspect" on the extension) or <code>chrome://extensions</code> in Chrome and Edge
+("Inspect views" on the extension, which needs "Developer mode" enabled).
+<li><b>Diagnostics</b> - for authentication problems, the Authentication Report with diagnostics as described above.
+<li><b>Screenshots or a screen recording</b> of the failure, if it is not obvious from the description.
+<li><b>A public example</b> - if the same problem happens on a publicly accessible site or test app then tell us,
+as that will make it much easier for us to reproduce.
+<li><b>A standalone HTML page</b> which reproduces the problem - if you cannot share the app then this is the next
+best thing, as we can record and replay it ourselves. See the prompt below for how an LLM can help you create one.
+</ul>
+<a name="sensitive"></a><b>Warning:</b> recorded scripts, HTML, logs and diagnostics can contain usernames, passwords, tokens, session cookies
+and internal hostnames. Always review everything you share and replace sensitive values with placeholders
+such as <code>USERNAME</code>, <code>PASSWORD</code> and <code>https://www.example.com</code> before posting it publicly.
+
+<h2>Using an LLM to Help Gather the Evidence</h2>
+An LLM, or a coding assistant which can read files on your machine, can be a big help with collecting and
+sanitizing this information, and can sometimes help you fix the script yourself.
+<p>
+Only share data with an LLM which you are allowed to share - check your organization's policies first,
+and remove sensitive data as described in the <a href="#sensitive">warning above</a>.
+Always check the LLM's output yourself before you share it, as it can make mistakes,
+including missing sensitive data or changing things which are important.
+<p>
+Here are some prompts you can adapt.
+
+<h3>Sanitize a Recorded Script</h3>
+<pre>
+The following is a Zest script (JSON) recorded by the ZAP browser extension.
+I need to share it publicly in a bug report. Replace all usernames, passwords,
+email addresses, tokens, API keys, cookie values, customer names and internal
+hostnames with obvious placeholders such as USERNAME, PASSWORD and
+https://www.example.com. Use the same placeholder each time the same value
+appears. Do not change anything else: keep the statement types, the order,
+the locator types, the structure of the locators, the window handles and the
+timings exactly as they are. Then list every value you replaced, with its
+placeholder, so that I can check you did not miss anything.
+
+&lt;paste the script here&gt;
+</pre>
+
+<h3>Find the Failing Statement and Suggest Fixes</h3>
+<pre>
+I recorded this Zest script with the ZAP browser extension. When I replay it in
+&lt;the Script Viewer / the ZAP desktop / the ZAP Automation Framework in Docker&gt;
+using &lt;browser and version, headless or not&gt; it fails at statement &lt;number&gt;
+with the following error. Explain the most likely causes, in order of
+likelihood, and for each one tell me what I should check and how I could
+change the script to fix it. Do not invent ZAP features or options - if you
+are unsure whether something exists, say so.
+
+Script:
+&lt;paste the sanitized script here&gt;
+
+Error / log output:
+&lt;paste the relevant part of the Script Viewer error, ZAP Output tab or zap.log&gt;
+</pre>
+
+<h3>Suggest a More Stable Locator</h3>
+<pre>
+The following Zest statement from a ZAP browser recording fails because it
+cannot find the element reliably. Below it is the outerHTML of the target
+element and of its parent elements, copied from the browser dev tools.
+Suggest up to 3 alternative locators, using only the Zest locator types id,
+name, cssSelector, xpath, className, linkText, partialLinkText or tagName.
+Prefer locators which are unlikely to change between page loads or app
+releases, such as stable ids, names, data-testid or aria-label attributes,
+and avoid generated ids, generated class names and positional selectors such
+as nth-child. For each one explain why it should be stable, and give me the
+updated JSON statement.
+
+Statement:
+&lt;paste the failing statement here&gt;
+
+HTML:
+&lt;paste the sanitized outerHTML here&gt;
+</pre>
+
+<h3>Compare Two Recordings of the Same Actions</h3>
+<pre>
+I recorded the same actions twice with the ZAP browser extension and got the
+two Zest scripts below. Compare them statement by statement and list every
+difference, in particular any locators which differ. For each difference
+tell me whether it is likely to make the script unreliable when replayed,
+and suggest a locator that would be the same in both recordings.
+
+Recording 1:
+&lt;paste the first script here&gt;
+
+Recording 2:
+&lt;paste the second script here&gt;
+</pre>
+
+<h3>Create a Standalone Page Which Reproduces the Problem</h3>
+<pre>
+I have a problem recording or replaying a script with the ZAP browser
+extension, on an app which I cannot share. Create a single, self-contained
+HTML file which reproduces the problem, so that the ZAP team can record and
+replay it themselves. The file must:
+- work when opened directly from disk or served by any simple web server
+- not load anything from the internet: inline all CSS and JavaScript, and do
+  not use any frameworks or libraries
+- not contain any real data from my app: use made up names, URLs and values
+- copy only the parts of the HTML structure and behaviour which are relevant
+  to the problem, such as the nesting of elements, generated ids or class
+  names, custom components, shadow DOM, frames, popups, elements which are
+  added, moved or enabled after a delay, overlays on top of buttons, or
+  redirects
+- be as small as possible, while still reproducing the problem
+At the top of the page include short instructions saying what to record,
+what should happen, and what goes wrong. If you need to guess at how
+something in my app behaves then say so, so that I can check it.
+
+The problem:
+&lt;describe what you do, and what goes wrong when recording or replaying&gt;
+
+The failing Zest statement:
+&lt;paste the sanitized statement here&gt;
+
+The HTML of the element and its parents:
+&lt;paste the sanitized outerHTML here&gt;
+
+Relevant behaviour of the page:
+&lt;describe anything dynamic, e.g. "the button is enabled 2 seconds after
+typing the password", "the login form opens in a popup"&gt;
+</pre>
+Before you share the page, record and replay it yourself to check that it really does reproduce the problem -
+if it does not then tell the LLM what happened and ask it to try again.
+
+<h3>Draft the Bug Report</h3>
+<pre>
+Help me write a GitHub bug report for the ZAP project about a problem
+recording or replaying a browser script. Use the information below and
+organize it under these headings: Summary, Versions, Steps to reproduce,
+Expected behaviour, Actual behaviour, Where it fails (recording / Script
+Viewer replay / ZAP desktop replay / authentication / automation), Is it
+consistent, Failing statement, HTML of the element, Error messages and logs,
+Diagnostics. Keep it factual and concise, do not guess at anything I have not
+told you, and list any of the headings for which I have not given you enough
+information, so that I can collect it before submitting the report. Finally,
+check everything for sensitive data such as passwords, tokens, cookies, email
+addresses and internal hostnames, and tell me about anything you find.
+
+&lt;paste your notes, versions, script, HTML and logs here&gt;
+</pre>
+
+If your LLM tool can read files on your machine then you can also ask it to read the script, zap.log
+and Authentication Report directly, rather than pasting them in - just make sure that you check what it
+sends anywhere.
+
+</BODY>
+</HTML>
