@@ -21,7 +21,6 @@ package org.zaproxy.zap.extension.openapi;
 
 import org.parosproxy.paros.Constant;
 import org.parosproxy.paros.network.HttpMessage;
-import org.parosproxy.paros.network.HttpStatusCode;
 import org.zaproxy.addon.commonlib.ui.ProgressPane;
 import org.zaproxy.addon.commonlib.ui.ProgressPaneListener;
 import org.zaproxy.zap.extension.openapi.network.RequesterListener;
@@ -34,12 +33,14 @@ public class ProgressListener extends ProgressPaneListener implements RequesterL
 
     @Override
     public void handleMessage(final HttpMessage message, int initiator) {
-        if (!HttpStatusCode.isRedirection(message.getResponseHeader().getStatusCode())) {
-            setTasksDone(getTasksDone() + 1);
-        }
         setCurrentTask(
                 Constant.messages.getString(
                         "openapi.progress.importpane.currentimport",
                         message.getRequestHeader().getURI().toString()));
+    }
+
+    @Override
+    public void requestCompleted(HttpMessage message, int initiator) {
+        setTasksDone(getTasksDone() + 1);
     }
 }
