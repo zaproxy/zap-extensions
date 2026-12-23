@@ -154,6 +154,8 @@ class WSDLCustomParserTestCase extends TestUtils {
         assertFalse(result);
         result = parser.canBeWSDLparsed("asdf"); // Non-empty invalid content.
         assertFalse(result);
+        result = parser.canBeWSDLparsed("<rss version=\"2.0\"/>"); // Non-WSDL XML.
+        assertFalse(result);
     }
 
     @Test
@@ -249,6 +251,69 @@ class WSDLCustomParserTestCase extends TestUtils {
         parser.syncImportWsdlUrl(wsdlUrl, 0);
         // Then
         assertThat(nano.getRequestedUris(), is(List.of("/service.wsdl")));
+    }
+
+    @Test
+    void shouldNotEncodeAlreadyEncodedSchemaLocation() throws Exception {
+        // Given
+        addWsdlHandler("/service.wsdl", wsdlWithSchemaImport("my%20schema.xsd"));
+        addWsdlHandler("/my schema.xsd", simpleSchema());
+        // When
+        parser.syncImportWsdlUrl(serverUrl("/service.wsdl"), 0);
+        // Then
+        assertThat(nano.getRequestedUris(), is(List.of("/service.wsdl", "/my schema.xsd")));
+    }
+
+    @Test
+    void shouldFetchHttpSchemaImportOfLocalWsdl() throws Exception {
+        // Given
+        addWsdlHandler("/types.xsd", simpleSchema());
+        Path wsdl = localWsdl(serverUrl("/types.xsd"));
+        // When
+        parser.syncImportWsdlFile(wsdl.toFile(), 0);
+        // Then
+        assertThat(nano.getRequestedUris(), is(List.of("/types.xsd")));
+    }
+
+    @Test
+    void shouldNotFetchHttpSchemaImportOfLocalWsdlInSafeMode() throws Exception {
+        // Given
+        addWsdlHandler("/types.xsd", simpleSchema());
+        Path wsdl = localWsdl(serverUrl("/types.xsd"));
+        Control.getSingleton().setMode(Mode.safe);
+        // When
+        parser.syncImportWsdlFile(wsdl.toFile(), 0);
+        // Then
+        assertThat(nano.getRequestedUris().isEmpty(), is(true));
+    }
+
+    @Test
+    void shouldNotFetchOutOfScopeHttpSchemaImportOfLocalWsdlInScopedMode() throws Exception {
+        // Given
+        addWsdlHandler("/types.xsd", simpleSchema());
+        Path wsdl = localWsdl(serverUrl("/types.xsd"));
+        Control.getSingleton().setMode(Mode.protect);
+        given(session.isInScope(anyString())).willReturn(false);
+        // When
+        parser.syncImportWsdlFile(wsdl.toFile(), 0);
+        // Then
+        assertThat(nano.getRequestedUris().isEmpty(), is(true));
+    }
+
+    @Test
+    void shouldResolveLocalSchemaImportOfLocalWsdl() throws Exception {
+        // Given
+        addWsdlHandler("/included.xsd", simpleSchema());
+        Path wsdl = localWsdl("types.xsd");
+        Files.writeString(
+                wsdl.resolveSibling("types.xsd"),
+                "<xsd:schema xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\"><xsd:include schemaLocation=\""
+                        + serverUrl("/included.xsd")
+                        + "\"/></xsd:schema>");
+        // When
+        parser.syncImportWsdlFile(wsdl.toFile(), 0);
+        // Then, the local schema was read, as its own HTTP reference was requested.
+        assertThat(nano.getRequestedUris(), is(List.of("/included.xsd")));
     }
 
     @Test
@@ -584,6 +649,13 @@ class WSDLCustomParserTestCase extends TestUtils {
         assertThat(
                 nano.getRequestedUris(),
                 is(List.of("/redirect.wsdl", "/foo/bar/service.wsdl", "/foo/bar/schema.xsd")));
+    }
+
+    private static Path localWsdl(String schemaLocation) throws Exception {
+        Path dir = Files.createTempDirectory("soap-local-wsdl");
+        Path wsdl = dir.resolve("service.wsdl");
+        Files.writeString(wsdl, wsdlWithSchemaImport(schemaLocation));
+        return wsdl;
     }
 
     private String serverUrl(String path) {

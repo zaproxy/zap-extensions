@@ -40,14 +40,20 @@ public class WsdlSpider extends SpiderParser {
 
         HttpMessage message = ctx.getHttpMessage();
         String content = message.getResponseBody().toString().trim();
-        return parser.extContentWSDLImport(content, message.getRequestHeader().getURI(), true);
+        parser.extContentWSDLImport(content, message.getRequestHeader().getURI(), true);
+        return true;
     }
 
     private boolean canParseMessage(ParseContext ctx) {
-        return canParseResource(ctx, false)
-                || ctx.getHttpMessage()
-                        .getResponseHeader()
-                        .hasContentType("text/xml", "application/wsdl+xml");
+        HttpMessage message = ctx.getHttpMessage();
+        if (canParseResource(ctx, false)
+                || message.getResponseHeader().hasContentType("text/xml", "application/wsdl+xml")) {
+            String content = message.getResponseBody().toString();
+            if (parser.canBeWSDLparsed(content)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

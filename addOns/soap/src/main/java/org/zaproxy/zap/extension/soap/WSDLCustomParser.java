@@ -55,6 +55,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
@@ -67,6 +68,10 @@ import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
 import org.apache.commons.httpclient.URI;
 import org.apache.commons.httpclient.URIException;
 import org.apache.logging.log4j.LogManager;
@@ -94,6 +99,7 @@ import org.zaproxy.zap.utils.ThreadUtils;
 public class WSDLCustomParser {
 
     private static final Logger LOGGER = LogManager.getLogger(WSDLCustomParser.class);
+    private static final String WSDL_NAMESPACE = "http://schemas.xmlsoap.org/wsdl/";
     private static int keyIndex = -1;
     private SOAPMsgConfig lastConfig; // Only used for unit testing purposes.
     private final Supplier<ValueProvider> valueProviderSupplier;
@@ -189,22 +195,33 @@ public class WSDLCustomParser {
         t.start();
     }
 
+    /*
+     * Tells whether the content looks like a WSDL (1.1), based on its root element only, without
+     * parsing it fully or resolving any of its references.
+     */
     public boolean canBeWSDLparsed(String content) {
-        if (content == null || content.trim().length() <= 0) {
+        if (content == null || content.isBlank()) {
             return false;
-        } else {
-            // WSDL parsing.
-            WSDLParser parser = createWSDLParser(false);
-            try {
-                InputStream contentI =
-                        new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8));
-                parser.parse(contentI);
-                contentI.close();
-                return true;
-            } catch (Exception e) {
-                return false;
-            }
         }
+        XMLInputFactory factory = XMLInputFactory.newFactory();
+        factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+        factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        try {
+            XMLStreamReader reader = factory.createXMLStreamReader(new StringReader(content));
+            try {
+                while (reader.hasNext()) {
+                    if (reader.next() == XMLStreamConstants.START_ELEMENT) {
+                        return WSDL_NAMESPACE.equals(reader.getNamespaceURI())
+                                && "definitions".equals(reader.getLocalName());
+                    }
+                }
+            } finally {
+                reader.close();
+            }
+        } catch (XMLStreamException e) {
+            LOGGER.debug("The content is not a valid XML document: {}", e.getMessage());
+        }
+        return false;
     }
 
     private static HttpRequestConfig createRequestConfig(
@@ -257,7 +274,16 @@ public class WSDLCustomParser {
     }
 
     private static String getBaseDir(URI uri) throws URIException {
-        return new URI(uri, new URI(".", false)).toString();
+        return new URI(uri, createUri(".")).toString();
+    }
+
+    /* Locations should be encoded, but unencoded ones (e.g. with spaces) are tolerated. */
+    private static URI createUri(String location) throws URIException {
+        try {
+            return new URI(location, true);
+        } catch (URIException e) {
+            return new URI(location, false);
+        }
     }
 
     /*
@@ -792,7 +818,9 @@ public class WSDLCustomParser {
         /* Connection. */
         /* Send request. */
         try {
-            if (!send(createSender(user), httpRequest)) {
+            // A blocked redirect still has the response of the request actually sent.
+            if (!send(createSender(user), httpRequest)
+                    && httpRequest.getResponseHeader().isEmpty()) {
                 return;
             }
         } catch (IOException e) {
@@ -895,10 +923,9 @@ public class WSDLCustomParser {
                         try {
                             URI resourceUri = null;
                             if (isHttp(location)) {
-                                resourceUri = new URI(location, false);
+                                resourceUri = createUri(location);
                             } else if (isHttp(baseDir)) {
-                                resourceUri =
-                                        new URI(new URI(baseDir, false), new URI(location, false));
+                                resourceUri = new URI(createUri(baseDir), createUri(location));
                             }
 
                             if (resourceUri == null) {
