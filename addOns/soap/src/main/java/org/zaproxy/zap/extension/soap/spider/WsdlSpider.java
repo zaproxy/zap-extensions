@@ -38,8 +38,9 @@ public class WsdlSpider extends SpiderParser {
             return false;
         }
 
-        String content = ctx.getHttpMessage().getResponseBody().toString().trim();
-        parser.extContentWSDLImport(content, true);
+        HttpMessage message = ctx.getHttpMessage();
+        String content = message.getResponseBody().toString().trim();
+        parser.extContentWSDLImport(content, message.getRequestHeader().getURI(), true);
         return true;
     }
 

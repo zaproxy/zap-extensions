@@ -64,7 +64,8 @@ class WsdlSpiderUnitTest {
         String content = message.getResponseBody().toString();
         verify(wsdlCustomParser).canBeWSDLparsed(content);
         content = content.trim();
-        verify(wsdlCustomParser).extContentWSDLImport(content, true);
+        verify(wsdlCustomParser)
+                .extContentWSDLImport(content, message.getRequestHeader().getURI(), true);
     }
 
     @Test
