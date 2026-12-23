@@ -545,6 +545,21 @@ class WSDLCustomParserTestCase extends TestUtils {
     }
 
     @Test
+    void shouldContinueWhenAttributeTypeCannotBeResolved() throws Exception {
+        // Given / When – an attribute whose type cannot be resolved should not drop the other
+        // attributes or child elements of its complex type
+        Map<String, String> params = parseWsdlParams(DEGRADED_PARAMETERS_WSDL);
+        // Then
+        assertThat(
+                params, hasEntry("xpath:/Request/badAttrTypeOuter/badTypeInner", MOCK_FILL_VALUE));
+        assertThat(
+                params, hasEntry("xpath:/Request/badAttrTypeOuter/@badTypeAttr", MOCK_FILL_VALUE));
+        assertThat(
+                params,
+                hasEntry("xpath:/Request/badAttrTypeOuter/@badTypeSibling", MOCK_FILL_VALUE));
+    }
+
+    @Test
     void shouldRemoveInheritedAttributeProhibitedByRestriction() throws Exception {
         // Given / When – a restriction prohibits an attribute declared by its base type
         Map<String, String> params = parseWsdlParams(DEGRADED_PARAMETERS_WSDL);

@@ -61,6 +61,16 @@
               </xs:complexType>
             </xs:element>
 
+            <xs:element name="badAttrTypeOuter" minOccurs="0" maxOccurs="1">
+              <xs:complexType>
+                <xs:sequence>
+                  <xs:element name="badTypeInner" type="xs:string" minOccurs="0" maxOccurs="1"/>
+                </xs:sequence>
+                <xs:attribute xmlns:data="http://example.org/data" name="badTypeAttr" type="data:MissingType"/>
+                <xs:attribute name="badTypeSibling" type="xs:string"/>
+              </xs:complexType>
+            </xs:element>
+
             <xs:element name="prohibitedAttrOuter" type="tns:ProhibitedAttrType" minOccurs="0" maxOccurs="1"/>
 
             <xs:element name="multiProhibitedAttrOuter" type="tns:MultiProhibitedAttrType" minOccurs="0" maxOccurs="1"/>

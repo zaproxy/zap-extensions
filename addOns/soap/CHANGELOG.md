@@ -12,9 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - Resolve attribute references (`ref`) when importing WSDLs, skipping prohibited attributes and handling unresolvable references gracefully.
-
-### Fixed
-- Resolve attribute references (`ref`) when importing WSDLs, skipping prohibited attributes and handling unresolvable references gracefully.
+- Use the `default` value of attributes (when declared) instead of generating one.
 
 ## [32] - 2026-08-12
 ### Added
