@@ -63,6 +63,14 @@ class DbErrorSignaturesUnitTest {
                         "<html>Unexpected token: ' in statement [select * from t where a='']</html>",
                         Dbms.HYPERSONIC),
                 Arguments.of(DERBY_LOGIN_PAGE, Dbms.DERBY),
+                Arguments.of("DB2 SQL Error: SQLCODE=-104, SQLSTATE=42601, SQLERRMC=;", Dbms.DB2),
+                Arguments.of("SQL0104N  An unexpected token \"'\" was found following", Dbms.DB2),
+                Arguments.of("[IBM][CLI Driver][DB2/LINUXX8664] SQL0104N", Dbms.DB2),
+                Arguments.of(
+                        "Dynamic SQL Error; SQL error code = -104; Token unknown - line 1, column 15",
+                        Dbms.FIREBIRD),
+                Arguments.of("Unclosed quote before the character string ')'.", Dbms.SYBASE),
+                Arguments.of("ASA Error -131: Syntax error near ''' on line 1", Dbms.SYBASE_ANY),
                 // Short fragments match at the start of a token.
                 Arguments.of("Class.forName(\"jdbc.idbDriver\")", Dbms.GENERIC),
                 Arguments.of(
@@ -136,6 +144,9 @@ class DbErrorSignaturesUnitTest {
                 Arguments.of(Dbms.ORACLE, "oracle.jdbc.OracleDriver", true),
                 Arguments.of(Dbms.POSTGRESQL, "org.postgresql.util.PSQLException", true),
                 Arguments.of(Dbms.DB2, "com.ibm.db2.jcc.am.SqlException", true),
+                Arguments.of(Dbms.DB2, "com.ibm.db2.jcc.am.SqlException: DB2 SQL Error", false),
+                Arguments.of(Dbms.FIREBIRD, "Dynamic SQL Error", false),
+                Arguments.of(Dbms.SYBASE, "Unclosed quote before the character string", false),
                 Arguments.of(Dbms.GENERIC, "java.sql.SQLException", true));
     }
 
@@ -147,6 +158,16 @@ class DbErrorSignaturesUnitTest {
         boolean needed = dbms.needsConfirmation(body);
         // Then
         assertThat(needed, is(expected));
+    }
+
+    @Test
+    void shouldPreferAnEnginesErrorMessageOverAnEarlierPackageName() {
+        // Given
+        String body = "org.gjt.mm.mysql.Driver then ORA-00933: SQL command not properly ended";
+        // When
+        Optional<Dbms> result = DbErrorSignatures.identify(body);
+        // Then
+        assertThat(result, is(equalTo(Optional.of(Dbms.ORACLE))));
     }
 
     @ParameterizedTest

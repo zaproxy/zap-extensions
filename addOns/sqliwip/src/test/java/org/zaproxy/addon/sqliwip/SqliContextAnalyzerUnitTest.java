@@ -51,8 +51,9 @@ class SqliContextAnalyzerUnitTest {
 
     @ParameterizedTest
     @CsvSource({
-        "1,NUMERIC,10",
-        "042,NUMERIC,0420",
+        "1,NUMERIC,01",
+        "042,NUMERIC,0042",
+        "2147483647,NUMERIC,02147483647",
         "2010-02-15,DATE,2010-02-01",
         "2010-2-15,DATE,2010-2-01",
         "2010-2-5,DATE,2010-2-1",

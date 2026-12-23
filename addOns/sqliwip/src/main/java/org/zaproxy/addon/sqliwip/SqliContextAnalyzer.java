@@ -31,13 +31,14 @@ public class SqliContextAnalyzer {
 
     /**
      * The benign control value for a parameter: one a working page accepts, whether the query
-     * quotes the value or not. A number gets a digit appended ({@code 10}) and a date keeps its
-     * shape with the day changed, so neither is a type error in a quoted or an unquoted comparison.
-     * Anything else gets {@link ScanContext#CONTROL_SUFFIX}.
+     * quotes the value or not. A number gets a leading zero ({@code 01}), which keeps its value and
+     * cannot overflow the way an appended digit can, and a date keeps its shape with the day
+     * changed, so neither is a type error in a quoted or an unquoted comparison. Anything else gets
+     * {@link ScanContext#CONTROL_SUFFIX}.
      */
     public static String controlValue(String originalValue, ValueShape shape) {
         return switch (shape) {
-            case NUMERIC -> originalValue + "0";
+            case NUMERIC -> "0" + originalValue;
             case DATE -> withDayOne(originalValue);
             case TEXT -> originalValue + ScanContext.CONTROL_SUFFIX;
         };

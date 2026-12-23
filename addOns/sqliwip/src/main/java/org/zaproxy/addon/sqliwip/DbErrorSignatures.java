@@ -92,8 +92,10 @@ public final class DbErrorSignatures {
                 Tech.Db2,
                 "IBM DB2",
                 List.of("com.ibm.db2.jcc", "COM.ibm.db2.jdbc"),
+                List.of("DB2 SQL Error", "[IBM][CLI Driver][DB2"),
                 List.of(),
-                List.of()),
+                // SQL0104N: An unexpected token "'" was found following "...".
+                List.of("An unexpected token .{1,255} was found following")),
         // Derby, covers both renderings of the same parse error: "Syntax error: Encountered ..."
         // and "ERROR 42X01: Syntax error: Encountered ..."
         DERBY(
@@ -111,8 +113,19 @@ public final class DbErrorSignatures {
                         "syntax error at or near",
                         "each UNION query must have the same number of columns"),
                 List.of("each UNION query must have the same number of columns")),
-        SYBASE(Tech.Sybase, "Sybase", List.of("com.sybase.jdbc"), List.of(), List.of()),
-        FIREBIRD(Tech.Firebird, "Firebird", List.of("org.firebirdsql.jdbc"), List.of(), List.of()),
+        // SQL Server says "Unclosed quotation mark", so this wording is Sybase's own.
+        SYBASE(
+                Tech.Sybase,
+                "Sybase",
+                List.of("com.sybase.jdbc"),
+                List.of("Unclosed quote before the character string"),
+                List.of()),
+        FIREBIRD(
+                Tech.Firebird,
+                "Firebird",
+                List.of("org.firebirdsql.jdbc"),
+                List.of("Dynamic SQL Error", "Token unknown - line"),
+                List.of()),
         HYPERSONIC(
                 Tech.HypersonicSQL,
                 "Hypersonic SQL",
@@ -134,7 +147,9 @@ public final class DbErrorSignatures {
                 "Sybase SQL Anywhere",
                 List.of("sybase.jdbc.sqlanywhere"),
                 List.of(),
-                List.of()),
+                List.of(),
+                // SQLCODE -131: Syntax error near 'token' on line n.
+                List.of("Syntax error near .{1,255} on line \\d+")),
         CLOUDSCAPE(
                 EngineTechs.DERBY,
                 "Cloudscape",
@@ -339,9 +354,9 @@ public final class DbErrorSignatures {
     }
 
     /**
-     * Finds the first {@link Dbms} whose error signature appears in {@code responseBody}, checking
-     * specific engines before the generic fallback so callers can report a precise engine when
-     * possible.
+     * Finds the {@link Dbms} whose error signature appears in {@code responseBody}: the first one
+     * whose error message matched, otherwise the first one with any match (a driver package name,
+     * or the generic group), so callers can report a precise engine when possible.
      *
      * @param responseBody the response body to search
      * @return the matching engine, or empty if no signature matched
@@ -359,11 +374,17 @@ public final class DbErrorSignatures {
      * @return the matching engine, or empty if no in-scope signature matched
      */
     public static Optional<Dbms> identify(String responseBody, TechSet scope) {
-        for (Dbms dbms : inTechScope(scope)) {
-            if (dbms.matches(responseBody)) {
-                return Optional.of(dbms);
-            }
+        List<Dbms> candidates = inTechScope(scope);
+        // An engine's error message outranks a driver package name that merely appears first, as
+        // only the message is trusted without a confirmation probe.
+        Optional<Dbms> byMessage =
+                candidates.stream()
+                        .filter(dbms -> dbms.matches(responseBody))
+                        .filter(dbms -> !dbms.needsConfirmation(responseBody))
+                        .findFirst();
+        if (byMessage.isPresent()) {
+            return byMessage;
         }
-        return Optional.empty();
+        return candidates.stream().filter(dbms -> dbms.matches(responseBody)).findFirst();
     }
 }
