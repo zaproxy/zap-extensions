@@ -21,16 +21,22 @@ package org.zaproxy.zap.extension.pscanrules;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.zaproxy.zap.extension.pscanrules.KnownVulnerabilities.Severity;
 import org.zaproxy.zap.extension.pscanrules.KnownVulnerabilities.VersionRange;
 import org.zaproxy.zap.extension.pscanrules.KnownVulnerabilities.Vulnerability;
 import org.zaproxy.zap.extension.pscanrules.NginxAdvisories.Advisory;
@@ -39,23 +45,49 @@ class NginxAdvisoriesUnitTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private static final String PAGE =
+    private static final String XML =
             """
-            <html><body><ul>
-            <li><p>Use-after-free in HTTP/2<br>Severity: medium<br><a href="https://my.f5.com/manage/s/article/K1">Advisory</a><br><a href="https://www.cve.org/CVERecord?id=CVE-2026-123633">CVE-2026-123633</a><br>Not vulnerable: 1.31.9+, 1.30.7+<br>Vulnerable: 1.19.7-1.31.8</p></li>
+            <?xml version="1.0"?>
+            <!DOCTYPE article SYSTEM "../../dtd/article.dtd">
+            <article name="nginx security advisories" lang="en">
+            <section>
+            <security>
 
-            <li><p>Memory corruption in HTTP &amp; mail<br>Severity: <b>major</b><br><a href="https://my.f5.com/manage/s/article/K2">Advisory</a><br><a href="https://www.cve.org/CVERecord?id=CVE-CVE-2026-121810">CVE-CVE-2026-121810</a><br>Not vulnerable: 1.31.9+<br>Vulnerable: 1.31.4-1.31.8</p></li>
+            <item name="Use-after-free in HTTP/2"
+                  advisory="https://my.f5.com/manage/s/article/K1"
+                  cve="2026-123633"
+                  good="1.31.9+, 1.30.7+"
+                  vulnerable="1.19.7-1.31.8">
+            <patch name="patch.2026.txt" versions="1.19.7-1.31.8" />
+            <patch />
+            </item>
 
-            <li><p>Vulnerabilities with Windows 8.3 filename pseudonyms<br>Severity: <b>major</b><br><a href="http://www.coresecurity.com/content/filename-pseudonyms-vulnerabilities">CORE-2010-0121</a><br>Not vulnerable: 0.8.33+, 0.7.65+<br>Vulnerable: nginx/Windows 0.7.52-0.8.32</p></li>
+            <item name="Memory corruption in HTTP &amp; mail"
+                  cert="120541"
+                  cve="2026-121810"
+                  good="1.31.9+"
+                  vulnerable="1.31.4-1.31.8" />
 
-            <li><p>An error log data are not sanitized<br>Severity: none<br><a href="https://www.cve.org/CVERecord?id=CVE-2009-4487">CVE-2009-4487</a><br>Not vulnerable: none<br>Vulnerable: all</p></li>
-            </ul></body></html>
+            <item name="Vulnerabilities with Windows 8.3 filename pseudonyms"
+                  core="CORE-2010-0121"
+                  href="http://www.coresecurity.com/content/filename-pseudonyms-vulnerabilities"
+                  good="0.8.33+, 0.7.65+"
+                  vulnerable="nginx/Windows 0.7.52-0.8.32" />
+
+            <item name="An error log data are not sanitized"
+                  cve="2009-4487"
+                  good="none"
+                  vulnerable="all" />
+
+            </security>
+            </section>
+            </article>
             """;
 
     @Test
-    void shouldParseAdvisoriesPage() {
+    void shouldParseAdvisories() {
         // Given / When
-        List<Advisory> advisories = NginxAdvisories.parse(PAGE);
+        List<Advisory> advisories = NginxAdvisories.parse(XML);
         // Then
         assertThat(advisories.size(), is(4));
         assertThat(
@@ -64,26 +96,25 @@ class NginxAdvisoriesUnitTest {
                         new Advisory(
                                 "CVE-2026-123633",
                                 "Use-after-free in HTTP/2",
-                                "medium",
                                 "https://my.f5.com/manage/s/article/K1",
                                 "1.19.7-1.31.8",
                                 "1.31.9+, 1.30.7+")));
     }
 
     @Test
-    void shouldParseBoldSeverityDoubledCvePrefixAndEntities() {
+    void shouldParseAdvisoryWithoutAdvisoryUrlOrPatches() {
         // Given / When
-        Advisory advisory = NginxAdvisories.parse(PAGE).get(1);
+        Advisory advisory = NginxAdvisories.parse(XML).get(1);
         // Then
         assertThat(advisory.id(), is("CVE-2026-121810"));
         assertThat(advisory.title(), is("Memory corruption in HTTP & mail"));
-        assertThat(advisory.severity(), is("major"));
+        assertThat(advisory.advisoryUrl(), is(nullValue()));
     }
 
     @Test
-    void shouldParseAdvisoryWithoutCveUsingItsOwnLink() {
+    void shouldParseAdvisoryWithoutCveUsingItsCoreIdAndHref() {
         // Given / When
-        Advisory advisory = NginxAdvisories.parse(PAGE).get(2);
+        Advisory advisory = NginxAdvisories.parse(XML).get(2);
         // Then
         assertThat(advisory.id(), is("CORE-2010-0121"));
         assertThat(advisory.hasCve(), is(false));
@@ -93,57 +124,65 @@ class NginxAdvisoriesUnitTest {
     }
 
     @Test
-    void shouldFailToParsePageWithEntriesWhichAreNotMatched() {
+    void shouldNotLoadExternalDtd() {
         // Given
-        String page =
-                "<li><p>Title<br>Severity: low<br><a href=\"https://www.cve.org/CVERecord?id=CVE-2020-0001\">CVE-2020-0001</a><br>Not vulnerable: 1.0.6+<br>Vulnerable: 1.0.0-1.0.5</p></li>"
-                        + "<li class=\"new\"><p>Title<br>Severity: low<br><a href=\"https://www.cve.org/CVERecord?id=CVE-2020-0002\">CVE-2020-0002</a><br>Not vulnerable: 1.0.6+<br>Vulnerable: 1.0.0-1.0.5</p></li>";
-        // When / Then
-        assertThrows(IllegalArgumentException.class, () -> NginxAdvisories.parse(page));
-    }
-
-    @Test
-    void shouldParsePageWithOtherFormsOfLineBreak() {
-        // Given
-        String page =
-                "<li><p>Title<BR/>Severity: low<br />"
-                        + "<a href=\"https://www.cve.org/CVERecord?id=CVE-2020-0001\">CVE-2020-0001</a><Br>"
-                        + "Not vulnerable: 1.0.6+<br/>Vulnerable: 1.0.0-1.0.5</p></li>";
+        String xml =
+                """
+                <?xml version="1.0"?>
+                <!DOCTYPE article SYSTEM "http://localhost:1/unreachable.dtd">
+                <article><security>
+                <item name="Title" cve="2020-0001" good="1.0.6+" vulnerable="1.0.0-1.0.5" />
+                </security></article>
+                """;
         // When
-        List<Advisory> advisories = NginxAdvisories.parse(page);
+        List<Advisory> advisories = NginxAdvisories.parse(xml);
         // Then
         assertThat(advisories.size(), is(1));
-        assertThat(advisories.get(0).vulnerable(), is("1.0.0-1.0.5"));
     }
 
     @Test
-    void shouldFailToParsePageWithoutEntries() {
-        // Given / When / Then
-        assertThrows(IllegalArgumentException.class, () -> NginxAdvisories.parse("<html/>"));
-    }
-
-    @Test
-    void shouldFailToParseEntryWithoutVulnerableVersions() {
+    void shouldFailToParseDoctypeWithEntities() {
         // Given
-        String page =
-                "<li><p>Title<br>Severity: low<br><a href=\"https://www.cve.org/CVERecord?id=CVE-2020-0001\">CVE-2020-0001</a><br>Not vulnerable: 1.0.1+</p></li>";
+        String xml =
+                """
+                <?xml version="1.0"?>
+                <!DOCTYPE article [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
+                <article><security>
+                <item name="&xxe;" cve="2020-0001" good="1.0.6+" vulnerable="1.0.0-1.0.5" />
+                </security></article>
+                """;
         // When / Then
-        assertThrows(IllegalArgumentException.class, () -> NginxAdvisories.parse(page));
+        assertThrows(IllegalArgumentException.class, () -> NginxAdvisories.parse(xml));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "",
+                "<html>",
+                "<article><security/></article>",
+                "<article><security><item cve=\"2020-0001\" good=\"1.0.6+\" vulnerable=\"1.0.0-1.0.5\"/></security></article>",
+                "<article><security><item name=\"T\" good=\"1.0.6+\" vulnerable=\"1.0.0-1.0.5\"/></security></article>",
+                "<article><security><item name=\"T\" cve=\"2020-0001\" vulnerable=\"1.0.0-1.0.5\"/></security></article>",
+                "<article><security><item name=\"T\" cve=\"2020-0001\" good=\"1.0.6+\"/></security></article>"
+            })
+    void shouldFailToParseMalformedOrIncompleteInput(String xml) {
+        // Given / When / Then
+        assertThrows(IllegalArgumentException.class, () -> NginxAdvisories.parse(xml));
     }
 
     @Test
-    void shouldConvertAdvisoryWithPatchedStableLineRemovedFromRange() throws Exception {
+    void shouldConvertAdvisoryWithPatchedStableLineRemovedFromRange() {
         // Given
-        Advisory advisory = NginxAdvisories.parse(PAGE).get(0);
+        Advisory advisory = NginxAdvisories.parse(XML).get(0);
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null).orElseThrow();
+        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null, Map.of()).orElseThrow();
         // Then
         assertThat(
                 v.affected(),
                 contains(
                         new VersionRange("1.19.7", "1.30.7", false),
                         new VersionRange("1.31.0", "1.31.9", false)));
-        assertThat(v.severity(), is("medium"));
         assertThat(v.cve(), is("CVE-2026-123633"));
         assertThat(v.source(), is("nginx-advisories"));
         assertThat(
@@ -156,18 +195,17 @@ class NginxAdvisoriesUnitTest {
     }
 
     @Test
-    void shouldNotAffectVersionsOfPatchedStableLine() throws Exception {
+    void shouldNotAffectVersionsOfPatchedStableLine() {
         // Given
         Advisory advisory =
                 new Advisory(
                         "CVE-2022-41741",
                         "Memory corruption",
-                        "medium",
                         null,
                         "1.1.3-1.23.1, 1.0.7-1.0.15",
                         "1.23.2+, 1.22.1+");
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null).orElseThrow();
+        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null, Map.of()).orElseThrow();
         // Then
         assertThat(
                 v.affected(),
@@ -187,25 +225,19 @@ class NginxAdvisoriesUnitTest {
         // Given
         Advisory advisory =
                 new Advisory(
-                        "CVE-2024-24989",
-                        "NULL pointer dereference",
-                        "major",
-                        null,
-                        "1.25.3",
-                        "1.25.4+");
+                        "CVE-2024-24989", "NULL pointer dereference", null, "1.25.3", "1.25.4+");
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null).orElseThrow();
+        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null, Map.of()).orElseThrow();
         // Then
         assertThat(v.affected(), contains(new VersionRange("1.25.3", "1.25.4", false)));
-        assertThat(v.severity(), is("high"));
     }
 
     @Test
     void shouldAssumeWindowsOnlyRanges() {
         // Given
-        Advisory advisory = NginxAdvisories.parse(PAGE).get(2);
+        Advisory advisory = NginxAdvisories.parse(XML).get(2);
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null).orElseThrow();
+        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null, Map.of()).orElseThrow();
         // Then
         assertThat(
                 v.affected(),
@@ -222,72 +254,280 @@ class NginxAdvisoriesUnitTest {
     }
 
     @Test
-    void shouldSkipAdvisoryRatedNone() {
+    void shouldSkipAdvisoryWithoutVersionRanges() {
         // Given
-        Advisory advisory = NginxAdvisories.parse(PAGE).get(3);
+        Advisory advisory = NginxAdvisories.parse(XML).get(3);
         // When
-        var vulnerability = NginxAdvisories.toVulnerability(advisory, null);
+        var vulnerability = NginxAdvisories.toVulnerability(advisory, null, Map.of());
         // Then
         assertThat(vulnerability.isEmpty(), is(true));
     }
 
     @ParameterizedTest
-    @CsvSource({"minor, low", "low, low", "medium, medium", "major, high"})
-    void shouldMapSeverity(String nginx, String expected) {
+    @CsvSource({"LOW, low", "MEDIUM, medium", "HIGH, high", "CRITICAL, critical"})
+    void shouldMapCvssSeverity(String cvssSeverity, String expected) throws Exception {
         // Given
-        Advisory advisory =
-                new Advisory("CVE-2020-0001", "Title", nginx, null, "1.0.0-1.0.5", "1.0.6+");
+        JsonNode record = recordWithMetrics("{ \"cvssV3_1\": " + metric(7.0, cvssSeverity) + " }");
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null).orElseThrow();
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
         // Then
         assertThat(v.severity(), is(expected));
+        assertThat(v.cvss(), is(7.0));
     }
 
     @Test
-    void shouldFailOnUnknownSeverity() {
+    void shouldPreferNewestCvssVersion() throws Exception {
         // Given
-        Advisory advisory =
-                new Advisory("CVE-2020-0001", "Title", "bad", null, "1.0.0-1.0.5", "1.0.6+");
+        JsonNode record =
+                recordWithMetrics(
+                        "{ \"cvssV3_0\": "
+                                + metric(9.8, "CRITICAL")
+                                + ", \"cvssV3_1\": "
+                                + metric(5.0, "MEDIUM")
+                                + ", \"cvssV4_0\": "
+                                + metric(2.0, "LOW")
+                                + " }");
+        // When
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
+        // Then
+        assertThat(v.severity(), is("low"));
+        assertThat(v.cvss(), is(2.0));
+    }
+
+    @Test
+    void shouldUseNewestVersionAcrossMetricsOfTheRecord() throws Exception {
+        // Given
+        JsonNode record =
+                recordWithMetrics(
+                        "{ \"cvssV3_1\": "
+                                + metric(5.0, "MEDIUM")
+                                + " }, { \"cvssV4_0\": "
+                                + metric(8.7, "HIGH")
+                                + " }");
+        // When
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
+        // Then
+        assertThat(v.severity(), is("high"));
+        assertThat(v.cvss(), is(8.7));
+    }
+
+    @Test
+    void shouldSkipUnusableMetricInFavourOfOlderVersion() throws Exception {
+        // Given
+        JsonNode record =
+                recordWithMetrics(
+                        "{ \"cvssV4_0\": "
+                                + metric(0.0, "NONE")
+                                + ", \"cvssV3_1\": "
+                                + metric(6.1, "MEDIUM")
+                                + " }");
+        // When
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
+        // Then
+        assertThat(v.severity(), is("medium"));
+        assertThat(v.cvss(), is(6.1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{ \"containers\": { \"cna\": {} } }",
+                "{ \"containers\": { \"cna\": { \"metrics\": [ { \"other\": { \"baseScore\": 5.0 } } ] } } }",
+                "{ \"containers\": { \"cna\": { \"metrics\": [ { \"cvssV3_1\": { \"baseScore\": 5.0 } } ] } } }",
+                "{ \"containers\": { \"cna\": { \"metrics\": [ { \"cvssV3_1\": { \"baseSeverity\": \"HIGH\" } } ] } } }"
+            })
+    void shouldUseFallbackSeverityAndNoScoreAndWarnWithoutUsableCvssMetric(String json)
+            throws Exception {
+        // Given
+        JsonNode record = MAPPER.readTree(json);
+        // When
+        String output =
+                capture(() -> NginxAdvisories.toVulnerability(advisory(), record, Map.of()));
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
+        // Then
+        assertThat(v.severity(), is("medium"));
+        assertThat(v.cvss(), is(nullValue()));
+        assertThat(output, containsString("WARNING: No CVSS metric for CVE-2020-0001"));
+    }
+
+    @Test
+    void shouldUseCvssMetricOfAdpContainerWhenNoneInCna() throws Exception {
+        // Given
+        JsonNode record =
+                MAPPER.readTree(
+                        "{ \"containers\": { \"cna\": {}, \"adp\": [ { \"title\": \"No metrics\" }, { \"metrics\": [ { \"cvssV3_1\": "
+                                + metric(7.4, "HIGH")
+                                + " } ] } ] } }");
+        // When
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
+        // Then
+        assertThat(v.severity(), is("high"));
+        assertThat(v.cvss(), is(7.4));
+    }
+
+    @Test
+    void shouldPreferCvssMetricOfCnaToThatOfAdpContainer() throws Exception {
+        // Given
+        JsonNode record =
+                MAPPER.readTree(
+                        "{ \"containers\": { \"cna\": { \"metrics\": [ { \"cvssV3_1\": "
+                                + metric(4.0, "MEDIUM")
+                                + " } ] }, \"adp\": [ { \"metrics\": [ { \"cvssV4_0\": "
+                                + metric(9.0, "CRITICAL")
+                                + " } ] } ] } }");
+        // When
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
+        // Then
+        assertThat(v.severity(), is("medium"));
+        assertThat(v.cvss(), is(4.0));
+    }
+
+    @Test
+    void shouldOnlyParseItemsOfSecuritySection() {
+        // Given
+        String xml =
+                """
+                <article>
+                <para><list><item>Not an advisory</item></list></para>
+                <security>
+                <item name="Title" cve="2020-0001" good="1.0.6+" vulnerable="1.0.0-1.0.5" />
+                </security>
+                </article>
+                """;
+        // When
+        List<Advisory> advisories = NginxAdvisories.parse(xml);
+        // Then
+        assertThat(advisories.size(), is(1));
+        assertThat(advisories.get(0).id(), is("CVE-2020-0001"));
+    }
+
+    @Test
+    void shouldFailToParseWithoutSecuritySection() {
+        // Given
+        String xml =
+                "<article><item name=\"T\" cve=\"2020-0001\" good=\"1.0.6+\" vulnerable=\"1.0.0-1.0.5\"/></article>";
         // When / Then
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> NginxAdvisories.toVulnerability(advisory, null));
+        assertThrows(IllegalArgumentException.class, () -> NginxAdvisories.parse(xml));
+    }
+
+    @Test
+    void shouldKeepExistingSeverityAndWarnWithoutUsableCvssMetric() throws Exception {
+        // Given
+        JsonNode record = MAPPER.readTree("{ \"containers\": { \"cna\": {} } }");
+        Map<String, Severity> existing = Map.of("CVE-2020-0001", Severity.HIGH);
+        // When
+        String output =
+                capture(() -> NginxAdvisories.toVulnerability(advisory(), record, existing));
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, existing).orElseThrow();
+        // Then
+        assertThat(v.severity(), is("high"));
+        assertThat(v.cvss(), is(nullValue()));
+        assertThat(output, containsString("WARNING: No CVSS metric for CVE-2020-0001"));
+        assertThat(output, containsString("(kept from the existing data)"));
+    }
+
+    @Test
+    void shouldKeepExistingSeverityWithoutCveRecord() {
+        // Given
+        Advisory advisory = NginxAdvisories.parse(XML).get(2);
+        Map<String, Severity> existing = Map.of("CORE-2010-0121", Severity.HIGH);
+        // When
+        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null, existing).orElseThrow();
+        // Then
+        assertThat(v.severity(), is("high"));
+    }
+
+    @Test
+    void shouldPreferCvssSeverityToExistingSeverity() throws Exception {
+        // Given
+        JsonNode record = recordWithMetrics("{ \"cvssV3_1\": " + metric(3.1, "LOW") + " }");
+        Map<String, Severity> existing = Map.of("CVE-2020-0001", Severity.HIGH);
+        // When
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, existing).orElseThrow();
+        // Then
+        assertThat(v.severity(), is("low"));
+    }
+
+    @Test
+    void shouldGetSeveritiesOfExistingVulnerabilitiesWithKnownSeverities() {
+        // Given
+        KnownVulnerabilities existing =
+                new KnownVulnerabilities(
+                        null,
+                        null,
+                        null,
+                        List.of(
+                                vulnerability("CVE-2020-0001", " High "),
+                                vulnerability("CVE-2020-0002", "low"),
+                                vulnerability("CVE-2020-0003", "bad"),
+                                vulnerability("CVE-2020-0004", null)));
+        // When
+        Map<String, Severity> severities = NginxAdvisories.severities(existing);
+        // Then
+        assertThat(
+                severities,
+                is(Map.of("CVE-2020-0001", Severity.HIGH, "CVE-2020-0002", Severity.LOW)));
+    }
+
+    private static Vulnerability vulnerability(String cve, String severity) {
+        return new Vulnerability(
+                cve, null, "Title", "", severity, null, null, List.of(), List.of(), null, null);
+    }
+
+    @Test
+    void shouldUseFallbackSeverityAndWarnWithoutCveRecord() {
+        // Given
+        Advisory advisory = NginxAdvisories.parse(XML).get(2);
+        // When
+        String output = capture(() -> NginxAdvisories.toVulnerability(advisory, null, Map.of()));
+        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null, Map.of()).orElseThrow();
+        // Then
+        assertThat(v.severity(), is("medium"));
+        assertThat(v.cvss(), is(nullValue()));
+        assertThat(output, containsString("WARNING: No CVSS metric for CORE-2010-0121"));
     }
 
     @ParameterizedTest
     @CsvSource({"all", "1.0-1.2", "1.0.0-1.0.5-1.0.6", "1.0.0 - 1.0.5"})
     void shouldFailOnUnexpectedVulnerableVersions(String vulnerable) {
         // Given
-        Advisory advisory =
-                new Advisory("CVE-2020-0001", "Title", "low", null, vulnerable, "1.0.6+");
+        Advisory advisory = new Advisory("CVE-2020-0001", "Title", null, vulnerable, "1.0.6+");
         // When / Then
         assertThrows(
                 IllegalArgumentException.class,
-                () -> NginxAdvisories.toVulnerability(advisory, null));
+                () -> NginxAdvisories.toVulnerability(advisory, null, Map.of()));
     }
 
     @Test
-    void shouldAddDescriptionCvssAndPublishedDateFromCveRecord() throws Exception {
+    void shouldAddDescriptionAndPublishedDateFromCveRecord() throws Exception {
         // Given
         Advisory advisory =
                 new Advisory(
                         "CVE-2024-7347",
                         "Buffer over-read",
-                        "low",
                         null,
                         "1.5.13-1.27.0",
                         "1.27.1+, 1.26.2+");
         JsonNode record =
-                json(
+                MAPPER.readTree(
                         """
                         { "cveMetadata": { "cveId": "CVE-2024-7347", "datePublished": "2024-08-14T14:32:33.913Z" },
                           "containers": { "cna": {
                             "datePublic": "2024-08-14T14:00:00.000Z",
                             "descriptions": [ { "lang": "en", "value": "NGINX Open Source and NGINX Plus have a vulnerability in the ngx_http_mp4_module, which might allow an attacker to over-read worker process memory." } ],
-                            "metrics": [ { "format": "CVSS", "cvssV3_1": { "baseScore": 5.7 }, "cvssV4_0": { "baseScore": 5.9 } } ] } } }
+                            "metrics": [ { "format": "CVSS", "cvssV3_1": { "baseScore": 5.7, "baseSeverity": "MEDIUM" }, "cvssV4_0": { "baseScore": 5.9, "baseSeverity": "MEDIUM" } } ] } } }
                         """);
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory, record).orElseThrow();
+        Vulnerability v = NginxAdvisories.toVulnerability(advisory, record, Map.of()).orElseThrow();
         // Then
         assertThat(
                 v.description(),
@@ -298,33 +538,30 @@ class NginxAdvisoriesUnitTest {
     }
 
     @Test
-    void shouldUseCvssV3WhenNoV4AndPublicDateWhenNoPublishedDate() throws Exception {
+    void shouldUsePublicDateWhenNoPublishedDate() throws Exception {
         // Given
-        Advisory advisory =
-                new Advisory("CVE-2010-2266", "Title", "low", null, "1.0.0-1.0.5", "1.0.6+");
         JsonNode record =
-                json(
+                MAPPER.readTree(
                         """
                         { "containers": { "cna": {
                             "datePublic": "2010-06-01T00:00:00.000Z",
-                            "descriptions": [ { "lang": "en", "value": "Something happens." } ],
-                            "metrics": [ { "cvssV3_0": { "baseScore": 7.5 } } ] } } }
+                            "descriptions": [ { "lang": "en", "value": "Something happens." } ] } } }
                         """);
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory, record).orElseThrow();
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
         // Then
-        assertThat(v.cvss(), is(7.5));
         assertThat(v.published(), is("2010-06-01"));
+        assertThat(v.description(), is("Something happens."));
     }
 
     @Test
     void shouldLeaveDetailsEmptyForRecordWithoutThem() throws Exception {
         // Given
-        Advisory advisory =
-                new Advisory("CVE-2010-2266", "Title", "low", null, "1.0.0-1.0.5", "1.0.6+");
-        JsonNode record = json("{ \"containers\": { \"cna\": {} } }");
+        JsonNode record = MAPPER.readTree("{ \"containers\": { \"cna\": {} } }");
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory, record).orElseThrow();
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
         // Then
         assertThat(v.description(), is(""));
         assertThat(v.cvss(), is(nullValue()));
@@ -332,7 +569,28 @@ class NginxAdvisoriesUnitTest {
         assertThat(v.affected().isEmpty(), is(false));
     }
 
-    private static JsonNode json(String json) throws Exception {
-        return MAPPER.readTree(json);
+    private static Advisory advisory() {
+        return new Advisory("CVE-2020-0001", "Title", null, "1.0.0-1.0.5", "1.0.6+");
+    }
+
+    private static String metric(double score, String severity) {
+        return "{ \"baseScore\": " + score + ", \"baseSeverity\": \"" + severity + "\" }";
+    }
+
+    private static JsonNode recordWithMetrics(String metrics) throws Exception {
+        return MAPPER.readTree(
+                "{ \"containers\": { \"cna\": { \"metrics\": [ " + metrics + " ] } } }");
+    }
+
+    private static String capture(Runnable action) {
+        PrintStream original = System.out;
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(out));
+        try {
+            action.run();
+        } finally {
+            System.setOut(original);
+        }
+        return out.toString();
     }
 }

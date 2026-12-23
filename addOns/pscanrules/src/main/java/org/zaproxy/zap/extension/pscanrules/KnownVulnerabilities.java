@@ -168,13 +168,18 @@ record KnownVulnerabilities(
 
         /** Returns the severity for the given data file value, {@link #LOW} if not recognised. */
         static Severity of(String value) {
+            return find(value).orElse(LOW);
+        }
+
+        /** Returns the severity for the given data file value, empty if not recognised. */
+        static Optional<Severity> find(String value) {
             if (value == null) {
-                return LOW;
+                return Optional.empty();
             }
             try {
-                return valueOf(value.trim().toUpperCase(Locale.ROOT));
+                return Optional.of(valueOf(value.trim().toUpperCase(Locale.ROOT)));
             } catch (IllegalArgumentException e) {
-                return LOW;
+                return Optional.empty();
             }
         }
     }

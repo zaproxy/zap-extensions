@@ -20,25 +20,36 @@
 package org.zaproxy.zap.extension.pscanrules;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.io.IOException;
+import java.io.StringReader;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
+import javax.xml.parsers.ParserConfigurationException;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
+import org.xml.sax.SAXException;
 import org.zaproxy.zap.extension.pscanrules.AdvisoryUtils.ParsedRange;
 import org.zaproxy.zap.extension.pscanrules.KnownVulnerabilities.Severity;
 import org.zaproxy.zap.extension.pscanrules.KnownVulnerabilities.Vulnerability;
+import org.zaproxy.zap.utils.XmlUtils;
 
 /**
- * Converts the security advisories listed on the nginx.org page {@link #ADVISORIES_URL} into {@link
- * Vulnerability vulnerabilities}. The page gives, for each issue, a title, a severity, the
- * vulnerable version ranges (first to last vulnerable release, inclusive) and the releases which
- * are not vulnerable ({@code 1.27.0+, 1.26.1+}, the first fixed release of each line). It has no
- * description or publication date, so those come from the CVE record of each issue.
+ * Converts the security advisories in the nginx.org source file {@link #XML_URL} into {@link
+ * Vulnerability vulnerabilities}. The file gives, for each issue, a title, the CVE (or the
+ * identifier of another party), the vulnerable version ranges (first to last vulnerable release,
+ * inclusive) and the releases which are not vulnerable ({@code 1.27.0+, 1.26.1+}, the first fixed
+ * release of each line). It has no severity (the project stopped rating its issues), description or
+ * publication date, so those come from the CVE record of each issue.
  *
  * <p>The vulnerable ranges span the lines which were patched, e.g. {@code 1.1.3-1.23.1} for an
  * issue fixed in the stable line from {@code 1.22.1}, so the patched releases of each stable line
@@ -47,53 +58,48 @@ import org.zaproxy.zap.extension.pscanrules.KnownVulnerabilities.Vulnerability;
 final class NginxAdvisories {
 
     static final String SOURCE_GENERATED = "nginx-advisories";
+    static final String XML_URL =
+            "https://raw.githubusercontent.com/nginx/nginx.org/master/xml/en/security_advisories.xml";
     static final String ADVISORIES_URL = "https://nginx.org/en/security_advisories.html";
     static final String CVE_API_URL = "https://cveawg.mitre.org/api/cve/";
 
-    private static final Pattern ENTRY = Pattern.compile("<li><p>(.*?)</p></li>", Pattern.DOTALL);
-    private static final String BREAK = "(?i)<br\\s*/?>";
-    private static final Pattern VULNERABLE_FIELD = Pattern.compile(BREAK + "\\s*Vulnerable:");
-    private static final Pattern TAG = Pattern.compile("<[^>]*>");
-    private static final Pattern LINK =
-            Pattern.compile("<a href=\"([^\"]+)\">([^<]*)</a>", Pattern.CASE_INSENSITIVE);
-
-    /**
-     * The identifier of an advisory, a CVE or one from another source such as {@code
-     * CORE-2010-0121}. The page has had a doubled {@code CVE-CVE-} prefix.
-     */
-    private static final Pattern ID = Pattern.compile("^(?:CVE-)?((?:CVE|CORE)-\\d{4}-\\d{3,})$");
+    /** The simple DOCTYPE of the file, which refers to a DTD and has no internal subset. */
+    private static final Pattern DOCTYPE = Pattern.compile("<!DOCTYPE[^\\[>]*>");
 
     private static final Pattern VERSION = Pattern.compile("\\d{1,6}\\.\\d{1,6}\\.\\d{1,6}");
     private static final Pattern FIXED = Pattern.compile("^(\\d+\\.\\d+\\.\\d+)\\+$");
     private static final Pattern WINDOWS = Pattern.compile("^nginx/Windows\\s+");
 
-    /** The project's own ratings; the issues rated {@code none} are not vulnerabilities. */
-    private static final Map<String, Severity> SEVERITIES =
-            Map.of(
-                    "minor", Severity.LOW,
-                    "low", Severity.LOW,
-                    "medium", Severity.MEDIUM,
-                    "major", Severity.HIGH);
+    /** The {@code vulnerable} and {@code good} values of an issue which has no version ranges. */
+    private static final String ALL = "all";
 
-    private static final String SEVERITY_NONE = "none";
+    private static final String NONE = "none";
+
+    /** The CVSS severities in the data of the CVE records, {@code NONE} is not a severity. */
+    private static final Set<Severity> CVSS_SEVERITIES =
+            Set.of(Severity.LOW, Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL);
 
     /**
-     * An advisory as listed on the page.
+     * The severity of the new issues which have no usable CVSS metric, e.g. those with no CVE or
+     * whose CVE record is not (yet) published or has no scores. A warning is reported for each.
+     */
+    private static final Severity SEVERITY_NO_CVSS = Severity.MEDIUM;
+
+    /** The CVSS versions of the metrics of a CVE record, newest first. */
+    private static final List<String> CVSS_VERSIONS = List.of("cvssV4_0", "cvssV3_1", "cvssV3_0");
+
+    /**
+     * An advisory as listed in the source file.
      *
      * @param id the CVE, or the identifier of the advisory when it has none
      * @param title the title
-     * @param severity the project's severity rating
-     * @param advisoryUrl the project's own advisory, {@code null} if none
+     * @param advisoryUrl the project's own advisory (or that of another party), {@code null} if
+     *     none
      * @param vulnerable the vulnerable versions, e.g. {@code 1.25.0-1.25.5, 1.26.0}
      * @param notVulnerable the versions which are not vulnerable, e.g. {@code 1.27.0+, 1.26.1+}
      */
     record Advisory(
-            String id,
-            String title,
-            String severity,
-            String advisoryUrl,
-            String vulnerable,
-            String notVulnerable) {
+            String id, String title, String advisoryUrl, String vulnerable, String notVulnerable) {
 
         boolean hasCve() {
             return KnownVulnerabilities.isCve(id);
@@ -103,91 +109,113 @@ final class NginxAdvisories {
     private NginxAdvisories() {}
 
     /**
-     * Parses the advisories page.
+     * Parses the advisories file, with ZAP's XML parser which does not load external resources.
      *
-     * @param html the page
-     * @return the advisories, in page order
-     * @throws IllegalArgumentException if an entry cannot be understood, so that changes to the
-     *     page are noticed rather than silently dropped
+     * @param xml the file
+     * @return the advisories, in file order
+     * @throws IllegalArgumentException if the file is not valid XML, has no advisories, or an
+     *     advisory cannot be understood, so that changes to the file are noticed rather than
+     *     silently dropped
      */
-    static List<Advisory> parse(String html) {
-        List<Advisory> advisories =
-                ENTRY.matcher(html).results().map(m -> parseEntry(m.group(1))).toList();
-        // Every entry has a "Vulnerable:" field, so a difference means entries were not matched.
-        long expected = VULNERABLE_FIELD.matcher(html).results().count();
-        if (advisories.isEmpty() || advisories.size() != expected) {
-            throw new IllegalArgumentException(
-                    "Parsed " + advisories.size() + " advisories but the page has " + expected);
+    static List<Advisory> parse(String xml) {
+        Document document;
+        try {
+            // ZAP's parser rejects any DOCTYPE, the file's one (it refers to a DTD which is not
+            // needed) is removed. Any other, e.g. one with entities, is still rejected.
+            document =
+                    XmlUtils.newXxeDisabledDocumentBuilderFactory()
+                            .newDocumentBuilder()
+                            .parse(
+                                    new InputSource(
+                                            new StringReader(
+                                                    DOCTYPE.matcher(xml).replaceFirst(""))));
+        } catch (ParserConfigurationException | SAXException | IOException e) {
+            throw new IllegalArgumentException("Cannot parse the advisories: " + e.getMessage(), e);
+        }
+        List<Advisory> advisories = new ArrayList<>();
+        NodeList sections = document.getElementsByTagName("security");
+        for (int i = 0; i < sections.getLength(); i++) {
+            // Only the advisories, not any other item in the file.
+            NodeList items = sections.item(i).getChildNodes();
+            for (int j = 0; j < items.getLength(); j++) {
+                if (items.item(j) instanceof Element item && "item".equals(item.getTagName())) {
+                    advisories.add(parseItem(item));
+                }
+            }
+        }
+        if (advisories.isEmpty()) {
+            throw new IllegalArgumentException("The advisories file has no advisories");
         }
         return advisories;
     }
 
-    private static Advisory parseEntry(String entry) {
-        String[] fields = entry.split(BREAK);
-        String title = text(fields[0]);
-        String severity = null;
-        String vulnerable = null;
-        String notVulnerable = null;
-        for (String field : fields) {
-            String value = text(field);
-            if (value.startsWith("Severity:")) {
-                severity = value.substring("Severity:".length()).trim().toLowerCase(Locale.ROOT);
-            } else if (value.startsWith("Not vulnerable:")) {
-                notVulnerable = value.substring("Not vulnerable:".length()).trim();
-            } else if (value.startsWith("Vulnerable:")) {
-                vulnerable = value.substring("Vulnerable:".length()).trim();
-            }
+    private static Advisory parseItem(Element item) {
+        String title = attribute(item, "name");
+        String cve = attribute(item, "cve");
+        String id = cve != null ? "CVE-" + cve : attribute(item, "core");
+        String advisoryUrl = attribute(item, "advisory");
+        if (advisoryUrl == null) {
+            advisoryUrl = attribute(item, "href");
         }
-        String id = null;
-        String advisoryUrl = null;
-        String idUrl = null;
-        Matcher link = LINK.matcher(entry);
-        while (link.find()) {
-            String linkText = link.group(2).trim();
-            Matcher idMatcher = ID.matcher(linkText);
-            if (idMatcher.matches()) {
-                if (id == null) {
-                    id = idMatcher.group(1);
-                    idUrl = link.group(1);
-                }
-            } else if ("Advisory".equals(linkText) && advisoryUrl == null) {
-                advisoryUrl = link.group(1);
-            }
-        }
-        if (id == null || severity == null || vulnerable == null || notVulnerable == null) {
+        String vulnerable = attribute(item, "vulnerable");
+        String notVulnerable = attribute(item, "good");
+        if (id == null || title == null || vulnerable == null || notVulnerable == null) {
             throw new IllegalArgumentException("Cannot parse the advisory: " + title);
         }
-        // An advisory by another party, e.g. CORE-2010-0121, is linked with its ID as the text.
-        if (advisoryUrl == null && !KnownVulnerabilities.isCve(id)) {
-            advisoryUrl = idUrl;
-        }
-        return new Advisory(id, title, severity, advisoryUrl, vulnerable, notVulnerable);
+        return new Advisory(id, title, advisoryUrl, vulnerable, notVulnerable);
+    }
+
+    /** The trimmed value of the attribute, {@code null} if it is missing or empty. */
+    private static String attribute(Element element, String name) {
+        String value = element.getAttribute(name).trim();
+        return value.isEmpty() ? null : value;
     }
 
     /**
-     * Converts an advisory, returning empty when it is rated {@code none} by the project, which is
-     * the case of issues which are not vulnerabilities, e.g. unsanitised error log data.
+     * Converts an advisory, returning empty when it has no version ranges ({@code vulnerable="all"}
+     * and {@code good="none"}), which is the case of issues which are not vulnerabilities, e.g.
+     * unsanitised error log data.
+     *
+     * <p>The severity and the score are those of the newest CVSS metric of the CVE record. When
+     * there is no usable metric (no CVE, no published record, or no scores) the score is left out,
+     * a warning is reported, and the severity is the existing one of the issue, so that the ratings
+     * of the older issues, which have no scores, are kept, else {@link #SEVERITY_NO_CVSS}.
      *
      * @param advisory the advisory
      * @param cveRecord the CVE record of the advisory in CVE JSON 5 format, {@code null} if it has
      *     none or it is not published
+     * @param existingSeverities the severities of the existing vulnerabilities, by ID, see {@link
+     *     #severities(KnownVulnerabilities)}
      * @return the vulnerability, or empty
      * @throws IllegalArgumentException if the advisory cannot be understood
      */
-    static Optional<Vulnerability> toVulnerability(Advisory advisory, JsonNode cveRecord) {
+    static Optional<Vulnerability> toVulnerability(
+            Advisory advisory, JsonNode cveRecord, Map<String, Severity> existingSeverities) {
         String id = advisory.id();
-        if (SEVERITY_NONE.equals(advisory.severity())) {
-            System.out.printf("Skipping %s, its severity is none: %s%n", id, advisory.title());
+        if (ALL.equals(advisory.vulnerable()) && NONE.equals(advisory.notVulnerable())) {
+            System.out.printf("Skipping %s, it has no version ranges: %s%n", id, advisory.title());
             return Optional.empty();
-        }
-        Severity severity = SEVERITIES.get(advisory.severity());
-        if (severity == null) {
-            throw new IllegalArgumentException(id + ": unknown severity " + advisory.severity());
         }
 
         List<ParsedRange> ranges = AdvisoryUtils.sorted(ranges(advisory), id);
 
-        JsonNode cna = cveRecord == null ? null : cveRecord.path("containers").path("cna");
+        JsonNode containers = cveRecord == null ? null : cveRecord.path("containers");
+        JsonNode cna = containers == null ? null : containers.path("cna");
+        JsonNode metric = containers == null ? null : cvssMetric(containers).orElse(null);
+        Severity severity;
+        Double cvss = null;
+        if (metric != null) {
+            severity = Severity.of(metric.path("baseSeverity").asText());
+            cvss = metric.path("baseScore").asDouble();
+        } else {
+            Severity existing = existingSeverities.get(id);
+            severity = existing != null ? existing : SEVERITY_NO_CVSS;
+            System.out.printf(
+                    "WARNING: No CVSS metric for %s, its severity is %s (%s) and it has no score.%n",
+                    id,
+                    severity.getKey(),
+                    existing != null ? "kept from the existing data" : "assumed");
+        }
         List<String> links = new ArrayList<>();
         if (advisory.advisoryUrl() != null) {
             links.add(advisory.advisoryUrl());
@@ -204,12 +232,27 @@ final class NginxAdvisories {
                         advisory.title(),
                         cna == null ? "" : AdvisoryUtils.firstParagraph(description(cna)),
                         severity.getKey(),
-                        cna == null ? null : cvss(cna),
+                        cvss,
                         null,
                         ranges.stream().map(ParsedRange::toVersionRange).toList(),
                         links,
                         cna == null ? null : published(cveRecord, cna),
                         SOURCE_GENERATED));
+    }
+
+    /**
+     * The severities of the existing vulnerabilities, by ID, those with a known severity.
+     *
+     * @param existing the existing vulnerabilities
+     * @return the severities
+     */
+    static Map<String, Severity> severities(KnownVulnerabilities existing) {
+        Map<String, Severity> severities = new HashMap<>();
+        for (Vulnerability vulnerability : existing.vulnerabilities()) {
+            Severity.find(vulnerability.severity())
+                    .ifPresent(severity -> severities.put(vulnerability.cve(), severity));
+        }
+        return severities;
     }
 
     /**
@@ -294,17 +337,28 @@ final class NginxAdvisories {
                 .orElse("");
     }
 
-    /** The base score of the first CVSS metric, newest version first, {@code null} if none. */
-    private static Double cvss(JsonNode cna) {
-        return Stream.of("cvssV4_0", "cvssV3_1", "cvssV3_0")
-                .flatMap(
-                        version ->
-                                stream(cna.path("metrics"))
-                                        .map(m -> m.path(version).path("baseScore")))
-                .filter(JsonNode::isNumber)
-                .map(JsonNode::asDouble)
-                .findFirst()
-                .orElse(null);
+    /**
+     * The first CVSS metric with a score and a severity, from the CNA container of the record, else
+     * from the first ADP container (e.g. CISA-ADP) which has one, the newest version first. Metrics
+     * with other severities, e.g. {@code NONE}, are not used.
+     */
+    private static Optional<JsonNode> cvssMetric(JsonNode containers) {
+        return Stream.concat(Stream.of(containers.path("cna")), stream(containers.path("adp")))
+                .map(NginxAdvisories::cvssMetricOf)
+                .flatMap(Optional::stream)
+                .findFirst();
+    }
+
+    private static Optional<JsonNode> cvssMetricOf(JsonNode container) {
+        return CVSS_VERSIONS.stream()
+                .flatMap(version -> stream(container.path("metrics")).map(m -> m.path(version)))
+                .filter(
+                        m ->
+                                m.path("baseScore").isNumber()
+                                        && Severity.find(m.path("baseSeverity").asText())
+                                                .filter(CVSS_SEVERITIES::contains)
+                                                .isPresent())
+                .findFirst();
     }
 
     /** The date part of the publication date of the record, else of the public date. */
@@ -320,18 +374,5 @@ final class NginxAdvisories {
 
     private static Stream<JsonNode> stream(JsonNode array) {
         return array.isArray() ? StreamSupport.stream(array.spliterator(), false) : Stream.empty();
-    }
-
-    /** The text of the HTML fragment, without tags and with the common entities decoded. */
-    private static String text(String html) {
-        return TAG.matcher(html)
-                .replaceAll("")
-                .replace("&lt;", "<")
-                .replace("&gt;", ">")
-                .replace("&quot;", "\"")
-                .replace("&#39;", "'")
-                .replace("&amp;", "&")
-                .replaceAll("\\s+", " ")
-                .trim();
     }
 }
