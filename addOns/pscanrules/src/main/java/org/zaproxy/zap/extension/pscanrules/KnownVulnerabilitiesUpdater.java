@@ -201,11 +201,6 @@ final class KnownVulnerabilitiesUpdater {
                         getIfFound(client, NginxAdvisories.CVE_API_URL + advisory.id());
                 if (body.isPresent()) {
                     record = MAPPER.readTree(body.get());
-                } else {
-                    System.out.printf(
-                            "WARNING: No CVE record for %s, its description, CVSS score and date are"
-                                    + " missing.%n",
-                            advisory.id());
                 }
                 Thread.sleep(CVE_API_DELAY.toMillis());
             }

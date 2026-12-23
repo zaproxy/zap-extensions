@@ -264,7 +264,7 @@ class NginxAdvisoriesUnitTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"LOW, low", "MEDIUM, medium", "HIGH, high", "CRITICAL, high"})
+    @CsvSource({"LOW, low", "MEDIUM, medium", "HIGH, high", "CRITICAL, critical"})
     void shouldMapCvssSeverity(String cvssSeverity, String expected) throws Exception {
         // Given
         JsonNode record = recordWithMetrics("{ \"cvssV3_1\": " + metric(7.0, cvssSeverity) + " }");
@@ -356,6 +356,68 @@ class NginxAdvisoriesUnitTest {
     }
 
     @Test
+    void shouldUseCvssMetricOfAdpContainerWhenNoneInCna() throws Exception {
+        // Given
+        JsonNode record =
+                MAPPER.readTree(
+                        "{ \"containers\": { \"cna\": {}, \"adp\": [ { \"title\": \"No metrics\" }, { \"metrics\": [ { \"cvssV3_1\": "
+                                + metric(7.4, "HIGH")
+                                + " } ] } ] } }");
+        // When
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
+        // Then
+        assertThat(v.severity(), is("high"));
+        assertThat(v.cvss(), is(7.4));
+    }
+
+    @Test
+    void shouldPreferCvssMetricOfCnaToThatOfAdpContainer() throws Exception {
+        // Given
+        JsonNode record =
+                MAPPER.readTree(
+                        "{ \"containers\": { \"cna\": { \"metrics\": [ { \"cvssV3_1\": "
+                                + metric(4.0, "MEDIUM")
+                                + " } ] }, \"adp\": [ { \"metrics\": [ { \"cvssV4_0\": "
+                                + metric(9.0, "CRITICAL")
+                                + " } ] } ] } }");
+        // When
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
+        // Then
+        assertThat(v.severity(), is("medium"));
+        assertThat(v.cvss(), is(4.0));
+    }
+
+    @Test
+    void shouldOnlyParseItemsOfSecuritySection() {
+        // Given
+        String xml =
+                """
+                <article>
+                <para><list><item>Not an advisory</item></list></para>
+                <security>
+                <item name="Title" cve="2020-0001" good="1.0.6+" vulnerable="1.0.0-1.0.5" />
+                </security>
+                </article>
+                """;
+        // When
+        List<Advisory> advisories = NginxAdvisories.parse(xml);
+        // Then
+        assertThat(advisories.size(), is(1));
+        assertThat(advisories.get(0).id(), is("CVE-2020-0001"));
+    }
+
+    @Test
+    void shouldFailToParseWithoutSecuritySection() {
+        // Given
+        String xml =
+                "<article><item name=\"T\" cve=\"2020-0001\" good=\"1.0.6+\" vulnerable=\"1.0.0-1.0.5\"/></article>";
+        // When / Then
+        assertThrows(IllegalArgumentException.class, () -> NginxAdvisories.parse(xml));
+    }
+
+    @Test
     void shouldKeepExistingSeverityAndWarnWithoutUsableCvssMetric() throws Exception {
         // Given
         JsonNode record = MAPPER.readTree("{ \"containers\": { \"cna\": {} } }");
@@ -369,7 +431,7 @@ class NginxAdvisoriesUnitTest {
         assertThat(v.severity(), is("high"));
         assertThat(v.cvss(), is(nullValue()));
         assertThat(output, containsString("WARNING: No CVSS metric for CVE-2020-0001"));
-        assertThat(output, containsString("(kept)"));
+        assertThat(output, containsString("(kept from the existing data)"));
     }
 
     @Test
@@ -404,7 +466,7 @@ class NginxAdvisoriesUnitTest {
                         null,
                         null,
                         List.of(
-                                vulnerability("CVE-2020-0001", "high"),
+                                vulnerability("CVE-2020-0001", " High "),
                                 vulnerability("CVE-2020-0002", "low"),
                                 vulnerability("CVE-2020-0003", "bad"),
                                 vulnerability("CVE-2020-0004", null)));

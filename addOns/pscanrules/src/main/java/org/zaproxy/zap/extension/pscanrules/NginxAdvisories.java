@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -74,16 +75,9 @@ final class NginxAdvisories {
 
     private static final String NONE = "none";
 
-    /**
-     * The CVSS severities, in the data of the CVE records, mapped to ours which has no separate
-     * critical severity.
-     */
-    private static final Map<String, Severity> CVSS_SEVERITIES =
-            Map.of(
-                    "LOW", Severity.LOW,
-                    "MEDIUM", Severity.MEDIUM,
-                    "HIGH", Severity.HIGH,
-                    "CRITICAL", Severity.HIGH);
+    /** The CVSS severities in the data of the CVE records, {@code NONE} is not a severity. */
+    private static final Set<Severity> CVSS_SEVERITIES =
+            Set.of(Severity.LOW, Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL);
 
     /**
      * The severity of the new issues which have no usable CVSS metric, e.g. those with no CVE or
@@ -138,10 +132,16 @@ final class NginxAdvisories {
         } catch (ParserConfigurationException | SAXException | IOException e) {
             throw new IllegalArgumentException("Cannot parse the advisories: " + e.getMessage(), e);
         }
-        NodeList items = document.getElementsByTagName("item");
         List<Advisory> advisories = new ArrayList<>();
-        for (int i = 0; i < items.getLength(); i++) {
-            advisories.add(parseItem((Element) items.item(i)));
+        NodeList sections = document.getElementsByTagName("security");
+        for (int i = 0; i < sections.getLength(); i++) {
+            // Only the advisories, not any other item in the file.
+            NodeList items = sections.item(i).getChildNodes();
+            for (int j = 0; j < items.getLength(); j++) {
+                if (items.item(j) instanceof Element item && "item".equals(item.getTagName())) {
+                    advisories.add(parseItem(item));
+                }
+            }
         }
         if (advisories.isEmpty()) {
             throw new IllegalArgumentException("The advisories file has no advisories");
@@ -199,19 +199,22 @@ final class NginxAdvisories {
 
         List<ParsedRange> ranges = AdvisoryUtils.sorted(ranges(advisory), id);
 
-        JsonNode cna = cveRecord == null ? null : cveRecord.path("containers").path("cna");
-        JsonNode metric = cna == null ? null : cvssMetric(cna).orElse(null);
-        Severity severity = SEVERITY_NO_CVSS;
+        JsonNode containers = cveRecord == null ? null : cveRecord.path("containers");
+        JsonNode cna = containers == null ? null : containers.path("cna");
+        JsonNode metric = containers == null ? null : cvssMetric(containers).orElse(null);
+        Severity severity;
         Double cvss = null;
         if (metric != null) {
-            severity = CVSS_SEVERITIES.get(metric.path("baseSeverity").asText());
+            severity = Severity.of(metric.path("baseSeverity").asText());
             cvss = metric.path("baseScore").asDouble();
         } else {
             Severity existing = existingSeverities.get(id);
             severity = existing != null ? existing : SEVERITY_NO_CVSS;
             System.out.printf(
                     "WARNING: No CVSS metric for %s, its severity is %s (%s) and it has no score.%n",
-                    id, severity.getKey(), existing != null ? "kept" : "assumed");
+                    id,
+                    severity.getKey(),
+                    existing != null ? "kept from the existing data" : "assumed");
         }
         List<String> links = new ArrayList<>();
         if (advisory.advisoryUrl() != null) {
@@ -246,10 +249,8 @@ final class NginxAdvisories {
     static Map<String, Severity> severities(KnownVulnerabilities existing) {
         Map<String, Severity> severities = new HashMap<>();
         for (Vulnerability vulnerability : existing.vulnerabilities()) {
-            Stream.of(Severity.values())
-                    .filter(s -> s.getKey().equals(vulnerability.severity()))
-                    .findFirst()
-                    .ifPresent(s -> severities.put(vulnerability.cve(), s));
+            Severity.find(vulnerability.severity())
+                    .ifPresent(severity -> severities.put(vulnerability.cve(), severity));
         }
         return severities;
     }
@@ -337,17 +338,26 @@ final class NginxAdvisories {
     }
 
     /**
-     * The first CVSS metric with a score and a known severity, the newest version first. Metrics
+     * The first CVSS metric with a score and a severity, from the CNA container of the record, else
+     * from the first ADP container (e.g. CISA-ADP) which has one, the newest version first. Metrics
      * with other severities, e.g. {@code NONE}, are not used.
      */
-    private static Optional<JsonNode> cvssMetric(JsonNode cna) {
+    private static Optional<JsonNode> cvssMetric(JsonNode containers) {
+        return Stream.concat(Stream.of(containers.path("cna")), stream(containers.path("adp")))
+                .map(NginxAdvisories::cvssMetricOf)
+                .flatMap(Optional::stream)
+                .findFirst();
+    }
+
+    private static Optional<JsonNode> cvssMetricOf(JsonNode container) {
         return CVSS_VERSIONS.stream()
-                .flatMap(version -> stream(cna.path("metrics")).map(m -> m.path(version)))
+                .flatMap(version -> stream(container.path("metrics")).map(m -> m.path(version)))
                 .filter(
                         m ->
                                 m.path("baseScore").isNumber()
-                                        && CVSS_SEVERITIES.containsKey(
-                                                m.path("baseSeverity").asText()))
+                                        && Severity.find(m.path("baseSeverity").asText())
+                                                .filter(CVSS_SEVERITIES::contains)
+                                                .isPresent())
                 .findFirst();
     }
 
