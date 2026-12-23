@@ -31,10 +31,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.zaproxy.zap.extension.pscanrules.KnownVulnerabilities.Severity;
 import org.zaproxy.zap.extension.pscanrules.KnownVulnerabilities.VersionRange;
 import org.zaproxy.zap.extension.pscanrules.KnownVulnerabilities.Vulnerability;
 import org.zaproxy.zap.extension.pscanrules.NginxAdvisories.Advisory;
@@ -174,7 +176,7 @@ class NginxAdvisoriesUnitTest {
         // Given
         Advisory advisory = NginxAdvisories.parse(XML).get(0);
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null).orElseThrow();
+        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null, Map.of()).orElseThrow();
         // Then
         assertThat(
                 v.affected(),
@@ -203,7 +205,7 @@ class NginxAdvisoriesUnitTest {
                         "1.1.3-1.23.1, 1.0.7-1.0.15",
                         "1.23.2+, 1.22.1+");
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null).orElseThrow();
+        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null, Map.of()).orElseThrow();
         // Then
         assertThat(
                 v.affected(),
@@ -225,7 +227,7 @@ class NginxAdvisoriesUnitTest {
                 new Advisory(
                         "CVE-2024-24989", "NULL pointer dereference", null, "1.25.3", "1.25.4+");
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null).orElseThrow();
+        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null, Map.of()).orElseThrow();
         // Then
         assertThat(v.affected(), contains(new VersionRange("1.25.3", "1.25.4", false)));
     }
@@ -235,7 +237,7 @@ class NginxAdvisoriesUnitTest {
         // Given
         Advisory advisory = NginxAdvisories.parse(XML).get(2);
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null).orElseThrow();
+        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null, Map.of()).orElseThrow();
         // Then
         assertThat(
                 v.affected(),
@@ -256,7 +258,7 @@ class NginxAdvisoriesUnitTest {
         // Given
         Advisory advisory = NginxAdvisories.parse(XML).get(3);
         // When
-        var vulnerability = NginxAdvisories.toVulnerability(advisory, null);
+        var vulnerability = NginxAdvisories.toVulnerability(advisory, null, Map.of());
         // Then
         assertThat(vulnerability.isEmpty(), is(true));
     }
@@ -267,7 +269,8 @@ class NginxAdvisoriesUnitTest {
         // Given
         JsonNode record = recordWithMetrics("{ \"cvssV3_1\": " + metric(7.0, cvssSeverity) + " }");
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory(), record).orElseThrow();
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
         // Then
         assertThat(v.severity(), is(expected));
         assertThat(v.cvss(), is(7.0));
@@ -286,7 +289,8 @@ class NginxAdvisoriesUnitTest {
                                 + metric(2.0, "LOW")
                                 + " }");
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory(), record).orElseThrow();
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
         // Then
         assertThat(v.severity(), is("low"));
         assertThat(v.cvss(), is(2.0));
@@ -303,7 +307,8 @@ class NginxAdvisoriesUnitTest {
                                 + metric(8.7, "HIGH")
                                 + " }");
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory(), record).orElseThrow();
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
         // Then
         assertThat(v.severity(), is("high"));
         assertThat(v.cvss(), is(8.7));
@@ -320,7 +325,8 @@ class NginxAdvisoriesUnitTest {
                                 + metric(6.1, "MEDIUM")
                                 + " }");
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory(), record).orElseThrow();
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
         // Then
         assertThat(v.severity(), is("medium"));
         assertThat(v.cvss(), is(6.1));
@@ -339,8 +345,10 @@ class NginxAdvisoriesUnitTest {
         // Given
         JsonNode record = MAPPER.readTree(json);
         // When
-        String output = capture(() -> NginxAdvisories.toVulnerability(advisory(), record));
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory(), record).orElseThrow();
+        String output =
+                capture(() -> NginxAdvisories.toVulnerability(advisory(), record, Map.of()));
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
         // Then
         assertThat(v.severity(), is("medium"));
         assertThat(v.cvss(), is(nullValue()));
@@ -348,12 +356,78 @@ class NginxAdvisoriesUnitTest {
     }
 
     @Test
+    void shouldKeepExistingSeverityAndWarnWithoutUsableCvssMetric() throws Exception {
+        // Given
+        JsonNode record = MAPPER.readTree("{ \"containers\": { \"cna\": {} } }");
+        Map<String, Severity> existing = Map.of("CVE-2020-0001", Severity.HIGH);
+        // When
+        String output =
+                capture(() -> NginxAdvisories.toVulnerability(advisory(), record, existing));
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, existing).orElseThrow();
+        // Then
+        assertThat(v.severity(), is("high"));
+        assertThat(v.cvss(), is(nullValue()));
+        assertThat(output, containsString("WARNING: No CVSS metric for CVE-2020-0001"));
+        assertThat(output, containsString("(kept)"));
+    }
+
+    @Test
+    void shouldKeepExistingSeverityWithoutCveRecord() {
+        // Given
+        Advisory advisory = NginxAdvisories.parse(XML).get(2);
+        Map<String, Severity> existing = Map.of("CORE-2010-0121", Severity.HIGH);
+        // When
+        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null, existing).orElseThrow();
+        // Then
+        assertThat(v.severity(), is("high"));
+    }
+
+    @Test
+    void shouldPreferCvssSeverityToExistingSeverity() throws Exception {
+        // Given
+        JsonNode record = recordWithMetrics("{ \"cvssV3_1\": " + metric(3.1, "LOW") + " }");
+        Map<String, Severity> existing = Map.of("CVE-2020-0001", Severity.HIGH);
+        // When
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, existing).orElseThrow();
+        // Then
+        assertThat(v.severity(), is("low"));
+    }
+
+    @Test
+    void shouldGetSeveritiesOfExistingVulnerabilitiesWithKnownSeverities() {
+        // Given
+        KnownVulnerabilities existing =
+                new KnownVulnerabilities(
+                        null,
+                        null,
+                        null,
+                        List.of(
+                                vulnerability("CVE-2020-0001", "high"),
+                                vulnerability("CVE-2020-0002", "low"),
+                                vulnerability("CVE-2020-0003", "bad"),
+                                vulnerability("CVE-2020-0004", null)));
+        // When
+        Map<String, Severity> severities = NginxAdvisories.severities(existing);
+        // Then
+        assertThat(
+                severities,
+                is(Map.of("CVE-2020-0001", Severity.HIGH, "CVE-2020-0002", Severity.LOW)));
+    }
+
+    private static Vulnerability vulnerability(String cve, String severity) {
+        return new Vulnerability(
+                cve, null, "Title", "", severity, null, null, List.of(), List.of(), null, null);
+    }
+
+    @Test
     void shouldUseFallbackSeverityAndWarnWithoutCveRecord() {
         // Given
         Advisory advisory = NginxAdvisories.parse(XML).get(2);
         // When
-        String output = capture(() -> NginxAdvisories.toVulnerability(advisory, null));
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null).orElseThrow();
+        String output = capture(() -> NginxAdvisories.toVulnerability(advisory, null, Map.of()));
+        Vulnerability v = NginxAdvisories.toVulnerability(advisory, null, Map.of()).orElseThrow();
         // Then
         assertThat(v.severity(), is("medium"));
         assertThat(v.cvss(), is(nullValue()));
@@ -368,7 +442,7 @@ class NginxAdvisoriesUnitTest {
         // When / Then
         assertThrows(
                 IllegalArgumentException.class,
-                () -> NginxAdvisories.toVulnerability(advisory, null));
+                () -> NginxAdvisories.toVulnerability(advisory, null, Map.of()));
     }
 
     @Test
@@ -391,7 +465,7 @@ class NginxAdvisoriesUnitTest {
                             "metrics": [ { "format": "CVSS", "cvssV3_1": { "baseScore": 5.7, "baseSeverity": "MEDIUM" }, "cvssV4_0": { "baseScore": 5.9, "baseSeverity": "MEDIUM" } } ] } } }
                         """);
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory, record).orElseThrow();
+        Vulnerability v = NginxAdvisories.toVulnerability(advisory, record, Map.of()).orElseThrow();
         // Then
         assertThat(
                 v.description(),
@@ -412,7 +486,8 @@ class NginxAdvisoriesUnitTest {
                             "descriptions": [ { "lang": "en", "value": "Something happens." } ] } } }
                         """);
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory(), record).orElseThrow();
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
         // Then
         assertThat(v.published(), is("2010-06-01"));
         assertThat(v.description(), is("Something happens."));
@@ -423,7 +498,8 @@ class NginxAdvisoriesUnitTest {
         // Given
         JsonNode record = MAPPER.readTree("{ \"containers\": { \"cna\": {} } }");
         // When
-        Vulnerability v = NginxAdvisories.toVulnerability(advisory(), record).orElseThrow();
+        Vulnerability v =
+                NginxAdvisories.toVulnerability(advisory(), record, Map.of()).orElseThrow();
         // Then
         assertThat(v.description(), is(""));
         assertThat(v.cvss(), is(nullValue()));
