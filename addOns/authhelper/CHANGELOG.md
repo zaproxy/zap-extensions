@@ -4,6 +4,8 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Fixed
+- The Authentication Report no longer reports "No successful logins" when the logins were successful on a domain other than the one of the context, for example a third party domain used by an authentication script.
 
 
 ## [0.45.0] - 2026-12-18

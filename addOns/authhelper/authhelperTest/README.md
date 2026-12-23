@@ -74,6 +74,7 @@ The report is written next to the plan, and the script finds it from the running
 | `browser-report-pass/fail.yaml` | Browser based | Firefox | `diagnostics: true` |
 | `client-report-pass/fail.yaml` | Client script (`auth-report-client.zst`) | Firefox | `diagnostics: true` |
 | `script-report-pass/fail.yaml` | Script (`auth-report-script.js`, Graal.js) | | `diagnostics` job |
+| `script-report-third-party-pass.yaml` | As `script-report-pass`, with the login on a third party domain | | `diagnostics` job |
 | `header-report-pass/fail.yaml` | Manual, with a replacer rule adding the `Authorization` header | | `diagnostics` job, `session_status` type |
 | `header-report-timeout.yaml` | As `header-report-pass`, with a request which times out | | `diagnostics` job, `session_status` type |
 | `oauth2-report-pass/fail.yaml` | OAuth2, with the mock server of the Dev add-on | | `diagnostics: true` |
@@ -81,6 +82,8 @@ The report is written next to the plan, and the script finds it from the running
 All but the OAuth2 ones use the `auth-report` test app. The script authentication method does not record diagnostics
 itself, so those plans use the `diagnostics` job to record the whole plan. They use `response` verification, as the
 core polls before the session is set, so with `poll` verification the poll would not have the `Authorization` header.
+The third party plan logs in on `https://login.auth-report.zap`, which the `auth-report` test app also serves, so the
+login stats are raised on a domain which is not the one of the context.
 The header plans have no login, so the context has the manual method with every response verified (`200 OK` logged
 in, `401 Unauthorized` logged out) and the diagnostics job has the `session_status` type, as the report only assesses
 manual authentication with it. The `auth` summary item comes from the requests made, sent without a user, with the

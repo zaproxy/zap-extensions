@@ -109,6 +109,7 @@ public class ExtensionAuthhelperTest extends ExtensionAdaptor {
             server.removeDirectory(AUTH_PARENT_PATH + "/" + MULTI_STEP_AUTH_NAME);
             server.removeDirectory(AUTH_PARENT_PATH + "/" + VERIFY_FAILS_NAME);
             server.removeDirectory(AUTH_PARENT_PATH + "/" + AUTH_REPORT_NAME);
+            server.removeDomainHandler(AuthReportDir.LOGIN_DOMAIN);
             server = null;
         }
     }

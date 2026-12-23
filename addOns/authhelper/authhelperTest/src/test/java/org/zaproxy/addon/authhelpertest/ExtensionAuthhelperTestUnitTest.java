@@ -22,9 +22,11 @@ package org.zaproxy.addon.authhelpertest;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.zaproxy.addon.authhelpertest.authreport.AuthReportDir;
 import org.zaproxy.addon.dev.ExtensionDev;
 import org.zaproxy.addon.dev.TestProxyServer;
 import org.zaproxy.addon.network.ExtensionNetwork;
@@ -32,8 +34,9 @@ import org.zaproxy.addon.network.ExtensionNetwork;
 /** Unit test for {@link ExtensionAuthhelperTest}. */
 class ExtensionAuthhelperTestUnitTest {
 
+    private final ExtensionDev extDev = mock(ExtensionDev.class);
     private final TestProxyServer server =
-            new TestProxyServer(mock(ExtensionDev.class), mock(ExtensionNetwork.class));
+            new TestProxyServer(extDev, mock(ExtensionNetwork.class));
 
     @Test
     void shouldPlugMultiStepAuth() {
@@ -76,6 +79,17 @@ class ExtensionAuthhelperTestUnitTest {
         assertThat(server.removeDirectory("auth/multi-step-auth"), is(false));
         assertThat(server.removeDirectory("auth/verify-fails"), is(false));
         assertThat(server.removeDirectory("auth/auth-report"), is(false));
+    }
+
+    @Test
+    void shouldRemoveLoginDomainOnUnload() {
+        // Given
+        ExtensionAuthhelperTest extension = new ExtensionAuthhelperTest(() -> Optional.of(server));
+        extension.postInit();
+        // When
+        extension.unload();
+        // Then
+        verify(extDev).removeDomainListener(AuthReportDir.LOGIN_DOMAIN);
     }
 
     @Test
