@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - Updated Apache HTTP Server known vulnerabilities from the Apache HTTP Server project CVE records.
 - Updated PHP known vulnerabilities from the php-src security advisories.
+- The Server Side Technology Version with Known Vulnerabilities scan rule now uses the CVSS severity of the CVE for nginx vulnerabilities (critical is reported as high), as nginx no longer rates its own advisories.
 
 ### Fixed
 - Improve JavaScript processing performance of the Information Disclosure - Suspicious Comments scan rule while retaining its existing comment extraction.
