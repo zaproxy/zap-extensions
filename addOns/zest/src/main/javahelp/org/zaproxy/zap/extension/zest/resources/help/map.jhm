@@ -7,4 +7,78 @@
 	<mapID target="addon.zest.icon" url="contents/images/fruit-orange.png" />
 
 	<mapID target="addon.zest.zest" url="contents/zest.html" />
+	<mapID target="addon.zest.recording" url="contents/recording.html" />
+	<mapID target="addon.zest.editing" url="contents/editing.html" />
+	<mapID target="addon.zest.scripttypes" url="contents/scripttypes.html" />
+	<mapID target="addon.zest.variables" url="contents/variables.html" />
+	<mapID target="addon.zest.running" url="contents/running.html" />
+	<mapID target="addon.zest.options" url="contents/options.html" />
+	<mapID target="addon.zest.exim" url="contents/exim.html" />
+
+	<mapID target="addon.zest.statements" url="contents/statements/statements.html" />
+	<mapID target="addon.zest.actions" url="contents/statements/actions/actions.html" />
+	<mapID target="addon.zest.assign" url="contents/statements/assign/assign.html" />
+	<mapID target="addon.zest.client" url="contents/statements/client/client.html" />
+	<mapID target="addon.zest.conditions" url="contents/statements/conditions/conditions.html" />
+	<mapID target="addon.zest.loops" url="contents/statements/loops/loops.html" />
+	<mapID target="addon.zest.control" url="contents/statements/control/control.html" />
+
+	<!-- Zest element IDs, used by the edit dialogs, see ZestHelp.getHelpId -->
+	<mapID target="addon.zest.ZestScript" url="contents/scripttypes.html" />
+	<mapID target="addon.zest.ZestActionFail" url="contents/statements/actions/fail.html" />
+	<mapID target="addon.zest.ZestActionGlobalVariableRemove" url="contents/statements/actions/globalvarremove.html" />
+	<mapID target="addon.zest.ZestActionGlobalVariableSet" url="contents/statements/actions/globalvarset.html" />
+	<mapID target="addon.zest.ZestActionIntercept" url="contents/statements/actions/intercept.html" />
+	<mapID target="addon.zest.ZestActionInvoke" url="contents/statements/actions/invoke.html" />
+	<mapID target="addon.zest.ZestActionPrint" url="contents/statements/actions/print.html" />
+	<mapID target="addon.zest.ZestActionScan" url="contents/statements/actions/scan.html" />
+	<mapID target="addon.zest.ZestActionSleep" url="contents/statements/actions/sleep.html" />
+	<mapID target="addon.zest.ZestAssertion" url="contents/statements/assertion.html" />
+	<mapID target="addon.zest.ZestAssignCalc" url="contents/statements/assign/calc.html" />
+	<mapID target="addon.zest.ZestAssignFieldValue" url="contents/statements/assign/fieldvalue.html" />
+	<mapID target="addon.zest.ZestAssignFromElement" url="contents/statements/assign/fromelement.html" />
+	<mapID target="addon.zest.ZestAssignGlobalVariable" url="contents/statements/assign/globalvariable.html" />
+	<mapID target="addon.zest.ZestAssignRandomInteger" url="contents/statements/assign/randominteger.html" />
+	<mapID target="addon.zest.ZestAssignRegexDelimiters" url="contents/statements/assign/regexdelimiters.html" />
+	<mapID target="addon.zest.ZestAssignReplace" url="contents/statements/assign/replace.html" />
+	<mapID target="addon.zest.ZestAssignString" url="contents/statements/assign/string.html" />
+	<mapID target="addon.zest.ZestAssignStringDelimiters" url="contents/statements/assign/stringdelimiters.html" />
+	<mapID target="addon.zest.ZestClientAssignCookie" url="contents/statements/client/assigncookie.html" />
+	<mapID target="addon.zest.ZestClientElementAssign" url="contents/statements/client/elementassign.html" />
+	<mapID target="addon.zest.ZestClientElementClear" url="contents/statements/client/elementclear.html" />
+	<mapID target="addon.zest.ZestClientElementClick" url="contents/statements/client/elementclick.html" />
+	<mapID target="addon.zest.ZestClientElementMouseOver" url="contents/statements/client/elementmouseover.html" />
+	<mapID target="addon.zest.ZestClientElementScroll" url="contents/statements/client/elementscroll.html" />
+	<mapID target="addon.zest.ZestClientElementScrollTo" url="contents/statements/client/elementscrollto.html" />
+	<mapID target="addon.zest.ZestClientElementSendKeys" url="contents/statements/client/elementsendkeys.html" />
+	<mapID target="addon.zest.ZestClientElementSubmit" url="contents/statements/client/elementsubmit.html" />
+	<mapID target="addon.zest.ZestClientLaunch" url="contents/statements/client/launch.html" />
+	<mapID target="addon.zest.ZestClientScreenshot" url="contents/statements/client/screenshot.html" />
+	<mapID target="addon.zest.ZestClientSwitchToFrame" url="contents/statements/client/switchtoframe.html" />
+	<mapID target="addon.zest.ZestClientWindowClose" url="contents/statements/client/windowclose.html" />
+	<mapID target="addon.zest.ZestClientWindowHandle" url="contents/statements/client/windowhandle.html" />
+	<mapID target="addon.zest.ZestClientWindowOpenUrl" url="contents/statements/client/windowopenurl.html" />
+	<mapID target="addon.zest.ZestClientWindowResize" url="contents/statements/client/windowresize.html" />
+	<mapID target="addon.zest.ZestComment" url="contents/statements/comment.html" />
+	<mapID target="addon.zest.ZestConditional" url="contents/statements/conditions/conditional.html" />
+	<mapID target="addon.zest.ZestControlLoopBreak" url="contents/statements/control/break.html" />
+	<mapID target="addon.zest.ZestControlLoopNext" url="contents/statements/control/next.html" />
+	<mapID target="addon.zest.ZestControlReturn" url="contents/statements/control/return.html" />
+	<mapID target="addon.zest.ZestExpressionAnd" url="contents/statements/conditions/and.html" />
+	<mapID target="addon.zest.ZestExpressionClientElementExists" url="contents/statements/conditions/clientelementexists.html" />
+	<mapID target="addon.zest.ZestExpressionEquals" url="contents/statements/conditions/equals.html" />
+	<mapID target="addon.zest.ZestExpressionIsInteger" url="contents/statements/conditions/isinteger.html" />
+	<mapID target="addon.zest.ZestExpressionLength" url="contents/statements/conditions/length.html" />
+	<mapID target="addon.zest.ZestExpressionOr" url="contents/statements/conditions/or.html" />
+	<mapID target="addon.zest.ZestExpressionProtocol" url="contents/statements/conditions/conditions.html" />
+	<mapID target="addon.zest.ZestExpressionRegex" url="contents/statements/conditions/regex.html" />
+	<mapID target="addon.zest.ZestExpressionResponseTime" url="contents/statements/conditions/responsetime.html" />
+	<mapID target="addon.zest.ZestExpressionStatusCode" url="contents/statements/conditions/statuscode.html" />
+	<mapID target="addon.zest.ZestExpressionURL" url="contents/statements/conditions/url.html" />
+	<mapID target="addon.zest.ZestLoopClientElements" url="contents/statements/loops/clientelements.html" />
+	<mapID target="addon.zest.ZestLoopFile" url="contents/statements/loops/file.html" />
+	<mapID target="addon.zest.ZestLoopInteger" url="contents/statements/loops/integer.html" />
+	<mapID target="addon.zest.ZestLoopRegex" url="contents/statements/loops/regex.html" />
+	<mapID target="addon.zest.ZestLoopString" url="contents/statements/loops/string.html" />
+	<mapID target="addon.zest.ZestRequest" url="contents/statements/request.html" />
 </map>

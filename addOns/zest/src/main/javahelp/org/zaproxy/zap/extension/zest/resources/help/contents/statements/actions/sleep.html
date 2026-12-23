@@ -1,0 +1,50 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Action - Sleep</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Action - Sleep</H1>
+
+Pauses the script for the given number of milliseconds,
+for example to give an application or browser time to finish processing.
+<br><br>
+Added via the right click 'Add Zest Action' &gt; 'Action - Sleep' menu.
+If a statement is selected the action is added after it, otherwise it is added at the end of the selected script or container.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Milliseconds</td><td><code>milliseconds</code></td>
+<td>The time to pause for, in milliseconds. Default 0. Variables cannot be used.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The script pauses for the given time and then carries on with the next statement.</li>
+<li>Available in all script types - but note that pausing Active, Passive, Proxy or HTTP Sender scripts will slow down the parts of ZAP that run them.</li>
+<li>To pause between every statement use the 'Statement Delay (msec)' option in the
+<a href="../../scripttypes.html#properties">script properties</a> instead (Stand Alone scripts only).</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "milliseconds": 2000,
+  "index": 4,
+  "enabled": true,
+  "elementType": "ZestActionSleep"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="actions.html">Actions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="../client/client.html">Client statements</a> - many of which have their own 'Wait For' option</li>
+</ul>
+
+</BODY>
+</HTML>

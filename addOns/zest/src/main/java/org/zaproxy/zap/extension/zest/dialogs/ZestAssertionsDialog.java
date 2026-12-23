@@ -29,6 +29,7 @@ import org.parosproxy.paros.Constant;
 import org.parosproxy.paros.network.HttpStatusCode;
 import org.zaproxy.zap.extension.script.ScriptNode;
 import org.zaproxy.zap.extension.zest.ExtensionZest;
+import org.zaproxy.zap.extension.zest.ZestHelp;
 import org.zaproxy.zap.extension.zest.ZestScriptWrapper;
 import org.zaproxy.zap.extension.zest.ZestZapUtils;
 import org.zaproxy.zap.view.StandardFieldsDialog;
@@ -192,5 +193,10 @@ public class ZestAssertionsDialog extends StandardFieldsDialog implements ZestDi
     @Override
     public ZestScriptWrapper getScript() {
         return this.script;
+    }
+
+    @Override
+    public String getHelpIndex() {
+        return ZestHelp.getHelpId(ZestAssertion.class);
     }
 }

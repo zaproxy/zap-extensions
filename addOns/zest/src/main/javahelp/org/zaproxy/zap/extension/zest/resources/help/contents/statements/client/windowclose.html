@@ -1,0 +1,61 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Client Window Close</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Client Window Close</H1>
+
+Closes a browser window, optionally after waiting for the given number of seconds.
+<br><br>
+Added via the right click 'Add Zest Client' &gt; 'Window Close' menu.
+The menu item is only enabled if the script contains a <a href="launch.html">Launch</a> or <a href="windowhandle.html">Window Handle</a> statement.
+It is added at the end of a client side <a href="../../recording.html">recording</a> if the browser extension's
+'Auto-close' option is selected.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Window Handle</td><td><code>windowHandle</code></td>
+<td>The window to act on, chosen from the window handles set by the <a href="launch.html">Launch</a>
+and <a href="windowhandle.html">Window Handle</a> statements in the script.</td></tr>
+<tr><td>Sleep In Seconds</td><td><code>sleepInSeconds</code></td>
+<td>The number of seconds to wait before closing the window, from 0 to 60. Default 0, meaning close it straight away.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The browser's current window is closed and the window handle can no longer be used.
+Closing a browser's last window ends that browser session, so any other window handles for it can no longer be used.</li>
+<li>If several window handles refer to the same browser, for example after a <a href="windowhandle.html">Window Handle</a> statement,
+the window closed is the one the browser is currently switched to, and the other window handles are not removed.
+They then refer to a browser whose current window is closed, so statements using them fail until a Window Handle statement
+switches the browser to another window.</li>
+<li>Browsers are not closed automatically when the script ends, so add a Window Close statement for each browser you launch.</li>
+<li>If the window handle is not valid, for example because the window has already been closed, the statement does nothing - it does not fail.</li>
+<li>Client statements are not available in Passive scripts.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "windowHandle": "client1",
+  "sleepInSeconds": 2,
+  "index": 9,
+  "enabled": true,
+  "elementType": "ZestClientWindowClose"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="client.html">Client statements</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="launch.html">Launch</a></li>
+<li><a href="../actions/sleep.html">Sleep</a> action</li>
+</ul>
+
+</BODY>
+</HTML>

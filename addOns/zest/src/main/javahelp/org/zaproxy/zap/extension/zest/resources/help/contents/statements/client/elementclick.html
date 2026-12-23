@@ -1,0 +1,75 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Client Element Click</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Client Element Click</H1>
+
+Clicks on an element in a browser window.
+<br><br>
+Added via the right click 'Add Zest Client' &gt; 'Element Click' menu,
+and recorded when you click on an element while <a href="../../recording.html">recording</a> a client side script.
+<br><br>
+The menu item is only enabled if the script contains a <a href="launch.html">Launch</a> or <a href="windowhandle.html">Window Handle</a> statement.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Window Handle</td><td><code>windowHandle</code></td>
+<td>The window containing the element, chosen from the window handles set by the <a href="launch.html">Launch</a>
+and <a href="windowhandle.html">Window Handle</a> statements in the script.</td></tr>
+<tr><td>Element Type</td><td><code>type</code></td>
+<td>How the element is found - one of Class Name (<code>className</code>), CSS Selector (<code>cssSelector</code>),
+Id (<code>id</code>), Link Text (<code>linkText</code>), Name (<code>name</code>),
+Partial Link Text (<code>partialLinkText</code>), Tag Name (<code>tagName</code>) or XPath (<code>xpath</code>).
+Default Class Name. The dialog saves the type in lower case, for example <code>cssselector</code> - the case is ignored when the script is run.</td></tr>
+<tr><td>Element</td><td><code>element</code></td>
+<td>The value used to find the element, for example its id or an XPath expression. Can include <a href="../../variables.html">variables</a>.
+If more than one element matches, the first is used.</td></tr>
+<tr><td>Wait For (msec)</td><td><code>waitForMsec</code></td>
+<td>The maximum time to wait for the element to become clickable. Default 0, meaning do not wait for this - see Behaviour.
+Recorded statements set it from the time you took between actions, so it is at least 5000.</td></tr>
+<tr><td>Shadow Path tab</td><td><code>shadowPath</code></td>
+<td>Optional - a list of CSS selectors for the shadow hosts containing the element, outermost first.
+Both open and closed shadow roots are supported. Requires the Element Type CSS Selector.
+Can include variables. Add the selectors outermost first - they cannot be reordered in the dialog.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>If no wait time is set the statement waits up to 10 seconds for the element to be present in the page, but does not wait for it to be clickable.</li>
+<li>If a wait time is set the statement waits up to that long (which can be exceeded by a few seconds) for the element to be clickable,
+and then tries once more to find it, without waiting, as some pages keep elements hidden until they are interacted with.</li>
+<li>If WebDriver reports that another element would receive the click (for example a child element, label or overlay covering it),
+the statement moves the mouse to the middle of the element and clicks there - which clicks whatever is on top at that point.</li>
+<li>The statement fails, stopping the script, if the window handle is not valid or the element cannot be found.
+ZAP captures a screenshot of the browser when this happens - see <a href="../../running.html">Running scripts</a>.</li>
+<li>Client statements are not available in Passive scripts.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "windowHandle": "client1",
+  "type": "id",
+  "element": "login-button",
+  "waitForMsec": 5000,
+  "index": 3,
+  "enabled": true,
+  "elementType": "ZestClientElementClick"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="client.html">Client statements</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="elementsubmit.html">Element Submit</a></li>
+<li><a href="../conditions/clientelementexists.html">Client Element Exists</a> condition</li>
+</ul>
+
+</BODY>
+</HTML>

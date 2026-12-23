@@ -1,0 +1,154 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Request</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Request</H1>
+
+Makes an HTTP request, and checks the response using any <a href="assertion.html">assertions</a> added to it.
+<br><br>
+Added via the right click 'Add Request' menu, which is only available in Stand Alone scripts (including Authentication scripts).
+The menu is shown on the script node, on loops and conditionals, and on requests.
+The new request is added at the end of the script or container - for a selected request, at the end of the container that holds it.
+Requests are also added when you <a href="../recording.html">record</a> a server side script
+and when you right click requests in other tabs, such as the History tab, and select 'Add to Zest Script'.
+<br><br>
+The request is shown in the Scripts tab as <code>&lt;method&gt; : &lt;URL&gt;</code>
+and is edited in the 'Zest Request' dialog, which has three tabs.
+
+<H2>Fields</H2>
+<H3>Request tab</H3>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>URL</td><td><code>url</code> / <code>urlToken</code></td>
+<td>The URL to request. The 'Select...' button lets you choose a node from the Sites tree, which also sets the Method.
+Can include <a href="../variables.html">variables</a> - a URL containing variables is stored in <code>urlToken</code>,
+otherwise it is stored in <code>url</code>.
+Variable values are inserted as is, so they must already be URL encoded - otherwise the request fails.
+Variables whose delimiters have been URL encoded, for example by recording, are still recognised.</td></tr>
+<tr><td>Method</td><td><code>method</code></td>
+<td>One of GET, POST, OPTIONS, HEAD, PUT, DELETE, TRACE or <code>{{request.method}}</code> (the method of the previous request).
+Other variables can be used by editing the script source.</td></tr>
+<tr><td>Follow Redirects</td><td><code>followRedirects</code></td>
+<td>If set then redirects are followed and the final response is used.
+Default true for requests added with 'Add Request'. Requests that are recorded or added from other tabs have it unset,
+as each redirect is recorded as a separate request.</td></tr>
+<tr><td>Headers</td><td><code>headers</code></td>
+<td>The request headers, one per line, excluding the request line. Can include variables.</td></tr>
+<tr><td>Body</td><td><code>data</code></td>
+<td>The request body. Can include variables.</td></tr>
+</table>
+
+<H3>Cookies tab</H3>
+A table of the cookies to send with the request, with Domain, Name, Value and Path columns
+and Add, Modify and Remove buttons. The buttons open the 'Add Cookie' / 'Edit Cookie' dialog:
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Domain</td><td><code>domain</code></td>
+<td>The cookie domain. When adding a cookie it defaults to the host (and port, if specified) of the request URL.
+If it includes a port then remove it, otherwise the cookie is not sent. Can include variables.</td></tr>
+<tr><td>Name</td><td><code>name</code></td>
+<td>The cookie name - must not be empty. Can include variables.</td></tr>
+<tr><td>Value</td><td><code>value</code></td>
+<td>The cookie value. Can include variables.</td></tr>
+<tr><td>Path</td><td><code>path</code></td>
+<td>The cookie path. Default <code>/</code>. Can include variables.</td></tr>
+</table>
+The cookies are stored in the <code>cookies</code> property.
+Note: each cookie also has <code>expiry</code> and <code>secure</code> properties, which can only be set in the script source
+and are cleared if you save the request in this dialog.
+
+<H3>Response tab</H3>
+The response that was received when the request was recorded or added to the script,
+if the 'Include responses' <a href="../options.html">option</a> was set.
+It is shown in the Response tab when the request is selected and is not used when the script runs -
+a new response is received every time the request is made.
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Status Code</td><td><code>response.statusCode</code></td><td>The HTTP status code. Default 200.</td></tr>
+<tr><td>Time in ms</td><td><code>response.responseTimeInMs</code></td><td>The time the response took, in milliseconds. Default 0.</td></tr>
+<tr><td>Headers</td><td><code>response.headers</code></td><td>The response headers, including the status line.</td></tr>
+<tr><td>Body</td><td><code>response.body</code></td><td>The response body.</td></tr>
+</table>
+If the request does not have a response then one is only created if both the Headers and the Body are filled in.
+The Status Code and Time in ms are only used when a new response is created - changing them for an existing response has no effect.
+
+<H3>Other properties</H3>
+<table border="1">
+<tr><th>Property</th><th>Description</th></tr>
+<tr><td><code>assertions</code></td><td>The <a href="assertion.html">assertions</a> checked against the response, shown as child nodes of the request.</td></tr>
+<tr><td><code>timestamp</code></td><td>The time the request was sent, in milliseconds since the epoch, taken from the original message when the request is added to the script.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>Before the request is made any variables in the URL, method, headers, body and cookies are replaced with their current values.</li>
+<li>After the response is received the <code>request.url</code>, <code>request.method</code>, <code>request.header</code>,
+<code>request.body</code>, <code>response.url</code>, <code>response.header</code> and <code>response.body</code>
+<a href="../variables.html">variables</a> are set, so that they can be used by the following statements.</li>
+<li>The request's assertions are then checked in order. If the script is open in the Script Console then
+the request and response are shown in the Zest Results tab, marked as failed with the message of the first assertion that failed, if any.
+A failed assertion does not stop the script - see <a href="../running.html">Running scripts</a>.</li>
+<li>Stand Alone and Targeted scripts (including Proxy scripts) send the request via ZAP's proxy. In these scripts:
+<ul>
+<li>Any <code>Cookie</code> and <code>Content-Length</code> headers in the Headers field are ignored - use the Cookies tab instead.</li>
+<li>Cookies set by responses are remembered and sent with later requests.</li>
+<li>Only the methods listed above are supported.</li>
+<li>The <code>request.header</code> variable is set to the headers that were actually sent.</li>
+</ul></li>
+<li>In Active, HTTP Sender and Sequence scripts, and in Authentication scripts when ZAP runs them to authenticate,
+the request is sent directly by ZAP. In these scripts the Cookies tab is ignored, any <code>Cookie</code> header in the
+Headers field is sent as is, and the <code>request.header</code> variable is set to the Headers field.</li>
+<li>Requests in Active Rules scripts never follow redirects, whatever the Follow Redirects setting.</li>
+<li>Requests are not allowed in Passive scripts.</li>
+<li>If the request cannot be made, for example because the host cannot be reached, the script stops with an error.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "url": "https://www.example.com/login",
+  "data": "user={{username}}&amp;pass={{password}}",
+  "method": "POST",
+  "headers": "Content-Type: application/x-www-form-urlencoded\r\n",
+  "assertions": [
+    {
+      "rootExpression": {
+        "code": 200,
+        "not": false,
+        "elementType": "ZestExpressionStatusCode"
+      },
+      "elementType": "ZestAssertion"
+    }
+  ],
+  "followRedirects": true,
+  "timestamp": 0,
+  "cookies": [
+    {
+      "domain": "www.example.com",
+      "name": "session",
+      "value": "{{sessionId}}",
+      "path": "/",
+      "secure": false
+    }
+  ],
+  "index": 1,
+  "enabled": true,
+  "elementType": "ZestRequest"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="statements.html">Statements</a></li>
+<li><a href="../zest.html">Zest add-on</a></li>
+<li><a href="assertion.html">Assertion</a></li>
+<li><a href="actions/scan.html">Action - Scan</a></li>
+<li><a href="../recording.html">Recording scripts</a></li>
+<li><a href="../options.html">Options</a> - headers that are not included when requests are added to scripts</li>
+</ul>
+
+</BODY>
+</HTML>

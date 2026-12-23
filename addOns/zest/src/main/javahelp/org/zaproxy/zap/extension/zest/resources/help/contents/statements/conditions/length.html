@@ -1,0 +1,62 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Length</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Length</H1>
+
+An expression which is true if the length of the value of a variable is within a given percentage of the given length.
+<br><br>
+Added via the right click 'Add Zest Condition' &gt; 'Length' menu, which creates a new <a href="conditional.html">conditional</a>
+using this expression, or via the 'Add Zest Expression' &gt; 'Length' menu on an <a href="and.html">AND</a> or <a href="or.html">OR</a> expression.
+<br><br>
+This expression can also be used as an <a href="../assertion.html">assertion</a> on a request.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The <a href="../../variables.html">variable</a> to check, chosen from the variables used in the script (the built-in variables, parameters and variables set by statements anywhere in the script),
+for example <code>response.body</code>. A new expression selects the first variable in the list (usually <code>request.body</code>), so check it.</td></tr>
+<tr><td>Length</td><td><code>length</code></td>
+<td>The expected length, in characters. Default 0.</td></tr>
+<tr><td>Plus/minus %</td><td><code>approx</code></td>
+<td>How far the actual length may differ from the expected length, as a percentage (0 to 100) of the expected length.
+Default 0, meaning the length must match exactly.</td></tr>
+<tr><td>Inverse</td><td><code>not</code></td>
+<td>If selected the result is inverted, so the expression is true if the length is outside the range
+(shown as 'Length Not' in the script tree). Default not selected.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The expression is true if the difference between the actual and expected lengths is no more than
+Length &times; Plus/minus % / 100, rounded down to a whole number of characters.
+For example with a Length of 1500 and Plus/minus % of 10 any length from 1350 to 1650 is accepted.</li>
+<li>If the variable is not set the expression is false (or true if Inverse is selected).</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "length": 1500,
+  "approx": 10,
+  "variableName": "response.body",
+  "not": false,
+  "elementType": "ZestExpressionLength"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="conditions.html">Conditions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="conditional.html">Conditional</a></li>
+<li><a href="../assertion.html">Assertion</a></li>
+</ul>
+
+</BODY>
+</HTML>

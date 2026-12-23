@@ -1,0 +1,57 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Status Code</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Status Code</H1>
+
+An expression which is true if the HTTP status code of the last response is the given code.
+<br><br>
+Added via the right click 'Add Zest Condition' &gt; 'Status Code' menu, which creates a new <a href="conditional.html">conditional</a>
+using this expression, via the 'Surround with...' &gt; 'IF :Status Code' menu on selected statements,
+or via the 'Add Zest Expression' &gt; 'Status Code' menu on an <a href="and.html">AND</a> or <a href="or.html">OR</a> expression.
+<br><br>
+This expression can also be used as an <a href="../assertion.html">assertion</a> on a request.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Status Code</td><td><code>code</code></td>
+<td>The expected status code, chosen from the list of standard HTTP status codes.
+The first code in the list (100) is selected for a new expression.</td></tr>
+<tr><td>Inverse</td><td><code>not</code></td>
+<td>If selected the result is inverted, so the expression is true if the status code is different. Default not selected.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The last response is the response to the most recent <a href="../request.html">request</a> made by the script.
+For scripts which are run against an existing message, such as Passive Rules, this is the response of that message
+until the script makes a request of its own.</li>
+<li>If there is no last response the expression is false (or true if Inverse is selected).</li>
+<li>Inverse is not shown in the script tree.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "code": 200,
+  "not": false,
+  "elementType": "ZestExpressionStatusCode"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="conditions.html">Conditions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="conditional.html">Conditional</a></li>
+<li><a href="responsetime.html">Response Time</a></li>
+<li><a href="../assertion.html">Assertion</a></li>
+</ul>
+
+</BODY>
+</HTML>

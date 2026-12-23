@@ -24,6 +24,7 @@ import java.awt.Frame;
 import org.parosproxy.paros.Constant;
 import org.zaproxy.zap.extension.script.ScriptNode;
 import org.zaproxy.zap.extension.zest.ExtensionZest;
+import org.zaproxy.zap.extension.zest.ZestHelp;
 import org.zaproxy.zap.view.StandardFieldsDialog;
 
 @SuppressWarnings("serial")
@@ -91,5 +92,10 @@ public class ZestRedactDialog extends StandardFieldsDialog {
             return Constant.messages.getString("zest.dialog.redact.error.repchrs");
         }
         return null;
+    }
+
+    @Override
+    public String getHelpIndex() {
+        return ZestHelp.HELP_ID_EDITING;
     }
 }

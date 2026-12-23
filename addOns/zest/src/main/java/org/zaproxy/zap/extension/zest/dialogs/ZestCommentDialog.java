@@ -24,6 +24,7 @@ import java.awt.Frame;
 import org.parosproxy.paros.Constant;
 import org.zaproxy.zap.extension.script.ScriptNode;
 import org.zaproxy.zap.extension.zest.ExtensionZest;
+import org.zaproxy.zap.extension.zest.ZestHelp;
 import org.zaproxy.zap.extension.zest.ZestScriptWrapper;
 import org.zaproxy.zap.view.StandardFieldsDialog;
 import org.zaproxy.zest.core.v1.ZestComment;
@@ -99,5 +100,10 @@ public class ZestCommentDialog extends StandardFieldsDialog implements ZestDialo
     @Override
     public ZestScriptWrapper getScript() {
         return this.script;
+    }
+
+    @Override
+    public String getHelpIndex() {
+        return ZestHelp.getHelpId(ZestComment.class);
     }
 }

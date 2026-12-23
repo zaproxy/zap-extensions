@@ -1,0 +1,91 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Client Launch</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Client Launch</H1>
+
+Launches a browser, optionally opening a URL, and assigns it a window handle which the other
+<a href="client.html">client statements</a> use to refer to it.
+<br><br>
+Added via the right click 'Add Zest Client' &gt; 'Launch' menu,
+and added automatically at the start of a client side <a href="../../recording.html">recording</a>.
+A recorded Launch uses the window handle <code>windowHandle1</code>, the browser and Initial URL chosen in the Record dialog,
+and has Headless not selected.
+
+<H2>Fields</H2>
+The dialog has two tabs - Client and Capabilities.
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Window Handle</td><td><code>windowHandle</code></td>
+<td>The name you choose for the browser window. It must start with a letter, and the other characters
+can be letters, digits, <code>-</code>, <code>:</code> or <code>.</code></td></tr>
+<tr><td>Browser Type</td><td><code>browserType</code></td>
+<td>The browser to launch - one of Firefox (<code>firefox</code>), Chrome (<code>chrome</code>), Edge (<code>edge</code>),
+Html Unit (<code>htmlunit</code>), Opera (<code>opera</code>), PhantomJS (<code>phantomjs</code>) or Safari (<code>safari</code>).
+Default Firefox.</td></tr>
+<tr><td>Headless</td><td><code>headless</code></td>
+<td>If selected the browser is launched without a visible window. Default selected (<code>true</code>).
+Only applies to Firefox, Chrome and Edge.</td></tr>
+<tr><td>URL</td><td><code>url</code></td>
+<td>Optional - the URL to open once the browser has launched. Can include <a href="../../variables.html">variables</a>.</td></tr>
+<tr><td>Capabilities tab</td><td><code>capabilities</code></td>
+<td>Optional - WebDriver capabilities to set when the browser is launched by Zest itself (see below).
+Use the Add, Modify and Remove buttons to manage them; each has a Name, which must start with a letter
+and can contain letters, digits, <code>-</code>, <code>:</code> or <code>.</code>, and a Value, which must not contain <code>=</code>.
+They are stored as a single string of <code>name=value</code> lines separated by newlines.
+Values are always set as strings. A value containing <code>=</code> is dropped when the dialog is reopened, and makes the statement fail when run.</td></tr>
+<tr><td>-</td><td><code>profilePath</code></td>
+<td>Not shown in the dialog - the path to a Firefox or Chrome profile. Only used when Zest itself launches the browser,
+which in ZAP happens only when it is not launched by the Selenium add-on (see below).</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>When run in ZAP, Firefox, Chrome and Edge are launched by the
+<a href="https://www.zaproxy.org/docs/desktop/addons/selenium/">Selenium</a> add-on, as the headless or
+non headless variant of the browser, and are configured to proxy through ZAP so that their requests can be seen in ZAP.
+The capabilities and profile path are not used for these browsers.</li>
+<li>When ZAP runs the script for a user (for example as part of Client Script authentication) and that user's context uses an
+authentication method that can authenticate browsers (Browser Based or Client Script authentication), ZAP authenticates the browser
+as that user before opening the URL. If that authentication fails a warning is logged and Zest launches the browser itself,
+without authenticating it - for scripts that ZAP has chained together from several scripts the statement fails instead.</li>
+<li>The other browser types are launched by Zest directly, with ZAP set as their proxy and the capabilities applied.
+Browsers launched by Zest accept insecure (for example self signed) certificates.
+Opera and PhantomJS are not supported by Zest, so launching them fails.
+Any other <code>browserType</code> value set in the script JSON is treated as the class name of a WebDriver implementation.</li>
+<li>The window handle is not a variable - it cannot be used in <code>{{...}}</code> tokens, and variables are not replaced in it.</li>
+<li>The statement fails, stopping the script, if the browser cannot be launched or a capability is not in the
+<code>name=value</code> format.</li>
+<li>Browsers are not closed when the script ends - use a <a href="windowclose.html">Window Close</a> statement for each browser you launch.</li>
+<li>Client statements are not available in Passive scripts.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "windowHandle": "client1",
+  "browserType": "firefox",
+  "url": "https://www.example.com/",
+  "capabilities": "",
+  "headless": false,
+  "index": 1,
+  "enabled": true,
+  "elementType": "ZestClientLaunch"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="client.html">Client statements</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="windowhandle.html">Window Handle</a></li>
+<li><a href="windowclose.html">Window Close</a></li>
+<li><a href="../../running.html">Running scripts</a></li>
+</ul>
+
+</BODY>
+</HTML>

@@ -1,0 +1,84 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Loop Client Elements</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Loop Client Elements</H1>
+
+Runs the statements it contains once for each element in a browser window that matches a selector,
+assigning the text of each element (or the value of one of its attributes) in turn to the loop variable.
+<br><br>
+Added via the right click 'Add a Loop' &gt; 'Loop Client Elements' menu.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The <a href="../../variables.html">variable</a> that is set to each value in turn.
+It must start with a letter, the other characters may be letters, numbers or any of <code>.-:</code></td></tr>
+<tr><td>Window Handle</td><td><code>set.windowHandle</code></td>
+<td>The window containing the elements, as set by a <a href="../client/launch.html">Launch</a>
+or <a href="../client/windowhandle.html">Window Handle</a> statement.</td></tr>
+<tr><td>Element Type</td><td><code>set.type</code></td>
+<td>How the elements are found - one of Class Name (<code>className</code>), CSS Selector (<code>cssSelector</code>),
+Id (<code>id</code>), Link Text (<code>linkText</code>), Name (<code>name</code>),
+Partial Link Text (<code>partialLinkText</code>), Tag Name (<code>tagName</code>) or XPath (<code>xpath</code>).
+The dialog saves the type in lower case, for example <code>cssselector</code>. Any case is accepted when the script is run.</td></tr>
+<tr><td>Element</td><td><code>set.element</code></td>
+<td>The value used to find the elements, for example a tag name or an XPath expression. Must be supplied.
+Variables are not supported.</td></tr>
+<tr><td>-</td><td><code>set.attribute</code></td>
+<td>Optional - the attribute whose value is used, for example <code>href</code>.
+There is no field for this in the dialog, and saving the dialog clears it,
+so it can only be set by editing the script outside ZAP.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The loop variable is set to the visible text of each matching element, or to the value of the attribute if one is set.</li>
+<li>Elements with an empty or missing value are ignored.</li>
+<li>If no elements match the statements in the loop are not run.
+The loop waits up to 10 seconds (the browser's implicit wait) for matching elements before finishing.</li>
+<li>If the window handle is not valid the script fails.</li>
+<li>The elements are found the first time the loop runs and the values are reused if it runs again,
+for example when it is inside another loop.
+In Proxy and HTTP Sender scripts the values found for the first message are reused for every later message.</li>
+<li>After the loop has finished the loop variable is set to an empty string.
+If there are no values the loop variable is not changed.</li>
+<li>Known issue: this loop cannot currently be copied, cut and pasted, or dragged in the script tree.</li>
+<li>The <a href="../control/break.html">Break</a> and <a href="../control/next.html">Next</a> statements can be used
+to exit the loop or to skip to the next value.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "set": {
+    "windowHandle": "client1",
+    "type": "cssselector",
+    "element": "nav a",
+    "attribute": "href",
+    "elementType": "ZestLoopTokenClientElementsSet"
+  },
+  "statements": [],
+  "variableName": "link",
+  "index": 2,
+  "enabled": true,
+  "elementType": "ZestLoopClientElements"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="loops.html">Loops</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="../client/client.html">Client statements</a></li>
+<li><a href="../client/elementassign.html">Element Assign</a></li>
+<li><a href="../control/control.html">Control statements</a></li>
+</ul>
+
+</BODY>
+</HTML>

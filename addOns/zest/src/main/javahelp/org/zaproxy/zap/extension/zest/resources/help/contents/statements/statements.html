@@ -1,0 +1,57 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Statements</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Statements</H1>
+
+A Zest script is a list of statements which are run in order.
+Loops and conditionals contain further statements.
+<br><br>
+Every statement is shown as a node in the Scripts tab, and can be edited by double clicking it -
+see <a href="../editing.html">Editing scripts</a>.
+Many fields can include <a href="../variables.html">variables</a> - see each statement's page.
+<br><br>
+In the script source each statement has an <code>elementType</code> which identifies it,
+an <code>index</code> which is its position in the script, and an <code>enabled</code> flag.
+
+<H2>Categories</H2>
+<table border="1">
+<tr><th>Category</th><th>Description</th></tr>
+<tr><td><a href="#requests">Requests</a></td><td>Make HTTP requests and check the responses</td></tr>
+<tr><td><a href="actions/actions.html">Actions</a></td><td>Print messages, raise alerts, pause, scan, run other scripts and set global variables</td></tr>
+<tr><td><a href="assign/assign.html">Assignments</a></td><td>Set variables</td></tr>
+<tr><td><a href="client/client.html">Client</a></td><td>Launch and control browsers</td></tr>
+<tr><td><a href="conditions/conditions.html">Conditions</a></td><td>Run statements depending on the result of expressions</td></tr>
+<tr><td><a href="loops/loops.html">Loops</a></td><td>Run statements repeatedly</td></tr>
+<tr><td><a href="control/control.html">Control</a></td><td>Exit loops and scripts</td></tr>
+<tr><td><a href="#comments">Comments</a></td><td>Document scripts</td></tr>
+</table>
+
+<H2><a name="requests">Requests</a></H2>
+<table border="1">
+<tr><th>Statement</th><th>elementType</th><th>Description</th></tr>
+<tr><td><a href="request.html">Request</a></td><td><code>ZestRequest</code></td>
+<td>Makes an HTTP request. The URL, method, headers, body and cookies can all be specified, and the response is
+available to the following statements via the <code>response.*</code> <a href="../variables.html">variables</a>.</td></tr>
+<tr><td><a href="assertion.html">Assertion</a></td><td><code>ZestAssertion</code></td>
+<td>Checks the response to a request, for example its status code, length or whether it matches a regex.
+Assertions are added to requests via the right click 'Add Zest Assertion' menu.</td></tr>
+</table>
+
+<H2><a name="comments">Comments</a></H2>
+<table border="1">
+<tr><th>Statement</th><th>elementType</th><th>Description</th></tr>
+<tr><td><a href="comment.html">Comment</a></td><td><code>ZestComment</code></td>
+<td>A comment which is not run. Use comments to explain what your script does.</td></tr>
+</table>
+
+<H2>See also</H2>
+<ul>
+<li><a href="../zest.html">Zest add-on</a></li>
+</ul>
+
+</BODY>
+</HTML>

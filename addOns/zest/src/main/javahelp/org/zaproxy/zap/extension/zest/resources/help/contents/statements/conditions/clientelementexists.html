@@ -1,0 +1,61 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Client Element Exists</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Client Element Exists</H1>
+
+An expression which is true if the given element exists in a browser window.
+<br><br>
+Added via the right click 'Add Zest Condition' &gt; 'Client Element Exists' menu, which creates a new <a href="conditional.html">conditional</a>
+using this expression, or via the 'Add Zest Expression' &gt; 'Client Element Exists' menu on an <a href="and.html">AND</a> or <a href="or.html">OR</a> expression.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Window Handle</td><td><code>windowHandle</code></td>
+<td>The window to check, as set by a <a href="../client/launch.html">Launch</a>
+or <a href="../client/windowhandle.html">Window Handle</a> statement.</td></tr>
+<tr><td>Element Type</td><td><code>type</code></td>
+<td>How the element is found - one of Class Name, CSS Selector, Id, Link Text, Name, Partial Link Text, Tag Name or XPath.
+The dialog saves the type in lower case, for example <code>cssselector</code> - the case is ignored when the script is run.</td></tr>
+<tr><td>Element</td><td><code>element</code></td>
+<td>The value used to find the element, for example its id or an XPath expression. Must not be empty.
+Can include <a href="../../variables.html">variables</a>.</td></tr>
+<tr><td>Inverse</td><td><code>not</code></td>
+<td>If selected the result is inverted, so the expression is true if the element does not exist. Default not selected.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The expression is true if at least one matching element is found. It waits up to 10 seconds for a matching element to be present, so it can take that long to be false.</li>
+<li>Unlike the client statements, it does not fail if the window handle is not valid - the expression is just false
+(or true if Inverse is selected).</li>
+<li>Inverse is not shown in the script tree.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "windowHandle": "client1",
+  "type": "id",
+  "element": "logout-link",
+  "not": false,
+  "elementType": "ZestExpressionClientElementExists"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="conditions.html">Conditions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="conditional.html">Conditional</a></li>
+<li><a href="../client/client.html">Client statements</a></li>
+<li><a href="../loops/clientelements.html">Loop Client Elements</a></li>
+</ul>
+
+</BODY>
+</HTML>
