@@ -131,12 +131,12 @@ final class KnownVulnerabilitiesUpdater {
 
     private static void update(Technology tech, Path jsonFile)
             throws IOException, InterruptedException {
-        List<Vulnerability> generated =
-                fetch(tech, HttpClient.newBuilder().connectTimeout(TIMEOUT).build());
         KnownVulnerabilities existing =
                 Files.exists(jsonFile)
                         ? KnownVulnerabilities.load(jsonFile)
                         : KnownVulnerabilities.EMPTY;
+        List<Vulnerability> generated =
+                fetch(tech, HttpClient.newBuilder().connectTimeout(TIMEOUT).build(), existing);
         KnownVulnerabilities updated = merge(existing, generated, LocalDate.now());
         Files.writeString(jsonFile, toJson(updated));
         System.out.printf(
@@ -145,7 +145,8 @@ final class KnownVulnerabilitiesUpdater {
     }
 
     /** Fetches and converts the advisories of the technology. */
-    private static List<Vulnerability> fetch(Technology tech, HttpClient client)
+    private static List<Vulnerability> fetch(
+            Technology tech, HttpClient client, KnownVulnerabilities existing)
             throws IOException, InterruptedException {
         switch (tech) {
             case PHP -> {
@@ -176,7 +177,7 @@ final class KnownVulnerabilitiesUpdater {
                 return generated;
             }
             case NGINX -> {
-                return fetchNginx(client);
+                return fetchNginx(client, existing);
             }
         }
         throw new IllegalArgumentException("Unsupported technology: " + tech);
@@ -186,11 +187,12 @@ final class KnownVulnerabilitiesUpdater {
      * Fetches the nginx advisories and the CVE record of each. A record which is not published
      * (404) is tolerated, any other failure is not, so that details are not silently dropped.
      */
-    private static List<Vulnerability> fetchNginx(HttpClient client)
+    private static List<Vulnerability> fetchNginx(HttpClient client, KnownVulnerabilities existing)
             throws IOException, InterruptedException {
         List<NginxAdvisories.Advisory> advisories =
                 NginxAdvisories.parse(get(client, NginxAdvisories.XML_URL, Map.of()).body());
         System.out.printf("Fetching %d CVE records.%n", advisories.size());
+        Map<String, Severity> existingSeverities = NginxAdvisories.severities(existing);
         List<Vulnerability> generated = new ArrayList<>();
         for (NginxAdvisories.Advisory advisory : advisories) {
             JsonNode record = null;
@@ -201,13 +203,14 @@ final class KnownVulnerabilitiesUpdater {
                     record = MAPPER.readTree(body.get());
                 } else {
                     System.out.printf(
-                            "WARNING: No CVE record for %s, its description, severity, CVSS score and"
-                                    + " date are missing.%n",
+                            "WARNING: No CVE record for %s, its description, CVSS score and date are"
+                                    + " missing.%n",
                             advisory.id());
                 }
                 Thread.sleep(CVE_API_DELAY.toMillis());
             }
-            NginxAdvisories.toVulnerability(advisory, record).ifPresent(generated::add);
+            NginxAdvisories.toVulnerability(advisory, record, existingSeverities)
+                    .ifPresent(generated::add);
         }
         return generated;
     }
