@@ -617,9 +617,17 @@ public class WSDLCustomParser {
         }
         SimpleType st = resolved.getSimpleType();
         if (st == null && resolved.getType() != null) {
-            Object type = resolved.getSchema().getType(resolved.getType());
-            if (type instanceof SimpleType) {
-                st = (SimpleType) type;
+            try {
+                Object type = resolved.getSchema().getType(resolved.getType());
+                if (type instanceof SimpleType) {
+                    st = (SimpleType) type;
+                }
+            } catch (RuntimeException e) {
+                LOGGER.warn(
+                        "Could not resolve type {} of attribute {} from WSDL file.",
+                        resolved.getType(),
+                        resolved.getName(),
+                        e);
             }
         }
         if (st != null) {
