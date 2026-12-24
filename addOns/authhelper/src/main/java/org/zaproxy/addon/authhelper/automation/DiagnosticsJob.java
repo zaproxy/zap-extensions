@@ -22,6 +22,8 @@ package org.zaproxy.addon.authhelper.automation;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -48,8 +50,7 @@ public class DiagnosticsJob extends AutomationJob {
 
     private static final String RESOURCES_DIR = "/org/zaproxy/addon/authhelper/resources/";
 
-    private static final Map<AutomationPlan, AuthenticationDiagnostics> recordings =
-            new ConcurrentHashMap<>();
+    private static final Map<AutomationPlan, Recording> recordings = new ConcurrentHashMap<>();
 
     private final Parameters parameters = new Parameters();
     private final Data data;
@@ -89,7 +90,8 @@ public class DiagnosticsJob extends AutomationJob {
         AutomationPlan plan = env.getPlan();
         String contextName = env.getDefaultContext().getName();
         if (parameters.isEnabled()) {
-            if (parameters.getType() != null) {
+            Mode type = parameters.getType();
+            if (type != null && type.isRetention()) {
                 AuthDiagnosticsPolicy policy = AuthDiagnosticsPolicy.getInstance();
                 if (policy.isActive(contextName)) {
                     progress.warn(
@@ -98,7 +100,7 @@ public class DiagnosticsJob extends AutomationJob {
                                     getName()));
                     return;
                 }
-                if (!policy.configure(contextName, parameters.getType(), parameters.getCount())) {
+                if (!policy.configure(contextName, type, parameters.getCount())) {
                     progress.warn(
                             Constant.messages.getString(
                                     "authhelper.automation.diagnostics.warn.unsupported",
@@ -117,7 +119,7 @@ public class DiagnosticsJob extends AutomationJob {
                                 getName()));
                 return;
             }
-            startRecording(plan, contextName);
+            startRecording(plan, contextName, type == Mode.SESSION_STATUS);
             progress.info(
                     Constant.messages.getString(
                             "authhelper.automation.diagnostics.info.enabled", getName()));
@@ -158,36 +160,76 @@ public class DiagnosticsJob extends AutomationJob {
      * enabled: false} job or plan finish. No-op if the plan has no active recording.
      */
     public static void flush(AutomationPlan plan) {
-        if (plan == null || !recordings.containsKey(plan)) {
+        Recording recording = plan == null ? null : recordings.get(plan);
+        if (recording == null) {
             return;
         }
         stopRecording(plan);
-        startRecording(plan, plan.getEnv().getDefaultContext().getName());
+        startRecording(plan, recording.context(), recording.sessionStatus(), recording.start());
     }
 
-    private static void startRecording(AutomationPlan plan, String contextName) {
+    /**
+     * Gets when a plan started recording the diagnostics of the given context with the {@code
+     * session_status} type, kept when the recording is flushed, so that the report only uses the
+     * diagnostics recorded since then (and not those of previous recordings or runs).
+     *
+     * @param contextName the name of the context.
+     * @return when the recording started, the earliest if more than one plan is recording it, or
+     *     {@code null} if the context is not being recorded with the {@code session_status} type.
+     */
+    public static Instant getSessionStatusStart(String contextName) {
+        if (contextName == null) {
+            return null;
+        }
+        return recordings.values().stream()
+                .filter(r -> r.sessionStatus() && contextName.equals(r.context()))
+                .map(Recording::start)
+                .min(Comparator.naturalOrder())
+                .orElse(null);
+    }
+
+    private static void startRecording(
+            AutomationPlan plan, String contextName, boolean sessionStatus) {
+        startRecording(plan, contextName, sessionStatus, Instant.now());
+    }
+
+    private static void startRecording(
+            AutomationPlan plan, String contextName, boolean sessionStatus, Instant start) {
         recordings.put(
                 plan,
-                new AuthenticationDiagnostics(
-                        true,
-                        Constant.messages.getString("authhelper.automation.diagnostics.authmethod"),
+                new Recording(
+                        new AuthenticationDiagnostics(
+                                true,
+                                Constant.messages.getString(
+                                        "authhelper.automation.diagnostics.authmethod"),
+                                contextName,
+                                "",
+                                true),
                         contextName,
-                        "",
-                        true));
+                        sessionStatus,
+                        start));
     }
 
     private static boolean stopRecording(AutomationPlan plan) {
         if (plan == null) {
             return false;
         }
-        AuthenticationDiagnostics recording = recordings.remove(plan);
+        Recording recording = recordings.remove(plan);
         if (recording == null) {
             return false;
         }
-        recording.recordStep(Constant.messages.getString("authhelper.automation.diagnostics.step"));
-        recording.close();
+        AuthenticationDiagnostics diagnostics = recording.diagnostics();
+        diagnostics.recordStep(
+                Constant.messages.getString("authhelper.automation.diagnostics.step"));
+        diagnostics.close();
         return true;
     }
+
+    private record Recording(
+            AuthenticationDiagnostics diagnostics,
+            String context,
+            boolean sessionStatus,
+            Instant start) {}
 
     @Override
     public void showDialog() {

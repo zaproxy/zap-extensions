@@ -872,7 +872,7 @@ public class AutomationPanel extends AbstractPanel implements EventConsumer {
     private void outputMessage(String message, Level level) {
         ext.getView()
                 .getOutputPanel()
-                .append(
+                .appendAsync(
                         String.format("%-9s%s\n", getI18nLogLevel(level), message),
                         ext.getOutputSource().getName());
     }

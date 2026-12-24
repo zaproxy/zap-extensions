@@ -33,7 +33,7 @@
 		<li>username = test@test.com
 		<li>password = password123
 	</ul>
-	Login succeeds with the test credentials. The verification URL (<code>user</code>) and the protected resource (<code>data</code>) return 200 for a valid bearer token, and 401 otherwise. The static token <code>zap-auth-report-static-token</code> is also accepted, for header based authentication.
+	Login succeeds with the test credentials. The verification URL (<code>user</code>) and the protected resource (<code>data</code>) return 200 for a valid bearer token, and 401 otherwise. The static token <code>zap-auth-report-static-token</code> is also accepted, for header based authentication. The page <code>slow</code> responds as <code>data</code> after a delay, in milliseconds (<code>delay</code> parameter, 3000 by default, at most 10000), so that requests to it can time out.
 	
 </div>
 <script>

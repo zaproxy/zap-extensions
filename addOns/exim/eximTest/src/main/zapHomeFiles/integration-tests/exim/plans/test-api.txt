@@ -1,2 +1,4 @@
-# URL only accessible when authenticated.
-http://localhost:9091/exim/simple-auth/test-api
+# URLs only accessible when authenticated, three requests to the same endpoint.
+http://localhost:9091/exim/simple-auth/test-api?id=1
+http://localhost:9091/exim/simple-auth/test-api?id=2
+http://localhost:9091/exim/simple-auth/test-api?id=3

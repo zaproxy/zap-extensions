@@ -28,9 +28,11 @@ import org.zaproxy.addon.authhelpertest.multistep.MultiStepAuthDir;
 import org.zaproxy.addon.authhelpertest.verifyfails.VerifyFailsDir;
 import org.zaproxy.addon.dev.ExtensionDev;
 import org.zaproxy.addon.dev.TestProxyServer;
+import org.zaproxy.zap.extension.script.ExtensionScript;
 
 /**
- * Plugs the test apps for the authhelper add-on into the dev add-on's test server.
+ * Plugs the test apps for the authhelper add-on into the dev add-on's test server, and adds the
+ * shared script which checks the authentication reports ({@link AuthReportCheckScript}).
  *
  * <p>The mock LLM rule set is provided as a file, see the {@code zapHomeFiles}.
  */
@@ -44,15 +46,29 @@ public class ExtensionAuthhelperTest extends ExtensionAdaptor {
     static final String AUTH_REPORT_NAME = "auth-report";
 
     private final Supplier<Optional<TestProxyServer>> serverSupplier;
+    private final Supplier<Optional<ExtensionScript>> extScriptSupplier;
+    private final AuthReportCheckScript checkScript = new AuthReportCheckScript();
     private TestProxyServer server;
 
     public ExtensionAuthhelperTest() {
-        this(ExtensionAuthhelperTest::getDevServer);
+        this(ExtensionAuthhelperTest::getDevServer, ExtensionAuthhelperTest::getExtScript);
     }
 
     ExtensionAuthhelperTest(Supplier<Optional<TestProxyServer>> serverSupplier) {
+        this(serverSupplier, Optional::empty);
+    }
+
+    ExtensionAuthhelperTest(
+            Supplier<Optional<TestProxyServer>> serverSupplier,
+            Supplier<Optional<ExtensionScript>> extScriptSupplier) {
         super(NAME);
         this.serverSupplier = serverSupplier;
+        this.extScriptSupplier = extScriptSupplier;
+    }
+
+    private static Optional<ExtensionScript> getExtScript() {
+        return Optional.ofNullable(
+                Control.getSingleton().getExtensionLoader().getExtension(ExtensionScript.class));
     }
 
     private static Optional<TestProxyServer> getDevServer() {
@@ -82,10 +98,13 @@ public class ExtensionAuthhelperTest extends ExtensionAdaptor {
                                 server = s;
                             });
         }
+        // The script engines are registered when their extensions are hooked.
+        extScriptSupplier.get().ifPresent(checkScript::add);
     }
 
     @Override
     public synchronized void unload() {
+        extScriptSupplier.get().ifPresent(checkScript::remove);
         if (server != null) {
             server.removeDirectory(AUTH_PARENT_PATH + "/" + MULTI_STEP_AUTH_NAME);
             server.removeDirectory(AUTH_PARENT_PATH + "/" + VERIFY_FAILS_NAME);

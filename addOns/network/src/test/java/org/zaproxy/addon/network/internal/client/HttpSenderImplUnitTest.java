@@ -1347,6 +1347,26 @@ class HttpSenderImplUnitTest {
         @ParameterizedTest
         @MethodSource(
                 "org.zaproxy.addon.network.internal.client.HttpSenderImplUnitTest#sendAndReceiveMethods")
+        void shouldHaveRequestHeaderCreatedWithSettersWhenSendFails(SenderMethod method)
+                throws Exception {
+            // Given
+            HttpMessage msg = new HttpMessage();
+            msg.getRequestHeader().setMethod("GET");
+            msg.getRequestHeader().setURI(new URI("http://unknown_host:" + serverPort, true));
+            msg.getRequestHeader().setVersion(HttpHeader.HTTP11);
+            assertThat(msg.getRequestHeader().isEmpty(), is(equalTo(true)));
+            // When
+            assertThrows(IOException.class, () -> method.sendWith(httpSender, msg));
+            // Then
+            assertThat(msg.getRequestHeader().isEmpty(), is(equalTo(false)));
+            assertThat(
+                    new HttpRequestHeader(msg.getRequestHeader().toString()).getPrimeHeader(),
+                    is(equalTo("GET http://unknown_host:" + serverPort + " HTTP/1.1")));
+        }
+
+        @ParameterizedTest
+        @MethodSource(
+                "org.zaproxy.addon.network.internal.client.HttpSenderImplUnitTest#sendAndReceiveMethods")
         void shouldContinueToBeNotifiedAfterListenerExceptions(SenderMethod method)
                 throws Exception {
             // Given

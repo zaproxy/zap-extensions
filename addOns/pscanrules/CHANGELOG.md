@@ -4,8 +4,14 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Changed
+- Updated Apache HTTP Server known vulnerabilities from the Apache HTTP Server project CVE records.
+- Updated PHP known vulnerabilities from the php-src security advisories.
+
 ### Fixed
+- Improve JavaScript processing performance of the Information Disclosure - Suspicious Comments scan rule while retaining its existing comment extraction.
 - Loosely Scoped Cookie scan rule no longer fails when the response also sets an invalid cookie or a cookie with the same name and no domain.
+- HTTP Server Response Header scan rule: reduce false positives for Server headers that contain digits but no version number (e.g. `AmazonS3`, `CDN77-Turbo`) (Issue 9160).
 
 ## [80] - 2026-12-02
 ### Changed
