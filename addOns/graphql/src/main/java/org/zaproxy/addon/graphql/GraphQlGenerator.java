@@ -48,6 +48,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.zaproxy.addon.commonlib.ValueProvider;
 import org.zaproxy.addon.graphql.GraphQlParam.RequestMethodOption;
+import org.zaproxy.zap.utils.ErrorUtils;
 
 public class GraphQlGenerator {
 
@@ -98,9 +99,16 @@ public class GraphQlGenerator {
     /** Send three requests to check which service methods are available. */
     public void checkServiceMethods() {
         String query = "{__schema{types{name kind description}}}";
-        requestor.sendQuery(query, RequestMethodOption.GET);
-        requestor.sendQuery(query, RequestMethodOption.POST_JSON);
-        requestor.sendQuery(query, RequestMethodOption.POST_GRAPHQL);
+        for (RequestMethodOption method :
+                List.of(
+                        RequestMethodOption.GET,
+                        RequestMethodOption.POST_JSON,
+                        RequestMethodOption.POST_GRAPHQL)) {
+            if (shouldStop()) {
+                return;
+            }
+            requestor.sendQuery(query, method);
+        }
     }
 
     /** Generates and sends graphql requests based on user set parameters. */
@@ -118,6 +126,9 @@ public class GraphQlGenerator {
             default:
                 inlineArgsEnabled = true;
                 checkSplitAndSend();
+                if (shouldStop()) {
+                    break;
+                }
                 inlineArgsEnabled = false;
                 checkSplitAndSend();
                 break;
@@ -185,6 +196,9 @@ public class GraphQlGenerator {
     }
 
     private void sendFull(RequestType requestType) {
+        if (shouldStop()) {
+            return;
+        }
         try {
             StringBuilder query = new StringBuilder();
             JSONObject variables = new JSONObject();
@@ -196,6 +210,9 @@ public class GraphQlGenerator {
     }
 
     private void sendByLeaf(RequestType requestType) {
+        if (shouldStop()) {
+            return;
+        }
         try {
             StringBuilder query = new StringBuilder();
             JSONObject variables = new JSONObject();
@@ -213,6 +230,9 @@ public class GraphQlGenerator {
     }
 
     private void sendByField(RequestType requestType) {
+        if (shouldStop()) {
+            return;
+        }
         GraphQLObjectType object = getRequestTypeObject(requestType);
         List<GraphQLFieldDefinition> fields = object.getFieldDefinitions();
         for (GraphQLFieldDefinition field : fields) {
@@ -241,12 +261,20 @@ public class GraphQlGenerator {
     private void sendGeneratedQuery(
             StringBuilder query, JSONObject variables, RequestType requestType)
             throws InterruptedException {
-        if (maxMessages > 0 && messagesSent >= maxMessages) {
+        if ((maxMessages > 0 && messagesSent >= maxMessages) || shouldStop()) {
             throw new InterruptedException();
         }
         prefixRequestType(query, requestType);
         requestor.sendQuery(query.toString(), variables.toString(), param.getRequestMethod());
         messagesSent++;
+    }
+
+    private static boolean shouldStop() {
+        if (ErrorUtils.getOutOfDiskSpaceHandler().isOutOfSpace()) {
+            return true;
+        }
+        return Thread.currentThread() instanceof ParserThread parserThread
+                && !parserThread.isRunning();
     }
 
     private GraphQLObjectType getRequestTypeObject(RequestType requestType) {
@@ -318,13 +346,10 @@ public class GraphQlGenerator {
             GraphQLObjectType object = (GraphQLObjectType) type;
             List<GraphQLFieldDefinition> fields = object.getFieldDefinitions();
             for (GraphQLFieldDefinition field : fields) {
-                if (Thread.currentThread() instanceof ParserThread) {
-                    ParserThread t = (ParserThread) Thread.currentThread();
-                    if (!t.isRunning()) {
-                        LOGGER.debug("Stopping the GraphQL Generator.");
-                        // Break out of recursion.
-                        throw new InterruptedException();
-                    }
+                if (shouldStop()) {
+                    LOGGER.debug("Stopping the GraphQL Generator.");
+                    // Break out of recursion.
+                    throw new InterruptedException();
                 }
                 GraphQLType fieldType = field.getType();
                 String beforeSendingByLeaf = query.toString();
