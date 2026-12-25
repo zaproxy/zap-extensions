@@ -12,4 +12,5 @@
     <mapID target="addon.mcp.tools" url="contents/mcp-tools.html" />
     <mapID target="addon.mcp.prompts" url="contents/mcp-prompts.html" />
     <mapID target="addon.mcp.resources" url="contents/mcp-resources.html" />
+    <mapID target="addon.mcp.alerts" url="contents/mcp-alerts.html" />
 </map>
