@@ -292,6 +292,54 @@
       "type":"Blazor",
       "source":"freakyclown",
       "extra": "This Blazor config file often lists DLLs which in turn may contain credentials or other sensitive details."
+    },
+    {
+      "path":".mcp.json",
+      "content":["\"mcpServers\""],
+      "links":["https://code.claude.com/docs/en/mcp"],
+      "type":"mcp_config",
+      "source":"vendor documentation",
+      "extra":"This MCP configuration file may contain credentials, such as API keys or access tokens, for the configured servers."
+    },
+    {
+      "path":".cursor/mcp.json",
+      "content":["\"mcpServers\""],
+      "links":["https://docs.grok.com/build/agents-window/mcp"],
+      "type":"cursor_mcp_config",
+      "source":"vendor documentation",
+      "extra":"This MCP configuration file may contain credentials, such as API keys or access tokens, for the configured servers."
+    },
+    {
+      "path":".vscode/mcp.json",
+      "content":["\"servers\""],
+      "links":["https://code.visualstudio.com/docs/agents/reference/mcp-configuration"],
+      "type":"vscode_mcp_config",
+      "source":"vendor documentation",
+      "extra":"This MCP configuration file may contain credentials, such as API keys or access tokens, for the configured servers."
+    },
+    {
+      "path":".claude/settings.json",
+      "content":["\"permissions\""],
+      "links":["https://code.claude.com/docs/en/settings"],
+      "type":"claude_code_settings",
+      "source":"vendor documentation",
+      "extra":"This Claude Code settings file may contain environment variables, such as API keys, as well as hook commands and permission rules."
+    },
+    {
+      "path":".claude/settings.local.json",
+      "content":["\"permissions\""],
+      "links":["https://code.claude.com/docs/en/settings"],
+      "type":"claude_code_settings",
+      "source":"vendor documentation",
+      "extra":"This Claude Code settings file may contain environment variables, such as API keys, as well as hook commands and permission rules."
+    },
+    {
+      "path":".gemini/settings.json",
+      "content":["\"mcpServers\""],
+      "links":["https://geminicli.com/docs/reference/configuration/"],
+      "type":"gemini_cli_settings",
+      "source":"vendor documentation",
+      "extra":"This Gemini CLI settings file may contain credentials, such as API keys or access tokens, for the configured MCP servers."
     }
   ]
 } 
