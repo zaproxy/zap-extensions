@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 
+## [0.34.0] - 2026-12-18
+### Added
+- Allow handlers of the HTTP servers to stream responses, for responses that trickle in or are open for a long time. A `ChunkedOutputStream` is provided to send chunked responses.
+
+### Changed
+- Update dependency.
+- Maintenance change to update the request header if the send failed.
+
 ## [0.33.0] - 2026-11-03
 ### Fixed
 - Do not resolve host names locally when using a SOCKSv5 proxy with remote DNS resolution, regressed since the HTTP client update in version 0.30.0.
@@ -323,6 +331,7 @@ would not be cleared when reusing the same message.
   - Options panel to manage the root CA certificate and issued certificates.
   - API endpoints to configure the validity of the root CA certificate and issued certificates ([Issue 4673](https://github.com/zaproxy/zaproxy/issues/4673)).
 
+[0.34.0]: https://github.com/zaproxy/zap-extensions/releases/network-v0.34.0
 [0.33.0]: https://github.com/zaproxy/zap-extensions/releases/network-v0.33.0
 [0.32.0]: https://github.com/zaproxy/zap-extensions/releases/network-v0.32.0
 [0.31.0]: https://github.com/zaproxy/zap-extensions/releases/network-v0.31.0

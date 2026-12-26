@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 
 
+## [0.71.0] - 2026-12-18
+### Changed
+- Updated with upstream retire.js pattern changes.
+
+## [0.70.0] - 2026-12-02
+### Changed
+- Updated with upstream retire.js pattern changes.
+- Updated alert reference links aligning with recent OWASP website changes.
+
+## [0.69.0] - 2026-11-16
+### Changed
+- Maintenance changes.
+- Updated with upstream retire.js pattern changes.
+
 ## [0.68.0] - 2026-11-02
 ### Changed
 - Updated with upstream retire.js pattern changes.
@@ -347,6 +361,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - First release.
 
+[0.71.0]: https://github.com/zaproxy/zap-extensions/releases/retire-v0.71.0
+[0.70.0]: https://github.com/zaproxy/zap-extensions/releases/retire-v0.70.0
+[0.69.0]: https://github.com/zaproxy/zap-extensions/releases/retire-v0.69.0
 [0.68.0]: https://github.com/zaproxy/zap-extensions/releases/retire-v0.68.0
 [0.67.0]: https://github.com/zaproxy/zap-extensions/releases/retire-v0.67.0
 [0.66.0]: https://github.com/zaproxy/zap-extensions/releases/retire-v0.66.0

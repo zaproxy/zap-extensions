@@ -74,6 +74,7 @@ public class SpiderJob extends AutomationJob {
     private static final String PARAM_USER = "user";
     private static final String PARAM_FAIL_IF_LESS_URLS = "failIfFoundUrlsLessThan";
     private static final String PARAM_WARN_IF_LESS_URLS = "warnIfFoundUrlsLessThan";
+    private static final String PARAM_USER_AGENT = "userAgent";
 
     private ExtensionSpider2 extSpider;
 
@@ -153,6 +154,12 @@ public class SpiderJob extends AutomationJob {
                     Constant.messages.getString(
                             "spider.automation.error.requestWaitTime.deprecated", getName()));
         }
+
+        if (getParameters().getUserAgent() != null) {
+            progress.warn(
+                    Constant.messages.getString(
+                            "spider.automation.warn.userAgent.deprecated", getName()));
+        }
     }
 
     @Override
@@ -166,7 +173,8 @@ public class SpiderJob extends AutomationJob {
                     PARAM_URL,
                     PARAM_USER,
                     PARAM_FAIL_IF_LESS_URLS,
-                    PARAM_WARN_IF_LESS_URLS
+                    PARAM_WARN_IF_LESS_URLS,
+                    PARAM_USER_AGENT
                 },
                 progress,
                 this.getPlan().getEnv());
@@ -505,11 +513,11 @@ public class SpiderJob extends AutomationJob {
         private Boolean processForm = true;
         private Boolean sendRefererHeader = true;
         private Integer threadCount = Constants.getDefaultThreadCount();
-        private String userAgent = "";
         private Boolean logoutAvoidance = SpiderParam.DEFAULT_LOGOUT_AVOIDANCE;
-        // These 2 fields are deprecated
+        // These fields are deprecated
         private Boolean failIfFoundUrlsLessThan;
         private Boolean warnIfFoundUrlsLessThan;
         private Integer requestWaitTime;
+        private String userAgent;
     }
 }

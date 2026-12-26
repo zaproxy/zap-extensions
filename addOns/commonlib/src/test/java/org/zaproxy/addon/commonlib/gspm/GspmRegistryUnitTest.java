@@ -360,9 +360,11 @@ class GspmRegistryUnitTest extends TestUtils {
         }
 
         @Test
-        void shouldDisambiguateFileNameCollisionWithADifferentlyNamedPolicy() {
-            // Given — renaming "A" to "B" deliberately keeps its file name as "A"
+        void shouldDisambiguateFileNameCollisionWithADifferentlyNamedPolicy(@TempDir Path dir)
+                throws Exception {
+            // Given — renaming saved policy "A" to "B" deliberately keeps its file name as "A"
             GspmPolicy a = new GspmPolicy("A");
+            a.save(dir);
             registry.addPolicy(a);
             registry.renamePolicy(a, "B");
 
@@ -430,13 +432,24 @@ class GspmRegistryUnitTest extends TestUtils {
         }
 
         @Test
-        void shouldLockInFileNameOnRename() {
+        void shouldLockInFileNameOnRenameOfSavedPolicy(@TempDir Path dir) throws Exception {
             GspmPolicy policy = new GspmPolicy("Old");
+            policy.save(dir);
             registry.addPolicy(policy);
 
             registry.renamePolicy(policy, "New");
 
             assertThat(policy.getFileName(), is("Old"));
+        }
+
+        @Test
+        void shouldFollowNameOnRenameOfUnsavedPolicy() {
+            GspmPolicy policy = new GspmPolicy("Placeholder");
+            registry.addPolicy(policy);
+
+            registry.renamePolicy(policy, "New");
+
+            assertThat(policy.getFileName(), is("New"));
         }
 
         @Test
@@ -730,7 +743,8 @@ class GspmRegistryUnitTest extends TestUtils {
             GspmRule rule = rule("pscan", 10020);
             registry.registerRule(rule);
             GspmPolicy policy = new GspmPolicy("P");
-            policy.findOrCreateCategoryRuleSet("all.pscan").setThresholdEnum(AlertThreshold.OFF);
+            policy.findOrCreateCategoryRuleSet("phase.passive")
+                    .setThresholdEnum(AlertThreshold.OFF);
             registry.addPolicy(policy);
             registry.setCurrentPolicy("P");
 
@@ -854,7 +868,7 @@ class GspmRegistryUnitTest extends TestUtils {
 
         @Override
         public GspmPhase getPhase() {
-            return GspmPhase.PASSIVE;
+            return "ascan".equals(tool) ? GspmPhase.ACTIVE : GspmPhase.PASSIVE;
         }
 
         @Override
@@ -927,7 +941,7 @@ class GspmRegistryUnitTest extends TestUtils {
             // Then
             GspmPolicy policy = registry.getPolicy("My Policy");
             assertThat(policy, is(notNullValue()));
-            GspmRuleSet ascanRuleSet = policy.findOrCreateCategoryRuleSet("all.ascan");
+            GspmRuleSet ascanRuleSet = policy.findOrCreateCategoryRuleSet("phase.active");
             assertThat(ascanRuleSet.getThresholdEnum(), is(AlertThreshold.MEDIUM));
             assertThat(ascanRuleSet.getStrengthEnum(), is(AttackStrength.HIGH));
         }
@@ -971,6 +985,22 @@ class GspmRegistryUnitTest extends TestUtils {
             assertThat(policy.getFileName(), is("Dev CICD"));
             assertThat(new File(dir.toFile(), "Dev CICD.policy2").exists(), is(true));
             assertThat(new File(dir.toFile(), "Developer CI").isDirectory(), is(false));
+        }
+
+        @Test
+        void shouldRecordLegacyFileOfMigratedPolicy(@TempDir Path dir) throws Exception {
+            // Given
+            Path legacy = dir.resolve("My Policy.policy");
+            Files.writeString(legacy, LEGACY_POLICY_XML);
+
+            // When
+            registry.loadPolicies(dir.toFile());
+
+            // Then
+            assertThat(registry.getPolicy("My Policy").getLegacyFile(), is(legacy.toFile()));
+            assertThat(
+                    registry.getPolicy(GspmRegistry.getDefaultPolicyName()).getLegacyFile(),
+                    is(nullValue()));
         }
 
         @Test
@@ -1061,7 +1091,7 @@ class GspmRegistryUnitTest extends TestUtils {
 
             // Then
             GspmRuleSet ascanRuleSet =
-                    registry.getPolicy("Locked Policy").findOrCreateCategoryRuleSet("all.ascan");
+                    registry.getPolicy("Locked Policy").findOrCreateCategoryRuleSet("phase.active");
             assertThat(ascanRuleSet.getThresholdEnum(), is(AlertThreshold.OFF));
             // strength still taken from <scanner><strength>
             assertThat(ascanRuleSet.getStrengthEnum(), is(AttackStrength.HIGH));

@@ -109,7 +109,10 @@
 						{[#th:block th:if="${message}"]
 							"created": [[${entry.createTimestamp}]],
 							"rtt": [[${message.timeElapsedMillis}]],
-							"initiator": [[${entry.initiator}]],
+							"initiator": [[${entry.initiator}]],[#th:block th:with="ind=${rptData.getMessageIndicators(message)}"]
+							"context": [[${ind.context}]],
+							"loggedInMatch": [[${ind.loggedInMatch}]],
+							"loggedOutMatch": [[${ind.loggedOutMatch}]],[/th:block]
 							"requestHeader": [[${message.requestHeader.toString()}]],
 							"requestBody": [[${message.requestBody.toString()}]],
 							"responseHeader": [[${message.responseHeader.toString()}]],

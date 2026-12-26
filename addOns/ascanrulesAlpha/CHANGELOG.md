@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 
 
+## [59] - 2026-12-02
+### Changed
+- Updated alert reference links aligning with recent website changes.
+
 ## [58] - 2026-07-13
 ### Changed
 - Maintenance changes.
@@ -448,6 +452,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - First version, including persistent XSS tests
 
+[59]: https://github.com/zaproxy/zap-extensions/releases/ascanrulesAlpha-v59
 [58]: https://github.com/zaproxy/zap-extensions/releases/ascanrulesAlpha-v58
 [57]: https://github.com/zaproxy/zap-extensions/releases/ascanrulesAlpha-v57
 [56]: https://github.com/zaproxy/zap-extensions/releases/ascanrulesAlpha-v56

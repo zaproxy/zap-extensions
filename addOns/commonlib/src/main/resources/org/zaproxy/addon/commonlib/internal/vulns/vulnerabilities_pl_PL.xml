@@ -159,7 +159,7 @@ Fazy: Architektura i Projektowanie; Implementacja
 Zrozum wszystkie potencjalne obszary gdzie niezaufane dane wejściowe wejdą w twoje oprogramowanie: parametry lub argumenty, ciasteczka, jakikolwiek odczyt z sieci, zmiennych środowiskowych, wyszukiwania wstecznego DNS, wyniki zapytania, nagłówki żądań, komponenty URL, e-mail, pliki, bazy danych i dowolne zewnętrzne
 systemy, które dostarczają dane do aplikacji. Pamiętaj o tym, że takie dane wejściowe mogą uzyskane poprzez wezwania API.
 Wiele problemów inkluzji plików pojawiają się, ponieważ programista zakłada, że niektóre dane wejściowe nie mogą być modyfikowane, a zwłaszcza dla ciasteczek i komponentów URL.</solution>
-	<reference>https://owasp.org/www-project-web-security-testing-guide/v42/4-Web_Application_Security_Testing/07-Input_Validation_Testing/11.2-Testing_for_Remote_File_Inclusion</reference>
+	<reference>https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/07-Input_Validation_Testing/11.2-Testing_for_Remote_File_Inclusion/</reference>
 	<reference>https://cwe.mitre.org/data/definitions/98.html</reference>
 </vuln_item_wasc_5>
 
@@ -181,7 +181,7 @@ Faza: Implementacja
 Upewnij się, że wszystkie funkcje łańcucha formatującego są przekazywane statycznym ciągiem, który nie może być kontrolowany przez użytkownika i że odpowiednia liczba argumentów jest zawsze wysyłana również do tej funkcji. Jeśli to możliwe, użyj funkcji, które nie obsługują operatora% n w łańcuchach formatujących.
 Budowa: Przestrzegaj ostrzeżeń kompilatorów i łączników, ponieważ mogą one ostrzegać o niewłaściwym użytkowaniu.
 </solution>
-	<reference>https://owasp.org/www-community/attacks/Format_string_attack</reference>
+	<reference>https://community.owasp.org/attacks/Format_string_attack</reference>
 	<reference>https://cwe.mitre.org/data/definitions/134.html</reference>
 </vuln_item_wasc_6>
 
@@ -228,7 +228,7 @@ Faza: Implementacja
 
 Zamień nieograniczone kopie funkcji z analogicznymi funkcjami, które wspierają długość argumentów takich jak strcpy z strncpy. Jeśli nie są dostępne, stwórz je.
 </solution>
-	<reference>https://owasp.org/www-community/vulnerabilities/Buffer_Overflow</reference>
+	<reference>https://community.owasp.org/vulnerabilities/Buffer_Overflow</reference>
 	<reference>https://cwe.mitre.org/data/definitions/119.html</reference>
 </vuln_item_wasc_7>
 
@@ -266,7 +266,7 @@ Kiedy przeprowadzasz weryfikację danych wejściowych, bierz pod uwagę wszystki
 
 Ensure that you perform input validation at well-defined interfaces within the application. Pomoże to chronić aplikację, nawet jeśli komponent zostanie ponownie wykorzystany lub przeniesiony gdzie indziej.
 	</solution>
-	<reference>https://owasp.org/www-community/attacks/xss/</reference>
+	<reference>https://community.owasp.org/attacks/xss/</reference>
 	<reference>https://cwe.mitre.org/data/definitions/79.html</reference>
 </vuln_item_wasc_8>
 
@@ -351,7 +351,7 @@ Najczęstszym rodzajem ataku typu brutalnej siły w aplikacjach internetowych je
 It is important that the techniques used to limit user access to the system be implemented properly in order to prevent abuses and negative side effects such as denial of service.
 
 Additionally consider migrating to password-less authentication mechanisms like passkeys.</solution>
-	<reference>https://owasp.org/www-community/attacks/Brute_force_attack</reference>
+	<reference>https://community.owasp.org/attacks/Brute_force_attack</reference>
 </vuln_item_wasc_11a>
 
 <vuln_items>wasc_11b</vuln_items>
@@ -362,7 +362,7 @@ Additionally consider migrating to password-less authentication mechanisms like 
 Ponieważ HTTP jest protokołem bezstanowym, w celu utrzymania stanu, aplikacje internetowe muszą zapewnić, że identyfikator sesji jest wysyłany przez przeglądarkę przy każdym żądaniu. Identyfikator sesji jest najczęściej przechowywany w pliku cookie lub adresie URL protokołu HTTP. Używając metody ataku brutalnej siły, osoba atakująca może odgadnąć identyfikator sesji innego użytkownika. Może prowadzić to do podawania się hakera za użytkownika, wyszukania osobistych informacji i przeprowadzenia działań w imieniu użytkownika.
 	</desc>
 	<solution>Use mechanisms that generate random, transient, and unpredictable session identifiers.</solution>
-	<reference>https://owasp.org/www-community/attacks/Brute_force_attack</reference>
+	<reference>https://community.owasp.org/attacks/Brute_force_attack</reference>
 </vuln_item_wasc_11b>
 
 <vuln_items>wasc_11c</vuln_items>
@@ -375,7 +375,7 @@ Gdy pliki znajdują się w katalogach obsługiwanych przez serwer sieciowy, ale 
 Metoda brutalnego ataku próbuje zlokalizować niepołączony plik poprzez próbowanie uzyskania dostępu do dużych liczb plików. Lista dostępnych nazw plików może być pochwycona z listy ze znanych potencjalnych plików lub opartych na wariantach widocznych plików na stronie internetowej. Więcej informacji na temat katalogów i plików metody brutalnego ataku można znaleźć w powiązanych zagrożeniach niebezpieczeństwa, przewidywalnej lokalizacji zasobów.
 	</desc>
 	<solution>Never rely on "security by obscurity" mechanisms to restrict access to sensitive files and directories on a web server. Implement appropriate access control measures if hosting sensitive information is required.</solution>
-	<reference>https://owasp.org/www-community/attacks/Forced_browsing</reference>
+	<reference>https://community.owasp.org/attacks/Forced_browsing</reference>
 </vuln_item_wasc_11c>
 
 <vuln_items>wasc_11d</vuln_items>
@@ -406,7 +406,7 @@ Phase: Operation
 Regularly monitor and review your security measures and adapt to evolving threats and attack patterns.
 
 </solution>
-	<reference>https://owasp.org/www-community/attacks/Brute_force_attack</reference>
+	<reference>https://community.owasp.org/attacks/Brute_force_attack</reference>
 </vuln_item_wasc_11d>
 
 <vuln_items>wasc_12</vuln_items>
@@ -425,7 +425,7 @@ Specjalnie zrobione ręcznie linki mogą być wysłane przez e-maila, błyskawic
 Ten atak wykorzystuje relację zaufania założonej pomiędzy użytkownikiem a stroną internetową. Technika była używana do tworzenia fałszywych stron internetowych obejmujących postać loginów, zniszczenia, fałszywe informacje prasowe itd.
 	</desc>
 	<solution>Implement appropriate Content Security Policy (CSP) and never trust user input.</solution>
-	<reference>https://owasp.org/www-community/attacks/Content_Spoofing</reference>
+	<reference>https://community.owasp.org/attacks/Content_Spoofing</reference>
 </vuln_item_wasc_12>
 
 <vuln_items>wasc_13</vuln_items>
@@ -449,7 +449,7 @@ Strony, które podają różne odpowiedzi w oparciu o ważność danych, mogą r
     * All sensitive data should be encrypted before storage. Ensure up-to-date and strong standard algorithms, protocols, and keys are in place; use proper key management.
 </solution>
 <reference>https://portswigger.net/web-security/information-disclosure</reference>
-<reference>https://owasp.org/www-project-top-ten/2017/A3_2017-Sensitive_Data_Exposure</reference>
+<reference>https://owasp.github.io/www-project-top-ten/2017/A3_2017-Sensitive_Data_Exposure</reference>
 <reference>https://cwe.mitre.org/data/definitions/200.html</reference>
 </vuln_item_wasc_13>
 
@@ -467,7 +467,7 @@ Wielosłowne i informacyjne komunikaty o błędach mogą skutkować wyciekiem da
     * Ensure that administrative functions are not accessible to unauthorized users. Implement strong authentication and authorization mechanisms.
     * Follow the best practices and security guidelines for your specific server.
    </solution>
-	<reference>https://owasp.org/www-project-mobile-top-10/2023-risks/m8-security-misconfiguration</reference>
+	<reference>https://owasp.github.io/www-project-mobile-top-10/2023-risks/m8-security-misconfiguration</reference>
 </vuln_item_wasc_14>
 
 <vuln_items>wasc_15</vuln_items>
@@ -489,7 +489,7 @@ Podobnie instalacje domyślne mogą zawierać dobrze znane nazwy użytkowników 
 	<alert>Indeksowanie Katalogu</alert>
 	<desc>Automatyczne Zestawienie/Indeksowanie katalogu jest funkcją serwera sieciowego, która zestawia wszystkie pliki w żądanym katalogu jeśli zwykła baza plików (index.html/home.html/default.htm/default.asp/default.aspx/index.php) nie jest aktualna. When a user requests the main page of a web site, they normally type in a URL such as: https://www.example.com/directory1/ - using the domain name and excluding a specific file. Serwer internetowy przetwarza to żądanie i przeszukuje katalog główny dokumentu w poszukiwaniu domyślnej nazwy pliku i wysyła tę stronę do klienta. Jeśli strona nie jest aktualna, serwer sieciowy dynamicznie wyemituje listing katalogu i wyśle dane wyjściowe do klienta. Przede wszystkim, jest to równorzędne do emitowania komendy "Is"(Unix) lub "dir"(Windows) w tym katalogu i pokazanie wyników w formie HTML. Z punktu widzenia ataku i przeciwdziałania, ważne jest, aby zdać sobie sprawę, że niezamierzone listingi katalogów mogą być możliwe ze względu na luki w oprogramowaniu (omówione w przykładowej sekcji poniżej) w połączeniu z konkretnym żądaniem internetowym.</desc>
 	<solution>Zalecenia obejmują ograniczanie dostępu do ważnych katalogów lub plików poprzez przyjęcie wymogu znajomości zarówno dokumentu, jak i katalogu głównego serwera, oraz wyłączanie funkcji, takich jak automatyczne publikowanie katalogów, które mogą ujawniać prywatne pliki i dostarczać informacji, które mogą zostać wykorzystane przez osobę atakującą podczas formułowania lub przeprowadzania ataku.</solution>
-	<reference>https://owasp.org/www-community/attacks/Path_Traversal</reference>
+	<reference>https://community.owasp.org/attacks/Path_Traversal</reference>
 	<reference>https://cwe.mitre.org/data/definitions/548.html</reference>
 </vuln_item_wasc_16>
 
@@ -498,7 +498,7 @@ Podobnie instalacje domyślne mogą zawierać dobrze znane nazwy użytkowników 
 	<alert>Nieprawidłowe Uprawnienia w Systemie Plików</alert>
 	<desc>Nieprawidłowe Uprawnienia w Systemie Plików są zagrożeniem dla poufności, integralności i dostępności aplikacji internetowej. Problem powstaje, gdy niepoprawne uprawnienia systemu plików są ustawione na pliki, foldery i symboliczne odnośniki. Kiedy ustawione są nieprawidłowe uprawnienia, haker jest w w stanie dojść do poufnych plików lub katalogów i zmodyfikować albo usunąć ich zawartość. Na przykład, jeśli anonimowy użytkownik konta napisał zezwolenie do pliku, atakujący może zmodyfikować zawartość pliku wpływającego na aplikację webową nieodpowiednimi sposobami. Osoba atakująca może również wykorzystać niewłaściwe dowiązanie symboliczne do eskalacji swoich uprawnień i / lub uzyskać dostęp do nieautoryzowanych plików; na przykład dowiązanie symboliczne wskazujące na katalog spoza katalogu głównego.</desc>
 	<solution>Very carefully manage the setting, management and handling of permissions. Jawnie zarządzaj strefami zaufania w oprogramowaniu.</solution>
-	<reference>https://owasp.org/www-community/Broken_Access_Control</reference>
+	<reference>https://community.owasp.org/Broken_Access_Control</reference>
 	<reference>https://cwe.mitre.org/data/definitions/280.html</reference>
 </vuln_item_wasc_17>
 
@@ -510,7 +510,7 @@ Podobnie instalacje domyślne mogą zawierać dobrze znane nazwy użytkowników 
 Wiele stron internetowych są zaprojektowane do autoryzacji i śledzenia użytkownika kiedy komunikacja jest pierwszy raz nawiązana. Do zrobienia tego, użytkownicy muszą udowodnić ich tożsamość stronie internetowej, zwykle poprzez podanie kombinacji nazwy/hasła(danych dostępowych). Zamiast przekazywać te poufne poświadczenia w każdej transakcji, strony internetowe będą generować unikalny "identyfikator sesji", aby zidentyfikować sesję użytkownika jako uwierzytelnioną. Późniejsza komunikacja między użytkownikiem a witryną WWW jest oznaczana identyfikatorem sesji jako "dowód" uwierzytelnionej sesji. Jeśli atakujący jest w stanie przewidzieć lub odgadnąć identyfikator sesji innego użytkownika, możliwe jest oszukańcze działanie.</desc>
 	<solution>Use mechanisms that generate random, transient, and unpredictable session identifiers.</solution>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html</reference>
-	<reference>https://owasp.org/www-community/attacks/Session_Prediction</reference>
+	<reference>https://community.owasp.org/attacks/Session_Prediction</reference>
 </vuln_item_wasc_18>
 
 <vuln_items>wasc_19</vuln_items>
@@ -545,7 +545,7 @@ When constructing SQL query strings, use stringent allow lists that limit the ch
 Miej na uwadze, że poprawne kodowanie danych wyjściowych, unikanie i cytowanie są najbardziej efektywnymi solucjami do zapobiegania SQL Injection, aczkolwiek weryfikacja danych wejściowych mogą zapewnić dogłębną obronę. Dzieje się tak, ponieważ skutecznie ogranicza to, co pojawi się w danych wyjściowych. Weryfikacja danych wejściowych nie będzie zawsze zapobiegać SQL Injection, zwłaszcza jeśli jesteś żadany do obsługiwania wolnej formy pól tekstu, która może zawierać przypadkowe znaki. Na przykład, nazwa "O'Reilly" prawdopodobnie przejdzie krok weryfikacji, ponieważ jest to powszechne nazwisko w języku angielskim. Jednakże, nie może to być bezpośrednio wprowadzone do bazy danych, ponieważ zawiera znak apostrofu "", który musi być pominięty lub inaczej wprowadzony. W takim przypadku, ściągniecie apostrofu może zredukować ryzyko SQL Injection, ale będzie tworzyć niepoprawne postępowanie ponieważ będzie zarejestrowana zła nazwa.
 
 Jeśli jest to możliwe do zrealizowania, najbezpieczniejszym sposobem będzie zupełne blokowanie ponad-znaków, zamiast ich omijania. Zapewni to pewną gruntowną defensywę. Po tym jak dane będą wprowadzone do bazy danych, procesy następnie mogą lekceważyć omijanie ponad-znaków przed użyciem, a ty możesz nie mieć kontroli nad tymi procesami.</solution>
-	<reference>https://owasp.org/www-community/attacks/SQL_Injection</reference>
+	<reference>https://community.owasp.org/attacks/SQL_Injection</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html</reference>
 </vuln_item_wasc_19>
 
@@ -590,7 +590,7 @@ Dane wejściowe powinny być dekodowane i kanonizowane do bieżącej wewnętrzne
 Rozważ przeprowadzenie powtarzanej kanonizacji dopóki twoje dane wejściowe już się nie zmienią. Pozwoli to uniknąć podwójnego dekodowania i podobnych scenariuszy, ale może nieumyślnie zmodyfikować dane wejściowe, które mogą zawierać poprawnie zakodowane niebezpieczne treści.
 
 Podczas wymiany danych między komponentami upewnij się, że oba komponenty używają tego samego kodowania znaków. Upewnij się, że odpowiednie kodowanie jest stosowane w każdym interfejsie. Jawnie ustaw kodowanie, którego używasz, gdy tylko pozwala na to protokół.</solution>
-	<reference>https://owasp.org/www-community/vulnerabilities/Improper_Data_Validation</reference>
+	<reference>https://community.owasp.org/vulnerabilities/Improper_Data_Validation</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html</reference>
 	<reference>https://cwe.mitre.org/data/definitions/89.html</reference>
 </vuln_item_wasc_20>
@@ -622,7 +622,7 @@ Funkcjonalność aplikacji webowej, która jest często celem ataków automatyza
 - Monitoring and Logging: Regularly monitor and log user activities to identify and respond to unusual patterns indicative of automation.
 
 A combination of these measures is often more effective in preventing automated attacks.</solution>
-	<reference>https://owasp.org/www-project-automated-threats-to-web-applications/</reference>
+	<reference>https://owasp.org/projects/automated-threats-to-web-applications</reference>
 	<reference>https://cwe.mitre.org/data/definitions/116.html</reference>
 	<reference>https://cwe.mitre.org/data/definitions/799.html</reference>
 </vuln_item_wasc_21>
@@ -658,7 +658,7 @@ W niektórych przypadkach, sprawdzanie poprawności danych wejściowych może by
 Użyj weryfikacji danych wejściowych jako środek dogłębnej obrony do redukowania prawdopodobieństwa błędów kodowania danych wyjściowych (zobacz CWE-20).
 
 Podczas wymiany danych między komponentami upewnij się, że oba komponenty używają tego samego kodowania znaków. Upewnij się, że odpowiednie kodowanie jest stosowane w każdym interfejsie. Jawnie ustaw kodowanie, którego używasz, gdy tylko pozwala na to protokół.</solution>
-	<reference>https://owasp.org/www-project-proactive-controls/v3/en/c4-encode-escape-data</reference>
+	<reference>https://top10proactive.owasp.org/archive/2018/c4-encode-escape-data/</reference>
 </vuln_item_wasc_22>
 
 <vuln_items>wasc_23</vuln_items>
@@ -666,7 +666,7 @@ Podczas wymiany danych między komponentami upewnij się, że oba komponenty uż
 	<alert>Iniekcja XML</alert>
 	<desc>Iniekcja XML jest techniką ataku używaną do manipulowania lub naruszenia logiki aplikacji lub usługi XML. Wstrzyknięcie niezamierzonej treści XML i / lub struktur do komunikatu XML może zmienić zamierzoną logikę aplikacji. Ponadto, iniekcja XML może spowodować wstawienie złośliwej treści do powstałej wiadomości / dokumentu.</desc>
 	<solution>Never trust user input. Validate and sanitize the user input before incorporating it into the XML document. Consider blocking or escaping XML meta characters e.g. "&lt;" and "&gt;" could be represented with the corresponding entities: "&amp;lt;" and "&amp;gt;".</solution>
-	<reference>https://owasp.org/www-community/vulnerabilities/XML_External_Entity_(XXE)_Processing</reference>
+	<reference>https://community.owasp.org/vulnerabilities/XML_External_Entity_(XXE)_Processing</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/XML_Security_Cheat_Sheet.html</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html</reference>
 </vuln_item_wasc_23>
@@ -678,7 +678,7 @@ Podczas wymiany danych między komponentami upewnij się, że oba komponenty uż
 	<solution>Avoid using CRLF as a special sequence.
 
 Appropriately filter or quote CRLF sequences in user-controlled input.</solution>
-	<reference>https://owasp.org/www-community/vulnerabilities/CRLF_Injection</reference>
+	<reference>https://community.owasp.org/vulnerabilities/CRLF_Injection</reference>
 	<reference>https://cwe.mitre.org/data/definitions/93.html</reference>
 	<reference>https://portswigger.net/web-security/request-smuggling</reference>
 </vuln_item_wasc_24>
@@ -695,7 +695,7 @@ Istotą Podzielonego Żądania HTTP jest zdolność atakującego do wysłania po
 
 Ataki Podzielonego żądania HTTP mają miejsce kiedy skrypt serwera utrwala dane użytkownika w nagłówkach odpowiedzi HTTP. Zazwyczaj dzieje się tak, gdy skrypt osadza dane użytkownika w adresie przekierowania odpowiedzi przekierowania (kod statusu HTTP 3xx) lub gdy skrypt osadza dane użytkownika w wartości cookie lub nazwie, gdy odpowiedź ustawia plik cookie.</desc>
 	<solution>Twórz nagłówki HTTP bardzo ostrożnie, unikając użycia niezweryfikowanych danych wejściowych.</solution>
-	<reference>https://owasp.org/www-community/attacks/HTTP_Response_Splitting</reference>
+	<reference>https://community.owasp.org/attacks/HTTP_Response_Splitting</reference>
 	<reference>https://cwe.mitre.org/data/definitions/113.html</reference>
 </vuln_item_wasc_25>
 
@@ -738,7 +738,7 @@ Przemycanie odpowiedzi HTTP wykorzystuje techniki podobne do przemycania żąda�
 			* Headers with CRLF characters before the value “chunked”
 			* Values with invalid characters
 	</solution>
-	<reference>https://owasp.org/www-community/attacks/HTTP_Response_Splitting</reference>
+	<reference>https://community.owasp.org/attacks/HTTP_Response_Splitting</reference>
 	<reference>https://capec.mitre.org/data/definitions/273.html</reference>
 </vuln_item_wasc_27>
 
@@ -759,7 +759,7 @@ Użyj i określ silne kodowanie wyjściowe (takie jak ISO 8859-1 lub UTF 8).
 Do not rely exclusively on deny list validation to detect malicious input or to encode output. Istnieje zbyt wiele wariantów kodowania znaków; prawdopodobnie przegapisz kilka wariantów.
 
 Dane wejściowe powinny być dekodowane i kanonizowane do bieżącej wewnętrznej reprezentacji przed weryfikacją. Upewnij się, że twoja aplikacja nie dekoduje tego samego wejścia dwukrotnie. Such errors could be used to bypass allow list schemes by introducing dangerous inputs after they have been checked.</solution>
-	<reference>https://owasp.org/www-community/attacks/Embedding_Null_Code</reference>
+	<reference>https://community.owasp.org/attacks/Embedding_Null_Code</reference>
 	<reference>https://cwe.mitre.org/data/definitions/158.html</reference>
 </vuln_item_wasc_28>
 
@@ -772,7 +772,7 @@ Protokół LDAP (Lightweight Directory Access Protocol) to otwarty protokół do
 
 Gdy aplikacja internetowa nie może właściwie weryfikować danych wprowadzonych przez użytkownika, osoba atakująca może zmienić konstrukcję instrukcji LDAP. Gdy osoba atakująca może zmodyfikować instrukcję LDAP, proces zostanie uruchomiony z tymi samymi uprawnieniami, co składnik, który wykonał polecenie. (np. serwer bazy danych, serwer aplikacji www, serwer www itp.). Może to spowodować poważne problemy z bezpieczeństwem, gdy uprawnienia dają prawa do wysyłania zapytań, modyfikowania lub usuwania czegokolwiek w drzewie LDAP. Te same zaawansowane techniki eksploracji dostępne we Wstrzykiwaniu SQL mogą być podobnie stosowane we Wstrzykiwaniu LDAP.</desc>
 	<solution>Zakładaj, że wszystkie dane wejściowe są szkodliwe. Use an appropriate combination of black lists and white lists to neutralize LDAP syntax from user-controlled input.</solution>
-	<reference>https://owasp.org/www-community/attacks/LDAP_Injection</reference>
+	<reference>https://community.owasp.org/attacks/LDAP_Injection</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/LDAP_Injection_Prevention_Cheat_Sheet.html</reference>
 	<reference>https://cwe.mitre.org/data/definitions/90.html</reference>
 </vuln_item_wasc_29>
@@ -835,7 +835,7 @@ When constructing OS command strings, use stringent allow lists that limit the c
 Zauważ, że odpowiednie kodowanie wyjściowe, unikanie i cytowanie jest najskuteczniejszym rozwiązaniem zapobiegającym iniekcji poleceń systemu operacyjnego, chociaż sprawdzanie poprawności danych wejściowych może zapewnić pewną obronę. Dzieje się tak, ponieważ skutecznie ogranicza to, co pojawi się w danych wyjściowych. Sprawdzanie poprawności danych wejściowych nie zawsze zapobiega iniekcji poleceń systemu operacyjnego, szczególnie jeśli wymagane jest obsługiwanie dowolnych pól tekstowych, które mogą zawierać dowolne znaki. Na przykład podczas wywoływania programu pocztowego może być konieczne zezwolenie, aby pole tematu zawierało inaczej - niebezpieczne dane wejściowe, takie jak ";" oraz znaki ">", które powinny zostać usunięte lub w inny sposób obsługiwane. Na przykład podczas wywoływania programu pocztowego może być konieczne zezwolenie, aby pole tematu zawierało inaczej - niebezpieczne dane wejściowe, takie jak ";" oraz znaki ">", które powinny zostać usunięte lub w inny sposób obsługiwane. Może to wydawać się drobną niedogodnością, ale może być ważniejsze, gdy program opiera się na dobrze uporządkowanych liniach tematycznych, aby przekazywać wiadomości do innych komponentów.
 
 Nawet jeśli popełnisz błąd podczas sprawdzania poprawności (np. zapomnisz jednego ze 100 pól wejściowych), odpowiednie kodowanie prawdopodobnie ochroni Cię przed atakami opartymi na wstrzykiwaniu. Tak długo, jak nie jest to robione w odizolowaniu, walidacja danych wejściowych jest wciąż użyteczną techniką, ponieważ może znacznie zmniejszyć powierzchnię ataku, umożliwić wykrycie niektórych ataków i zapewnić inne korzyści bezpieczeństwa, których właściwe kodowanie nie rozwiązuje.</solution>
-	<reference>https://owasp.org/www-community/attacks/Command_Injection</reference>
+	<reference>https://community.owasp.org/attacks/Command_Injection</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html</reference>
 	<reference>https://cwe.mitre.org/data/definitions/78.html</reference>
 </vuln_item_wasc_31>
@@ -889,7 +889,7 @@ Przykłady poziomu OS obejmujące Unix chroot jail, AppArmor, and SELinux. Na za
 
 To może nie być wykonalne rozwiązanie i ogranicza wpływ tylko na system operacyjny; reszta aplikacji może wciąż być podatna na zagrożenie.
 </solution>
-	<reference>https://owasp.org/www-community/attacks/Path_Traversal</reference>
+	<reference>https://community.owasp.org/attacks/Path_Traversal</reference>
 	<reference>https://cwe.mitre.org/data/definitions/22.html</reference>
 </vuln_item_wasc_33>
 
@@ -902,7 +902,7 @@ Pomoże to nie tylko zidentyfikować obszar witryny, co może doprowadzić do od
 	<solution>Apply appropriate access control authorizations for each access to all restricted URLs, scripts or files.
 
 Consider using MVC based frameworks such as Struts.</solution>
-	<reference>https://owasp.org/www-community/attacks/Forced_browsing</reference>
+	<reference>https://community.owasp.org/attacks/Forced_browsing</reference>
 	<reference>https://cwe.mitre.org/data/definitions/425.html</reference>
 </vuln_item_wasc_34>
 
@@ -929,7 +929,7 @@ Jeśli osoba atakująca prześle instrukcje do wykonania po stronie serwera, mo�
 - Włącz tylko dyrektywy SSI, które są potrzebne dla tej strony i wyłącz wszystkie pozostałe.
 - encja HTML koduje dane dostarczone przez użytkownika przed przekazaniem ich do strony z uprawnieniami do wykonywania SSI.
 - Użyj SUExec, aby strona była wykonywana jako właściciel pliku, a nie użytkownik serwera WWW.</solution>
-	<reference>https://owasp.org/www-community/attacks/Server-Side_Includes_(SSI)_Injection</reference>
+	<reference>https://community.owasp.org/attacks/Server-Side_Includes_(SSI)_Injection</reference>
 </vuln_item_wasc_36>
 
 <vuln_items>wasc_37</vuln_items>
@@ -945,8 +945,8 @@ W przeciwieństwie do kradzieży identyfikatorów sesji użytkowników po zalogo
 	<solution>Unieważnij istniejące identyfikatory sesji przed autoryzowaniem nowej sesji użytkownika.
 
 W przypadku platform, takich jak ASP, które nie generują nowych wartości dla plików cookie sesji, należy użyć dodatkowego pliku cookie. W tym podejściu ustaw dodatkowy plik cookie w przeglądarce użytkownika na wartość losową i ustaw zmienną sesji na tę samą wartość. Jeśli zmienna sesji i wartość cookie nigdy się nie zgadzają, unieważnij sesję i wymuś ponownego logowanie użytkownika.</solution>
-	<reference>https://owasp.org/www-community/attacks/Session_fixation</reference>
-	<reference>https://owasp.org/www-community/controls/Session_Fixation_Protection</reference>
+	<reference>https://community.owasp.org/attacks/Session_fixation</reference>
+	<reference>https://community.owasp.org/controls/Session_Fixation_Protection</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html</reference>
 	<reference>https://cwe.mitre.org/data/definitions/384.html</reference>
 </vuln_item_wasc_37>
@@ -985,8 +985,8 @@ Jeśli aplikacja wykorzystuje konstrukcję zapytań XPath w czasie wykonywania, 
 	<solution>Używaj sparametryzowanych zapytań XPath (np. używając XQuery). Pomoże to zapewnić separację między płaszczyzną danych a płaszczyzną sterowania.
 
 Odpowiednio sprawdzaj dane wprowadzone przez użytkownika. Odrzuć dane w stosownych przypadkach, przefiltruj je w razie potrzeby i rezygnuj w razie potrzeby. Upewnij się, że dane wejściowe, które będą używane w zapytaniach XPath, są bezpieczne w tym kontekście.</solution>
-	<reference>https://owasp.org/www-community/attacks/XPATH_Injection</reference>
-	<reference>https://owasp.org/www-community/attacks/Blind_XPath_Injection</reference>
+	<reference>https://community.owasp.org/attacks/XPATH_Injection</reference>
+	<reference>https://community.owasp.org/attacks/Blind_XPath_Injection</reference>
 	<reference>https://cwe.mitre.org/data/definitions/643.html</reference>
 </vuln_item_wasc_39>
 
@@ -1011,7 +1011,7 @@ Do not rely on implicit assumptions about how users or different application par
 Identify all references to other code that interacts with each component and evaluate the possible side-effects if a malicious actor manipulates these dependencies in unexpected ways.
 
 Maintain clear code, design documents, and data flow diagrams for all transactions and workflows, noting any assumptions made at each stage and what the expected behavior is.</solution>
-	<reference>https://owasp.org/www-community/vulnerabilities/Business_logic_vulnerability</reference>
+	<reference>https://community.owasp.org/vulnerabilities/Business_logic_vulnerability</reference>
 	<reference>https://cwe.mitre.org/data/definitions/840.html</reference>
 </vuln_item_wasc_40>
 
@@ -1051,7 +1051,7 @@ Upewnij się, że wszystkie awarie w alokacji zasobów stawiają system w bezpie
 	<desc>Ta technika wykorzystuje funkcję XML do dynamicznego budowania dokumentów w czasie przetwarzania. Komunikat XML może jawnie dostarczać dane lub wskazywać URI, w którym dane istnieją. W technice tego ataku podmioty zewnętrzne mogą zastąpić wartość jednostki złośliwymi danymi, alternatywnymi poleceniami lub mogą zagrozić bezpieczeństwu danych, do których dostęp ma aplikacja serwer/XML.
 	Atakujący mogą również używać Zewnętrznych Odwołań, aby serwer usług WWW pobierał złośliwy kod lub zawartość na serwer w celu użycia w atakach wtórnych lub następczych.</desc>
 	<solution>XML External Entities vulnerabilities arise because the application's XML parsing library supports potentially dangerous XML features. To prevent XML External Entities vulnerabilities disable the resolution of external entities and the support for XInclude.</solution>
-	<reference>https://owasp.org/www-community/vulnerabilities/XML_External_Entity_(XXE)_Processing</reference>
+	<reference>https://community.owasp.org/vulnerabilities/XML_External_Entity_(XXE)_Processing</reference>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html</reference>
 	<reference>https://cwe.mitre.org/data/definitions/611.html</reference>
 </vuln_item_wasc_43>
@@ -1097,8 +1097,8 @@ There is no one-size-fits-all solution, and a combination of these measures may 
 	<solution>Użyj sparametryzowanych zapytań. Pomoże to zapewnić separację między płaszczyzną danych a płaszczyzną sterowania.
 
 Odpowiednio sprawdzaj dane wprowadzone przez użytkownika. Odrzuć dane w stosownych przypadkach, przefiltruj je w razie potrzeby i rezygnuj w razie potrzeby. Upewnij się, że dane wejściowe, które będą używane w zapytaniach XQL, są bezpieczne w tym kontekście.</solution>
-	<reference>https://owasp.org/www-community/Injection_Theory</reference>
-	<reference>https://owasp.org/www-community/Injection_Flaws</reference>
+	<reference>https://community.owasp.org/Injection_Theory</reference>
+	<reference>https://community.owasp.org/Injection_Flaws</reference>
 	<reference>https://cwe.mitre.org/data/definitions/652.html</reference>
 </vuln_item_wasc_46>
 
@@ -1114,7 +1114,7 @@ Wygaśnięcie sesji składa się z dwóch typów limitu czasu: bezczynności i b
 Aplikacja internetowa powinna unieważnić sesję po upływie zdefiniowanego czasu bezczynności (limit czasu) i zapewnić użytkownikowi środki do unieważnienia własnej sesji, tj. wylogowania; pomaga to utrzymać trwałość identyfikatora sesji tak krótko, jak to tylko możliwe i jest konieczne we współdzielonym środowisku komputerowym, w którym więcej niż jedna osoba ma nieograniczony fizyczny dostęp do komputera. Funkcja wylogowania powinna być widoczna dla użytkownika, jawnie unieważniać sesję użytkownika i uniemożliwiać ponowne użycie tokena sesji.</desc>
 	<solution>Ustaw datę wygaśnięcia sesji / danych logowania.</solution>
 	<reference>https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html</reference>
-	<reference>https://owasp.org/www-community/Session_Timeout</reference>
+	<reference>https://community.owasp.org/Session_Timeout</reference>
 	<reference>https://cwe.mitre.org/data/definitions/613.html</reference>
 </vuln_item_wasc_47>
 

@@ -357,6 +357,19 @@ public class AutomationEnvironment {
         return userNames;
     }
 
+    /**
+     * Gets the names of all the users, with an empty name first, for example, to allow to choose no
+     * user.
+     *
+     * @return the names of the users, never {@code null}.
+     * @since 0.63.0
+     */
+    public List<String> getAllUserNamesWithEmpty() {
+        List<String> names = getAllUserNames();
+        names.add(0, "");
+        return names;
+    }
+
     public User getUser(String name) {
         for (ContextWrapper context : contexts) {
             User user = context.getUser(name);

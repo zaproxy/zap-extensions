@@ -1,0 +1,95 @@
+name: Run Add-On Integration Tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      zaproxy-ref:
+        description: 'The zaproxy branch, tag or SHA to run the tests with.'
+        default: 'main'
+      addons:
+        description: 'Comma separated IDs of the add-ons to test, all of the ones with integration tests if empty.'
+        default: ''
+  schedule:
+    # Every day at 5am, the inputs are empty so all of the add-ons with integration tests are tested with zaproxy main.
+    - cron:  '0 5 * * *'
+
+jobs:
+  setup:
+    name: List Add-Ons
+    runs-on: ubuntu-latest
+    outputs:
+      addons: ${{ steps.list.outputs.addons }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: list
+        env:
+          ADDONS: ${{ inputs.addons }}
+        run: |
+          if [ -n "$ADDONS" ]; then
+            ids=$(echo "$ADDONS" | tr ',' '\n')
+          else
+            # Every add-on that has a test add-on with integration test plans.
+            ids=$(for d in addOns/*/*Test/src/main/zapHomeFiles/integration-tests/*/plans; do
+              id=$(echo "$d" | cut -d/ -f2)
+              if [ "$d" = "addOns/$id/${id}Test/src/main/zapHomeFiles/integration-tests/$id/plans" ]; then
+                echo "$id"
+              fi
+            done)
+          fi
+          json=$(echo "$ids" | tr -d ' \t\r' | sed '/^$/d' | jq -R . | jq -cs .)
+          if [ "$json" = "[]" ]; then
+            echo "::error::No add-ons to test."
+            exit 1
+          fi
+          echo "Add-ons: $json"
+          echo "addons=$json" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: ${{ matrix.addon }}
+    needs: setup
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        addon: ${{ fromJSON(needs.setup.outputs.addons) }}
+    steps:
+      # The add-ons are copied to and run from zaproxy, which is expected next to zap-extensions.
+      - uses: actions/checkout@v7
+        with:
+          path: zap-extensions
+      - uses: actions/checkout@v7
+        with:
+          repository: zaproxy/zaproxy
+          ref: ${{ inputs.zaproxy-ref }}
+          path: zaproxy
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Build and install the add-ons
+        working-directory: zap-extensions
+        env:
+          ADDON: ${{ matrix.addon }}
+        run: |
+          if [ ! -d "addOns/$ADDON/${ADDON}Test" ]; then
+            echo "::error::The add-on $ADDON has no test add-on (addOns/$ADDON/${ADDON}Test)."
+            exit 1
+          fi
+          # Same heap as the CI, the default is not enough.
+          ./gradlew "-Dorg.gradle.jvmargs=-Xmx4g" --stacktrace :addOns:copyAddOnTests -PaddOn="$ADDON"
+      - name: Run the integration tests
+        working-directory: zaproxy
+        env:
+          ADDON: ${{ matrix.addon }}
+        # Fails if any of the plans fails or has warnings.
+        run: ./gradlew :zap:runAddOnTests -PaddOn="$ADDON" -Pcmd
+      - name: Upload the results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.addon }}-results
+          path: |
+            ~/.ZAP_D/zap.log
+            zap-extensions/addOns/${{ matrix.addon }}/${{ matrix.addon }}Test/src/main/zapHomeFiles/integration-tests/${{ matrix.addon }}/plans/
+          if-no-files-found: warn

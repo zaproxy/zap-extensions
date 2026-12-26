@@ -78,6 +78,7 @@ import org.parosproxy.paros.network.HttpSender;
 import org.parosproxy.paros.view.View;
 import org.zaproxy.addon.commonlib.ValueProvider;
 import org.zaproxy.zap.network.HttpRequestBody;
+import org.zaproxy.zap.users.User;
 import org.zaproxy.zap.utils.Stats;
 import org.zaproxy.zap.utils.ThreadUtils;
 
@@ -105,12 +106,22 @@ public class WSDLCustomParser {
 
     /* Import a WSDL document from a URL synchronously. */
     public void syncImportWsdlUrl(final String url, int maxMessages) {
-        parseWSDLUrl(url, maxMessages);
+        syncImportWsdlUrl(url, maxMessages, null);
+    }
+
+    /* Import a WSDL document from a URL synchronously, with the given user. */
+    public void syncImportWsdlUrl(final String url, int maxMessages, User user) {
+        parseWSDLUrl(url, maxMessages, user);
     }
 
     /* Import a WSDL document from a local file synchronously. */
     public void syncImportWsdlFile(final File file, int maxMessages) {
-        parseWSDLFile(file, maxMessages);
+        syncImportWsdlFile(file, maxMessages, null);
+    }
+
+    /* Import a WSDL document from a local file synchronously, with the given user. */
+    public void syncImportWsdlFile(final File file, int maxMessages, User user) {
+        parseWSDLFile(file, maxMessages, user);
     }
 
     /* Method called from external classes to import a WSDL file from an URL. */
@@ -123,7 +134,7 @@ public class WSDLCustomParser {
                     public void run() {
                         // Thread name: THREAD_PREFIX + threadId++
                         this.setName(threadName);
-                        parseWSDLUrl(url, maxMessages);
+                        parseWSDLUrl(url, maxMessages, null);
                     }
                 };
         t.start();
@@ -137,7 +148,7 @@ public class WSDLCustomParser {
     }
 
     public boolean extContentWSDLImport(final String content, final boolean sendMessages) {
-        return parseWSDLContent(content, sendMessages, 0);
+        return parseWSDLContent(content, sendMessages, 0, null);
     }
 
     /*
@@ -149,7 +160,7 @@ public class WSDLCustomParser {
                     @Override
                     public void run() {
                         this.setName(threadName);
-                        parseWSDLFile(file, maxMessages);
+                        parseWSDLFile(file, maxMessages, null);
                     }
                 };
         t.start();
@@ -177,7 +188,7 @@ public class WSDLCustomParser {
      * Generates WSDL definitions from a WSDL file and then it calls parsing
      * functions.
      */
-    private void parseWSDLFile(File file, int maxMessages) {
+    private void parseWSDLFile(File file, int maxMessages, User user) {
         if (file == null) return;
         try {
             if (View.isInitialised()) {
@@ -189,7 +200,7 @@ public class WSDLCustomParser {
             WSDLParser parser = new WSDLParser();
             final String path = file.getAbsolutePath();
             Definitions wsdl = parser.parse(path);
-            parseWSDL(wsdl, true, maxMessages);
+            parseWSDL(wsdl, true, maxMessages, user);
 
         } catch (ResourceDownloadException rde) {
             String exMsg =
@@ -208,7 +219,7 @@ public class WSDLCustomParser {
      * Generates WSDL definitions from a WSDL string and then it calls parsing
      * functions.
      */
-    private void parseWSDLUrl(String url, int maxMessages) {
+    private void parseWSDLUrl(String url, int maxMessages, User user) {
         if (url == null || url.trim().equals("")) return;
         try {
             if (View.isInitialised()) {
@@ -233,9 +244,8 @@ public class WSDLCustomParser {
                 }
                 return;
             }
-            HttpSender sender = new HttpSender(HttpSender.MANUAL_REQUEST_INITIATOR);
             try {
-                sender.sendAndReceive(httpRequest, true);
+                createSender(user).sendAndReceive(httpRequest, true);
             } catch (IOException e) {
                 LOGGER.error("Unable to send WSDL request.", e);
                 return;
@@ -245,14 +255,15 @@ public class WSDLCustomParser {
             if (content.trim().isEmpty()) {
                 LOGGER.debug("Response from WSDL file request has no body content, url: {}", url);
             } else {
-                parseWSDLContent(content, true, maxMessages);
+                parseWSDLContent(content, true, maxMessages, user);
             }
         } catch (Exception e) {
             LOGGER.error("There was an error while parsing WSDL from URL. ", e);
         }
     }
 
-    private boolean parseWSDLContent(String content, boolean sendMessages, int maxMessages) {
+    private boolean parseWSDLContent(
+            String content, boolean sendMessages, int maxMessages, User user) {
         if (content == null || content.trim().length() <= 0) {
             return false;
         } else {
@@ -263,7 +274,7 @@ public class WSDLCustomParser {
                         new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8));
                 Definitions wsdl = parser.parse(contentI);
                 contentI.close();
-                parseWSDL(wsdl, sendMessages, maxMessages);
+                parseWSDL(wsdl, sendMessages, maxMessages, user);
                 return true;
             } catch (WrongGrammarException wge) {
                 LOGGER.warn("Are you sure this is a WSDL? {}", wge.getMessage());
@@ -276,11 +287,11 @@ public class WSDLCustomParser {
     }
 
     private boolean parseWSDLContent(String content) {
-        return parseWSDLContent(content, true, 0);
+        return parseWSDLContent(content, true, 0, null);
     }
 
     /* Parses WSDL definitions and identifies endpoints and operations. */
-    private void parseWSDL(Definitions wsdl, boolean sendMessages, int maxMessages) {
+    private void parseWSDL(Definitions wsdl, boolean sendMessages, int maxMessages, User user) {
         StringBuilder sb = new StringBuilder();
         List<Service> services = wsdl.getServices();
         keyIndex++;
@@ -339,7 +350,7 @@ public class WSDLCustomParser {
                         if (requestMessage != null) {
                             messages++;
                         }
-                        if (sendMessages) sendSoapRequest(requestMessage, sb);
+                        if (sendMessages) sendSoapRequest(requestMessage, sb, user);
                     } // bindingOperations loop
                 } // Binding check if
             } // Ports loop
@@ -680,16 +691,15 @@ public class WSDLCustomParser {
      * Sends a given SOAP request. File is needed to record its associated ops, and
      * stringBuilder logs the output message.
      */
-    private void sendSoapRequest(HttpMessage httpRequest, StringBuilder sb) {
+    private void sendSoapRequest(HttpMessage httpRequest, StringBuilder sb, User user) {
         if (httpRequest == null) return;
         HttpRequestBody body = httpRequest.getRequestBody();
         /* Avoids connection if message has no proper body. */
         if (body == null || body.getBytes().length <= 0) return;
         /* Connection. */
-        HttpSender sender = new HttpSender(HttpSender.MANUAL_REQUEST_INITIATOR);
         /* Send request. */
         try {
-            sender.sendAndReceive(httpRequest, true);
+            createSender(user).sendAndReceive(httpRequest, true);
         } catch (IOException e) {
             LOGGER.error("Unable to communicate with SOAP server. Server may be not available.", e);
         }
@@ -698,6 +708,12 @@ public class WSDLCustomParser {
             sb.append(" (Status code: ")
                     .append(httpRequest.getResponseHeader().getStatusCode())
                     .append(")\n");
+    }
+
+    private static HttpSender createSender(User user) {
+        HttpSender sender = new HttpSender(HttpSender.MANUAL_REQUEST_INITIATOR);
+        sender.setUser(user);
+        return sender;
     }
 
     private static void persistMessage(final HttpMessage message) {

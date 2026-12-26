@@ -20,6 +20,7 @@
 package org.zaproxy.addon.exim.automation;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
@@ -31,9 +32,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.withSettings;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.quality.Strictness;
 import org.parosproxy.paros.control.Control;
 import org.parosproxy.paros.extension.ExtensionLoader;
@@ -43,6 +47,7 @@ import org.zaproxy.addon.automation.AutomationEnvironment;
 import org.zaproxy.addon.automation.AutomationJob;
 import org.zaproxy.addon.automation.AutomationPlan;
 import org.zaproxy.addon.automation.AutomationProgress;
+import org.zaproxy.addon.automation.ExtensionAutomation;
 import org.zaproxy.addon.exim.ExtensionExim;
 import org.zaproxy.addon.exim.har.HarImporterType;
 import org.zaproxy.zap.testutils.TestUtils;
@@ -52,7 +57,7 @@ class ImportJobUnitTest extends TestUtils {
 
     @BeforeEach
     void setUp() {
-        mockMessages(new ExtensionExim());
+        mockMessages(new ExtensionExim(), new ExtensionAutomation());
 
         Model model = mock(Model.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
         Model.setSingletonForTesting(model);
@@ -89,11 +94,12 @@ class ImportJobUnitTest extends TestUtils {
         Map<String, String> params = job.getCustomConfigParameters();
 
         // Then
-        assertThat(params.size(), is(equalTo(4)));
+        assertThat(params.size(), is(equalTo(5)));
         assertThat(params.get("type"), is(equalTo("")));
         assertThat(params.get("fileName"), is(equalTo("")));
         assertThat(params.get("sendRequests"), is(equalTo("false")));
         assertThat(params.get("maxMessages"), is(equalTo("0")));
+        assertThat(params.get("user"), is(equalTo("")));
     }
 
     @Test
@@ -103,6 +109,7 @@ class ImportJobUnitTest extends TestUtils {
         String type = HarImporterType.ID;
         String fileName = "C:\\Users\\ZAPBot\\Documents\\test file.har";
         int maxMessages = 1;
+        String user = "My User";
         String yamlStr =
                 "parameters:\n"
                         + "  type: "
@@ -113,11 +120,18 @@ class ImportJobUnitTest extends TestUtils {
                         + "\n"
                         + "  sendRequests: true\n"
                         + "  maxMessages: "
-                        + maxMessages;
+                        + maxMessages
+                        + "\n"
+                        + "  user: "
+                        + user;
         Yaml yaml = new Yaml();
         Object data = yaml.load(yamlStr);
 
+        AutomationEnvironment env = mock(AutomationEnvironment.class);
+        given(env.getAllUserNames()).willReturn(List.of(user));
+
         ImportJob job = new ImportJob(extExim);
+        job.setEnv(env);
         job.setJobData(((LinkedHashMap<?, ?>) data));
 
         // When
@@ -129,6 +143,7 @@ class ImportJobUnitTest extends TestUtils {
         assertThat(job.getParameters().getFileName(), is(equalTo(fileName)));
         assertThat(job.getParameters().getSendRequests(), is(equalTo(true)));
         assertThat(job.getParameters().getMaxMessages(), is(equalTo(maxMessages)));
+        assertThat(job.getParameters().getUser(), is(equalTo(user)));
         assertThat(progress.hasWarnings(), is(equalTo(false)));
         assertThat(progress.hasErrors(), is(equalTo(false)));
     }
@@ -179,6 +194,121 @@ class ImportJobUnitTest extends TestUtils {
         assertThat(
                 progress.getErrors().get(0),
                 is(equalTo("Job import cannot read file: Invalid file path")));
+    }
+
+    @Test
+    void shouldErrorIfUnknownUser() {
+        // Given
+        AutomationProgress progress = new AutomationProgress();
+        Object data = new Yaml().load("parameters:\n  type: url\n  user: Unknown User");
+
+        AutomationEnvironment env = mock(AutomationEnvironment.class);
+        given(env.getAllUserNames()).willReturn(List.of("My User"));
+
+        ImportJob job = new ImportJob(extExim);
+        job.setEnv(env);
+        job.setJobData(((LinkedHashMap<?, ?>) data));
+
+        // When
+        job.verifyParameters(progress);
+
+        // Then
+        assertThat(progress.hasWarnings(), is(equalTo(false)));
+        assertThat(progress.getErrors(), contains("Job import unrecognised user: Unknown User"));
+    }
+
+    @Test
+    void shouldNotRunIfUnknownUser() {
+        // Given
+        AutomationPlan plan = new AutomationPlan();
+        AutomationProgress progress = plan.getProgress();
+        AutomationEnvironment env = plan.getEnv();
+        Object data = new Yaml().load("parameters:\n  fileName: missing.har\n  user: Unknown User");
+
+        ImportJob job = new ImportJob(extExim);
+        job.setJobData(((LinkedHashMap<?, ?>) data));
+        job.setPlan(plan);
+        job.setEnv(env);
+
+        // When
+        job.runJob(env, progress);
+
+        // Then
+        assertThat(progress.hasWarnings(), is(equalTo(false)));
+        assertThat(progress.hasErrors(), is(equalTo(false)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "har, false",
+        "HAR, false",
+        "modsec2, false",
+        "modsec2, true",
+        "zap_messages, true"
+    })
+    void shouldWarnIfUserNotUsed(String type, boolean sendRequests) {
+        // Given
+        AutomationProgress progress = new AutomationProgress();
+        ImportJob job = createJobWithUser(type, sendRequests);
+
+        // When
+        job.verifyParameters(progress);
+
+        // Then
+        assertThat(
+                progress.getWarnings(),
+                contains(
+                        "Job import user My User is not used, the requests are sent only with the type url, or har with sendRequests true."));
+        assertThat(progress.hasErrors(), is(equalTo(false)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"url, false", "URL, true", "har, true", "HAR, true"})
+    void shouldNotWarnIfUserUsed(String type, boolean sendRequests) {
+        // Given
+        AutomationProgress progress = new AutomationProgress();
+        ImportJob job = createJobWithUser(type, sendRequests);
+
+        // When
+        job.verifyParameters(progress);
+
+        // Then
+        assertThat(progress.hasWarnings(), is(equalTo(false)));
+        assertThat(progress.hasErrors(), is(equalTo(false)));
+    }
+
+    @Test
+    void shouldNotWarnIfNoUser() {
+        // Given
+        AutomationProgress progress = new AutomationProgress();
+        Object data = new Yaml().load("parameters:\n  type: modsec2\n  fileName: file.log");
+        ImportJob job = new ImportJob(extExim);
+        job.setEnv(mock(AutomationEnvironment.class));
+        job.setJobData(((LinkedHashMap<?, ?>) data));
+
+        // When
+        job.verifyParameters(progress);
+
+        // Then
+        assertThat(progress.hasWarnings(), is(equalTo(false)));
+        assertThat(progress.hasErrors(), is(equalTo(false)));
+    }
+
+    private ImportJob createJobWithUser(String type, boolean sendRequests) {
+        Object data =
+                new Yaml()
+                        .load(
+                                "parameters:\n  type: "
+                                        + type
+                                        + "\n  fileName: file\n  sendRequests: "
+                                        + sendRequests
+                                        + "\n  user: My User");
+        AutomationEnvironment env = mock(AutomationEnvironment.class);
+        given(env.getAllUserNames()).willReturn(List.of("My User"));
+        ImportJob job = new ImportJob(extExim);
+        job.setEnv(env);
+        job.setJobData(((LinkedHashMap<?, ?>) data));
+        return job;
     }
 
     private static void assertValidTemplate(String value) {

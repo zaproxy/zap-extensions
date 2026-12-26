@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 import lombok.Getter;
 import lombok.Setter;
 import org.apache.commons.httpclient.URI;
-import org.apache.groovy.parser.antlr4.util.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.parosproxy.paros.CommandLine;
 import org.parosproxy.paros.Constant;
 import org.parosproxy.paros.control.Control;
@@ -40,6 +40,7 @@ import org.zaproxy.addon.automation.AutomationProgress;
 import org.zaproxy.addon.automation.jobs.JobData;
 import org.zaproxy.addon.automation.jobs.JobUtils;
 import org.zaproxy.zap.extension.soap.ExtensionImportWSDL;
+import org.zaproxy.zap.users.User;
 
 public class SoapJob extends AutomationJob {
 
@@ -49,6 +50,7 @@ public class SoapJob extends AutomationJob {
     private static final String PARAM_WSDL_FILE = "wsdlFile";
     private static final String PARAM_WSDL_URL = "wsdlUrl";
     private static final String PARAM_MAX_MESSAGES = "maxMessages";
+    private static final String PARAM_USER = "user";
 
     private ExtensionImportWSDL extSoap;
 
@@ -82,6 +84,8 @@ public class SoapJob extends AutomationJob {
                 null,
                 progress);
 
+        verifyUser(parameters.getUser(), progress);
+
         if (getParameters().getMaxMessages() < 0) {
             progress.warn(
                     Constant.messages.getString(
@@ -102,11 +106,17 @@ public class SoapJob extends AutomationJob {
         map.put(PARAM_WSDL_FILE, "");
         map.put(PARAM_WSDL_URL, "");
         map.put(PARAM_MAX_MESSAGES, "0");
+        map.put(PARAM_USER, "");
         return map;
     }
 
     @Override
     public void runJob(AutomationEnvironment env, AutomationProgress progress) {
+        User user = getUser(getParameters().getUser(), progress);
+        if (StringUtils.isNotBlank(getParameters().getUser()) && user == null) {
+            return;
+        }
+
         int maxMessages = getParameters().getMaxMessages();
 
         String wsdlFile = this.getParameters().getWsdlFile();
@@ -115,7 +125,7 @@ public class SoapJob extends AutomationJob {
             if (!file.exists() || !file.canRead()) {
                 progress.error(Constant.messages.getString("soap.automation.error.file", wsdlFile));
             } else {
-                getExtSoap().syncImportWsdlFile(file, maxMessages);
+                getExtSoap().syncImportWsdlFile(file, maxMessages, user);
             }
         }
 
@@ -124,7 +134,7 @@ public class SoapJob extends AutomationJob {
             String wsdlUrl = env.replaceVars(wsdlStr);
             try {
                 new URI(wsdlUrl, true);
-                getExtSoap().syncImportWsdlUrl(wsdlUrl, maxMessages);
+                getExtSoap().syncImportWsdlUrl(wsdlUrl, maxMessages, user);
             } catch (Exception e) {
                 progress.error(Constant.messages.getString("soap.automation.error.url", wsdlUrl));
             }
@@ -214,5 +224,6 @@ public class SoapJob extends AutomationJob {
         private String wsdlFile = "";
         private String wsdlUrl = "";
         private int maxMessages;
+        private String user = "";
     }
 }

@@ -154,6 +154,11 @@
 			<td>Verification URL identified</td>
 		</tr>
 		<tr>
+			<td>auth.summary.verif</td>
+			<td>true</td>
+			<td>Verification method identified (requests or responses verified, so there is no verification URL)</td>
+		</tr>
+		<tr>
 			<td>auth.summary.connection_successes</td>
 			<td>Value Based</td>
 			<td>Responses received</td>
@@ -163,11 +168,36 @@
 			<td>Value Based</td>
 			<td>Communication or network failures</td>
 		</tr>
+		<tr>
+			<td>auth.summary.requests_loggedin</td>
+			<td>Value Based</td>
+			<td>Requests authenticated</td>
+		</tr>
+		<tr>
+			<td>auth.summary.requests_loggedout</td>
+			<td>Value Based</td>
+			<td>Requests not authenticated</td>
+		</tr>
+		<tr>
+			<td>auth.summary.requests_unknown</td>
+			<td>Value Based</td>
+			<td>Requests with an unknown authentication state</td>
+		</tr>
 	</table>
 	<p>
 	The connection success and failure items use a numeric <code>value</code> instead of
 	<code>passed</code>. These counts reflect the overall results of network requests made while diagnostics are enabled,
-	including responses received and any network or communication failures.
+	including responses received and any network or communication failures. They are included whether or not a context
+	has authentication configured, as long as ZAP's in-memory statistics are available.
+	</p>
+	<p>
+	The requests items are only included when the <code>diagnostics</code> job records with the
+	<code>session_status</code> type (see <a href="automation.html">Automation Framework</a>), and also use a numeric
+	<code>value</code>: the number of requests (or polls, with poll verification) whose responses matched the logged in
+	indicator, the logged out indicator, or neither. The <code>auth.summary.auth</code> item is then given by these
+	requests, instead of by the logins: it passes if there are authenticated requests and none were not authenticated.
+	If the verification only has a logged out indicator the requests in an unknown state are considered authenticated,
+	as ZAP does.
 	</p>
 
 	<H4>Failure Details</H4>
@@ -207,8 +237,20 @@
 			<td>Failed to identify verification URL.</td>
 		</tr>
 		<tr>
+			<td>auth.failure.verif_failed</td>
+			<td>Authentication verification failed.</td>
+		</tr>
+		<tr>
 			<td>auth.failure.af_plan_errors</td>
 			<td>There were Automation Framework plan errors.</td>
+		</tr>
+		<tr>
+			<td>auth.failure.requests_logged_out</td>
+			<td>One or more requests were not authenticated (<code>session_status</code> only).</td>
+		</tr>
+		<tr>
+			<td>auth.failure.no_authenticated_requests</td>
+			<td>No requests were authenticated (<code>session_status</code> only).</td>
 		</tr>
 	</table>
 
@@ -314,11 +356,14 @@
 </pre>
 
 	<H4>HTTP Messages for Diagnostics</H4>
-	When this section is enabled the step can, optionally, include HTTP messages that were sent during the step. Each message contains the request/response headers and bodies.
+	When this section is enabled the step can, optionally, include HTTP messages that were sent during the step. Each message contains the request/response headers and bodies, the name of the first context the message's URL matches, and whether the message matches that context's logged in and logged out indicators, tested as the context's verification strategy does (the request, the response, or both). The context and match fields are <code>null</code> when they could not be evaluated (no matching context, the indicator is not set, the verification is by polling or auto-detect, or the response is needed but missing).
 <pre>
 	"messages": [
 		{
 			"created": "0000-00-00T00:00:00.000000Z",
+			"context": "Context 1",
+			"loggedInMatch": true,
+			"loggedOutMatch": false,
 			"requestHeader": "GET http://example.com/login HTTP/1.1",
 			"requestBody": "",
 			"responseHeader": "HTTP/1.1 200 OK",

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 
 
+## [50] - 2026-12-02
+### Changed
+- Updated alert reference links aligning with recent OWASP website changes.
+- Update dependency.
+
 ## [49] - 2026-04-14
 ### Changed
 - Maintenance changes.
@@ -408,6 +413,7 @@ As well as Alert Refs where applicable (Issues 6119 & 7100).
 - Updated User Controlled Open Redirect, Cookie and Charset rules after testing with
 - http://www.testcases.org/watcher/ test pages.
 
+[50]: https://github.com/zaproxy/zap-extensions/releases/pscanrulesAlpha-v50
 [49]: https://github.com/zaproxy/zap-extensions/releases/pscanrulesAlpha-v49
 [48]: https://github.com/zaproxy/zap-extensions/releases/pscanrulesAlpha-v48
 [47]: https://github.com/zaproxy/zap-extensions/releases/pscanrulesAlpha-v47

@@ -8,6 +8,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Unreleased
 
 
+## [0.27.0] - 2026-12-02
+### Fixed
+- Generate Interactsh callback identifiers compatible with server 1.4.x.
+
+
 ## [0.26.0] - 2026-09-16
 ### Fixed
 - An alert registered after its request was sent is now raised when its OAST payload is called back, instead of being dropped.
@@ -212,6 +217,7 @@ Button is disabled in that case.
 
 ## [0.1.0] - 2021-08-04
 
+[0.27.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.27.0
 [0.26.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.26.0
 [0.25.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.25.0
 [0.24.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.24.0

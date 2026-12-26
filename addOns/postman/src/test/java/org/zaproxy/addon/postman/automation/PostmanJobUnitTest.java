@@ -20,9 +20,11 @@
 package org.zaproxy.addon.postman.automation;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.startsWith;
 import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
@@ -33,7 +35,7 @@ import static org.mockito.Mockito.withSettings;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.LinkedHashMap;
-import java.util.Locale;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -42,7 +44,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.quality.Strictness;
 import org.parosproxy.paros.CommandLine;
-import org.parosproxy.paros.Constant;
 import org.parosproxy.paros.control.Control;
 import org.parosproxy.paros.extension.ExtensionLoader;
 import org.parosproxy.paros.model.Model;
@@ -54,7 +55,6 @@ import org.zaproxy.addon.automation.AutomationProgress;
 import org.zaproxy.addon.automation.ExtensionAutomation;
 import org.zaproxy.addon.postman.ExtensionPostman;
 import org.zaproxy.zap.testutils.TestUtils;
-import org.zaproxy.zap.utils.I18N;
 
 class PostmanJobUnitTest extends TestUtils {
 
@@ -74,7 +74,7 @@ class PostmanJobUnitTest extends TestUtils {
 
     @BeforeEach
     void setUp() {
-        Constant.messages = new I18N(Locale.ENGLISH);
+        mockMessages(new ExtensionPostman(), new ExtensionAutomation());
 
         Model model = mock(Model.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
         Model.setSingletonForTesting(model);
@@ -108,21 +108,22 @@ class PostmanJobUnitTest extends TestUtils {
         Map<String, String> params = job.getCustomConfigParameters();
 
         // Then
-        assertThat(params.size(), is(equalTo(4)));
+        assertThat(params.size(), is(equalTo(5)));
         assertThat(params.get("collectionFile"), is(equalTo("")));
         assertThat(params.get("collectionUrl"), is(equalTo("")));
         assertThat(params.get("variables"), is(equalTo("")));
         assertThat(params.get("maxMessages"), is(equalTo("0")));
+        assertThat(params.get("user"), is(equalTo("")));
     }
 
     @Test
     void shouldApplyParams() {
-        Constant.messages = new I18N(Locale.ENGLISH);
         AutomationProgress progress = new AutomationProgress();
         String collectionFile = "C:\\Users\\ZAPBot\\Documents\\test file.json";
         String collectionUrl = "https://example.com/test%20file.json";
         String variables = "key1=value1,key2=value2";
         int maxMessages = 1;
+        String user = "My User";
         String yamlStr =
                 "parameters:\n"
                         + "  collectionUrl: "
@@ -135,11 +136,18 @@ class PostmanJobUnitTest extends TestUtils {
                         + variables
                         + "\n"
                         + "  maxMessages: "
-                        + maxMessages;
+                        + maxMessages
+                        + "\n"
+                        + "  user: "
+                        + user;
         Yaml yaml = new Yaml();
         Object data = yaml.load(yamlStr);
 
+        AutomationEnvironment env = mock(AutomationEnvironment.class);
+        given(env.getAllUserNames()).willReturn(List.of(user));
+
         PostmanJob job = new PostmanJob();
+        job.setEnv(env);
         job.setJobData(((LinkedHashMap<?, ?>) data));
 
         // When
@@ -151,6 +159,7 @@ class PostmanJobUnitTest extends TestUtils {
         assertThat(job.getParameters().getCollectionUrl(), is(equalTo(collectionUrl)));
         assertThat(job.getParameters().getVariables(), is(equalTo(variables)));
         assertThat(job.getParameters().getMaxMessages(), is(equalTo(maxMessages)));
+        assertThat(job.getParameters().getUser(), is(equalTo(user)));
         assertThat(progress.hasErrors(), is(equalTo(false)));
         assertThat(progress.hasWarnings(), is(equalTo(false)));
     }
@@ -180,7 +189,6 @@ class PostmanJobUnitTest extends TestUtils {
     @Test
     void shouldFailIfInvalidUrl() {
         // Given
-        Constant.messages = new I18N(Locale.ENGLISH);
         AutomationProgress progress = new AutomationProgress();
         AutomationEnvironment env = mock(AutomationEnvironment.class);
         String yamlStr = "parameters:\n" + "  collectionUrl: 'Invalid URL.'";
@@ -196,14 +204,12 @@ class PostmanJobUnitTest extends TestUtils {
 
         // Then
         assertThat(progress.hasWarnings(), is(equalTo(false)));
-        assertThat(progress.hasErrors(), is(equalTo(true)));
-        assertThat(progress.getErrors().get(0), is(equalTo("!postman.automation.error!")));
+        assertThat(progress.getErrors(), contains("Job postman error: URI must not be null"));
     }
 
     @Test
     void shouldFailIfInvalidFile() {
         // Given
-        Constant.messages = new I18N(Locale.ENGLISH);
         AutomationPlan plan = new AutomationPlan();
         AutomationProgress progress = plan.getProgress();
         AutomationEnvironment env = plan.getEnv();
@@ -221,8 +227,9 @@ class PostmanJobUnitTest extends TestUtils {
 
         // Then
         assertThat(progress.hasWarnings(), is(equalTo(false)));
-        assertThat(progress.hasErrors(), is(equalTo(true)));
-        assertThat(progress.getErrors().get(0), is(equalTo("!postman.automation.error!")));
+        assertThat(
+                progress.getErrors(),
+                contains(startsWith("Job postman error: Cannot find the file:")));
     }
 
     @Test
@@ -263,5 +270,47 @@ class PostmanJobUnitTest extends TestUtils {
                         "collectionUrl:",
                         "variables:",
                         "maxMessages:"));
+    }
+
+    @Test
+    void shouldErrorIfUnknownUser() {
+        // Given
+        AutomationProgress progress = new AutomationProgress();
+        Object data = new Yaml().load("parameters:\n  user: Unknown User");
+
+        AutomationEnvironment env = mock(AutomationEnvironment.class);
+        given(env.getAllUserNames()).willReturn(List.of("My User"));
+
+        PostmanJob job = new PostmanJob();
+        job.setEnv(env);
+        job.setJobData(((LinkedHashMap<?, ?>) data));
+
+        // When
+        job.verifyParameters(progress);
+
+        // Then
+        assertThat(progress.hasWarnings(), is(equalTo(false)));
+        assertThat(progress.getErrors(), contains("Job postman unrecognised user: Unknown User"));
+    }
+
+    @Test
+    void shouldNotRunIfUnknownUser() {
+        // Given
+        AutomationProgress progress = new AutomationProgress();
+        AutomationEnvironment env = mock(AutomationEnvironment.class);
+        Object data =
+                new Yaml()
+                        .load("parameters:\n  user: Unknown User\n  collectionFile: missing.json");
+
+        PostmanJob job = new PostmanJob();
+        job.setEnv(env);
+        job.setJobData(((LinkedHashMap<?, ?>) data));
+
+        // When
+        job.runJob(env, progress);
+
+        // Then
+        assertThat(progress.hasWarnings(), is(equalTo(false)));
+        assertThat(progress.hasErrors(), is(equalTo(false)));
     }
 }

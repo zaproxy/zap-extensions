@@ -1,0 +1,59 @@
+{
+  "about": "This is a Zest script. For more details about Zest visit https://github.com/zaproxy/zest/",
+  "zestVersion": "0.8",
+  "title": "auth-report-client",
+  "description": "Logs in to the auth-report test app, used by the client script authentication report plans.",
+  "prefix": "",
+  "type": "StandAlone",
+  "parameters": {
+    "tokenStart": "{{",
+    "tokenEnd": "}}",
+    "tokens": {},
+    "elementType": "ZestVariables"
+  },
+  "statements": [
+    {
+      "windowHandle": "authreport",
+      "browserType": "firefox",
+      "url": "http://localhost:9091/auth/auth-report/",
+      "capabilities": "",
+      "headless": true,
+      "enabled": true,
+      "elementType": "ZestClientLaunch",
+      "index": 1
+    },
+    {
+      "value": "{{username}}",
+      "windowHandle": "authreport",
+      "type": "id",
+      "element": "user",
+      "waitForMsec": 5000,
+      "enabled": true,
+      "elementType": "ZestClientElementSendKeys",
+      "index": 2
+    },
+    {
+      "value": "{{password}}",
+      "windowHandle": "authreport",
+      "type": "id",
+      "element": "password",
+      "waitForMsec": 5000,
+      "enabled": true,
+      "elementType": "ZestClientElementSendKeys",
+      "index": 3
+    },
+    {
+      "windowHandle": "authreport",
+      "type": "id",
+      "element": "login",
+      "waitForMsec": 5000,
+      "enabled": true,
+      "elementType": "ZestClientElementClick",
+      "index": 4
+    }
+  ],
+  "authentication": [],
+  "index": 0,
+  "enabled": true,
+  "elementType": "ZestScript"
+}

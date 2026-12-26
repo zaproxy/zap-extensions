@@ -4,7 +4,11 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+
+
+## [21.60.0] - 2026-12-18
 ### Changed
+- Updated with enthec upstream icon and pattern changes.
 - Dependency update.
 
 ## [21.59.0] - 2026-11-04
@@ -494,6 +498,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - First version
 
 
+[21.60.0]: https://github.com/zaproxy/zap-extensions/releases/wappalyzer-v21.60.0
 [21.59.0]: https://github.com/zaproxy/zap-extensions/releases/wappalyzer-v21.59.0
 [21.58.0]: https://github.com/zaproxy/zap-extensions/releases/wappalyzer-v21.58.0
 [21.57.0]: https://github.com/zaproxy/zap-extensions/releases/wappalyzer-v21.57.0

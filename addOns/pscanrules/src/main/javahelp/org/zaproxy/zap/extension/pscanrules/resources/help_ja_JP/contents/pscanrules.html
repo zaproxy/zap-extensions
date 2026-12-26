@@ -174,6 +174,12 @@ HTMLレスポンスの "script" タグの "src" 属性を調べて、コンテ�
 <h2 id="id-10055">CSP (Content Security Policy)</h2>
 Content Security Policy (CSP) パッシブスキャンルールは、CSPヘッダーとMETA定義を解析および分析して、潜在的な誤設定や弱点を検出します。このルールは、HtmlUnitの<a href="https://github.com/HtmlUnit/htmlunit-csp">htmlunit-csp</a>ライブラリを活用してCSPの解析と評価を行います。
 <p>
+At a Low threshold it also reports (as informational) a policy which allows WebAssembly compilation via <code>'wasm-unsafe-eval'</code> without allowing <code>'unsafe-eval'</code>.
+<p>
+Browsers handle commas in the content of a CSP META definition differently:
+Chromium based browsers (and, it is believed, Safari) split it on commas into separate policies, while Firefox treats it as a single policy.
+The rule follows the Chromium behavior, analyzing each comma separated member as a policy of its own, and notes in the alerts' other info when a META definition contained commas.
+<p>
 If a response has multiple Content-Security-Policy headers or CSP META definitions, they are analyzed together using browser-style intersection: a resource is allowed only if every policy allows it.
 <p>
 最新のコード: <a href="https://github.com/zaproxy/zap-extensions/blob/main/addOns/pscanrules/src/main/java/org/zaproxy/zap/extension/pscanrules/ContentSecurityPolicyScanRule.java">ContentSecurityPolicyScanRule.java</a>
@@ -407,8 +413,13 @@ Each technology has its own alert type, which is only raised when that technolog
 belongs to (all are by default). One alert is raised per site, technology and disclosed version, with a risk based on the most severe
 vulnerability which applies, the vulnerabilities which apply listed by severity in the other info, and references linking
 to the details of each in the help.
-The confidence is lowered when the disclosed version is incomplete (e.g. "PHP/8.1" rather than "PHP/8.1.2"), or is older
-than any version listed in the advisories and is only assumed to be affected.<br>
+When the disclosed version is incomplete (e.g. "PHP/8.1" rather than "PHP/8.1.2") the vulnerabilities of every release with
+that version are listed, but as the version does not say which of them have been fixed a separate alert type is raised, at
+low risk and low confidence.
+The confidence is also lowered when the version is only assumed to be affected (for PHP, when it is older than any version
+listed in the advisories; for Apache HTTP Server, when the project lists it as only possibly affected; for nginx, when the issue only affects Windows), or when it appears to
+be a distribution package (e.g. "Apache/2.4.58 (Ubuntu)" or "PHP/7.4.3-4ubuntu2.19"), as distributions usually backport
+security fixes without changing the version.<br>
 The lists of known vulnerabilities are bundled with the add-on and updated with each release.
 <p>
 Alert types:
@@ -417,6 +428,20 @@ Alert types:
 are generated from the
 <a href="https://github.com/php/php-src/security/advisories">php-src security advisories</a>, and are detailed in the
 <a href="php-known-vulnerabilities.html">PHP Known Vulnerabilities</a> help page.</li>
+<li><b>20020-2: PHP Version with Possible Known Vulnerabilities</b> - raised instead of 20020-1 when the version is incomplete,
+e.g. "PHP/8.1".</li>
+<li><b>20020-3: Apache HTTP Server Version with Known Vulnerabilities</b> - detects versions such as "Apache/2.4.58" in the
+"Server" header. The known vulnerabilities are generated from the
+<a href="https://httpd.apache.org/security/">Apache HTTP Server project's CVE records</a>, and are detailed in the
+<a href="apache-known-vulnerabilities.html">Apache HTTP Server Known Vulnerabilities</a> help page.</li>
+<li><b>20020-4: Apache HTTP Server Version with Possible Known Vulnerabilities</b> - raised instead of 20020-3 when the version is
+incomplete, e.g. "Apache/2.4".</li>
+<li><b>20020-5: nginx Version with Known Vulnerabilities</b> - detects versions such as "nginx/1.25.3" in the
+"Server" header. The known vulnerabilities are generated from the
+<a href="https://nginx.org/en/security_advisories.html">nginx security advisories</a> and their CVE records, and are
+detailed in the <a href="nginx-known-vulnerabilities.html">nginx Known Vulnerabilities</a> help page.</li>
+<li><b>20020-6: nginx Version with Possible Known Vulnerabilities</b> - raised instead of 20020-5 when the version is
+incomplete, e.g. "nginx/1.25".</li>
 </ul>
 <p>
 Latest code: <a href="https://github.com/zaproxy/zap-extensions/blob/main/addOns/pscanrules/src/main/java/org/zaproxy/zap/extension/pscanrules/ServerSideVersionScanRule.java">ServerSideVersionScanRule.java</a>
@@ -477,7 +502,7 @@ MEDIUMしきい値では、このルールは10年を超える潜在的なタイ
 アラートID: <a href="https://www.zaproxy.org/docs/alerts/10030/">10030</a>
 
 <h2 id="id-10031">ユーザーが制御可能なHTML要素属性 (XSSの可能性)</h2>
-このチェックは、クエリ文字列パラメータとPOSTデータのユーザー入力を調べて、特定のHTML属性値が制御される可能性がある場所を特定します。これは、XSS (クロスサイトスクリプティング) のホットスポット検出を提供し、悪用可能性を判断するにはセキュリティアナリストによるさらなるレビューが必要です。
+このチェックは、クエリ文字列パラメータとPOSTデータのユーザー入力を調べて、特定のHTML属性値が制御される可能性がある場所を特定します。 This provides hot-spot detection for XSS (cross-site scripting) that will require further review by a security analyst to determine exploitability.
 <p>
 最新のコード: <a href="https://github.com/zaproxy/zap-extensions/blob/main/addOns/pscanrules/src/main/java/org/zaproxy/zap/extension/pscanrules/UserControlledHTMLAttributesScanRule.java">UserControlledHTMLAttributesScanRule.java</a><br>
 アラートID: <a href="https://www.zaproxy.org/docs/alerts/10031/">10031</a>

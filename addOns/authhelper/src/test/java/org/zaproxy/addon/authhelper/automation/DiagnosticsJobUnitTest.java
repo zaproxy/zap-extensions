@@ -24,6 +24,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
@@ -35,6 +37,7 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -327,6 +330,130 @@ class DiagnosticsJobUnitTest extends TestUtils {
             assertThat(diags.constructed(), hasSize(0));
             verify(mockPolicy).configure("Default Context", Mode.AUTH_FAILURE_ROLLING, 3);
             assertThat(progress.hasErrors(), is(equalTo(false)));
+        }
+    }
+
+    @Test
+    void shouldParseSessionStatusType() {
+        // Given
+        DiagnosticsJob job = new DiagnosticsJob();
+        Object data = new Yaml().load("parameters:\n  enabled: true\n  type: session_status");
+        job.setJobData((LinkedHashMap<?, ?>) data);
+
+        // When
+        job.verifyParameters(progress);
+
+        // Then
+        assertThat(job.getParameters().getType(), is(equalTo(Mode.SESSION_STATUS)));
+        assertThat(progress.hasErrors(), is(equalTo(false)));
+    }
+
+    @Test
+    void shouldRecordWholePlanWithSessionStatusWithoutPolicy() {
+        try (MockedConstruction<AuthenticationDiagnostics> diags =
+                        mockConstruction(AuthenticationDiagnostics.class);
+                MockedStatic<AuthDiagnosticsPolicy> policyStatic =
+                        mockStatic(AuthDiagnosticsPolicy.class)) {
+            // Given
+            AuthDiagnosticsPolicy mockPolicy = mock(AuthDiagnosticsPolicy.class);
+            policyStatic.when(AuthDiagnosticsPolicy::getInstance).thenReturn(mockPolicy);
+            DiagnosticsJob job = jobFor(plan);
+            job.getParameters().setEnabled(true);
+            job.getParameters().setType(Mode.SESSION_STATUS);
+
+            // When
+            job.runJob(env, progress);
+
+            // Then
+            assertThat(diags.constructed(), hasSize(1));
+            verify(mockPolicy, never()).configure(any(), any(), anyInt());
+            assertThat(DiagnosticsJob.getSessionStatusStart("Default Context"), is(notNullValue()));
+            assertThat(DiagnosticsJob.getSessionStatusStart("Other Context"), is(nullValue()));
+            assertThat(progress.hasWarnings(), is(equalTo(false)));
+            assertThat(
+                    progress.getInfos().toString(),
+                    containsString("started diagnostics recording"));
+        }
+    }
+
+    @Test
+    void shouldNotBeSessionStatusWithoutType() {
+        try (MockedConstruction<AuthenticationDiagnostics> diags =
+                mockConstruction(AuthenticationDiagnostics.class)) {
+            // Given
+            DiagnosticsJob job = jobFor(plan);
+            job.getParameters().setEnabled(true);
+
+            // When
+            job.runJob(env, progress);
+
+            // Then
+            assertThat(diags.constructed(), hasSize(1));
+            assertThat(DiagnosticsJob.getSessionStatusStart("Default Context"), is(nullValue()));
+        }
+    }
+
+    @Test
+    void shouldNotBeSessionStatusAfterStopping() {
+        try (MockedConstruction<AuthenticationDiagnostics> diags =
+                mockConstruction(AuthenticationDiagnostics.class)) {
+            // Given
+            DiagnosticsJob start = jobFor(plan);
+            start.getParameters().setEnabled(true);
+            start.getParameters().setType(Mode.SESSION_STATUS);
+            start.runJob(env, progress);
+            DiagnosticsJob stop = jobFor(plan);
+            stop.getParameters().setEnabled(false);
+
+            // When
+            stop.runJob(env, progress);
+
+            // Then
+            verify(diags.constructed().get(0)).close();
+            assertThat(DiagnosticsJob.getSessionStatusStart("Default Context"), is(nullValue()));
+        }
+    }
+
+    @Test
+    void shouldNotBeSessionStatusAfterPlanFinished() {
+        try (MockedConstruction<AuthenticationDiagnostics> diags =
+                mockConstruction(AuthenticationDiagnostics.class)) {
+            // Given
+            DiagnosticsJob job = jobFor(plan);
+            job.getParameters().setEnabled(true);
+            job.getParameters().setType(Mode.SESSION_STATUS);
+            job.runJob(env, progress);
+
+            // When
+            job.planFinished();
+
+            // Then
+            verify(diags.constructed().get(0)).close();
+            assertThat(DiagnosticsJob.getSessionStatusStart("Default Context"), is(nullValue()));
+        }
+    }
+
+    @Test
+    void shouldKeepSessionStatusWhenFlushed() {
+        try (MockedConstruction<AuthenticationDiagnostics> diags =
+                mockConstruction(AuthenticationDiagnostics.class)) {
+            // Given
+            DiagnosticsJob job = jobFor(plan);
+            job.getParameters().setEnabled(true);
+            job.getParameters().setType(Mode.SESSION_STATUS);
+            job.runJob(env, progress);
+            Instant start = DiagnosticsJob.getSessionStatusStart("Default Context");
+
+            // When
+            DiagnosticsJob.flush(plan);
+
+            // Then
+            assertThat(diags.constructed(), hasSize(2));
+            verify(diags.constructed().get(0)).close();
+            verify(diags.constructed().get(1), never()).close();
+            assertThat(DiagnosticsJob.getSessionStatusStart("Default Context"), is(notNullValue()));
+            assertThat(start, is(notNullValue()));
+            assertThat(DiagnosticsJob.getSessionStatusStart("Default Context"), is(equalTo(start)));
         }
     }
 

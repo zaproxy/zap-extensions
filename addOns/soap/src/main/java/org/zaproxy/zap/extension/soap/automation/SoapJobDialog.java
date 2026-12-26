@@ -37,11 +37,12 @@ public class SoapJobDialog extends StandardFieldsDialog {
     private static final String WSDL_FILE_PARAM = "soap.automation.dialog.wsdlfile";
     private static final String WSDL_URL_PARAM = "soap.automation.dialog.wsdlurl";
     private static final String MAX_MESSAGES_PARAM = "soap.automation.dialog.maxmessages";
+    private static final String USER_PARAM = "automation.dialog.all.user";
 
     private SoapJob job;
 
     public SoapJobDialog(SoapJob job) {
-        super(View.getSingleton().getMainFrame(), TITLE, DisplayUtils.getScaledDimension(500, 230));
+        super(View.getSingleton().getMainFrame(), TITLE, DisplayUtils.getScaledDimension(500, 255));
         this.job = job;
 
         this.addTextField(NAME_PARAM, this.job.getData().getName());
@@ -62,6 +63,9 @@ public class SoapJobDialog extends StandardFieldsDialog {
                 0,
                 Integer.MAX_VALUE,
                 this.job.getParameters().getMaxMessages());
+
+        addComboField(
+                USER_PARAM, job.getEnv().getAllUserNamesWithEmpty(), job.getParameters().getUser());
         this.addPadding();
     }
 
@@ -71,6 +75,7 @@ public class SoapJobDialog extends StandardFieldsDialog {
         this.job.getParameters().setWsdlFile(this.getStringValue(WSDL_FILE_PARAM));
         this.job.getParameters().setWsdlUrl(this.getStringValue(WSDL_URL_PARAM));
         this.job.getParameters().setMaxMessages(this.getIntValue(MAX_MESSAGES_PARAM));
+        this.job.getParameters().setUser(getStringValue(USER_PARAM));
         this.job.resetAndSetChanged();
     }
 

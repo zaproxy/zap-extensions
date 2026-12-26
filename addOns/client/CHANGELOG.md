@@ -4,6 +4,25 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Changed
+- Expanded the recorder help with troubleshooting guidance.
+
+## [0.36.0] - 2026-12-18
+### Added
+- Client passive scan rules are now shown in the Global Scan Policy Manager.
+
+### Changed
+- Depend on newer version of Common Library add-on.
+- Added OWASP Top Ten, WSTG and policy alert tags to the client passive scan rules.
+- Set the browser page load timeout, when using the adaptive wait strategy, to twice the adaptive timeout, so that pages which never finish loading no longer delay the spider.
+- No longer write the unused `localzapurl` item to the browser local storage on launch.
+
+### Fixed
+- Clear the Client Map when the session changes in daemon/command line mode, it was only cleared when the GUI was shown.
+- Wait for the browser to load the ZAP callback page when configuring the browser extension on launch, instead of failing if the page is not usable yet, for example in Firefox when the page load strategy is `none`.
+
+
+## [0.35.0] - 2026-11-18
 ### Added
 - Notify when browser is ready, once everything that runs on browser launch (e.g. authentication) has completed.
 - Added method to get the user the scan is run as.
@@ -314,6 +333,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - First version.
 
+[0.36.0]: https://github.com/zaproxy/zap-extensions/releases/client-v0.36.0
+[0.35.0]: https://github.com/zaproxy/zap-extensions/releases/client-v0.35.0
 [0.34.0]: https://github.com/zaproxy/zap-extensions/releases/client-v0.34.0
 [0.33.0]: https://github.com/zaproxy/zap-extensions/releases/client-v0.33.0
 [0.32.0]: https://github.com/zaproxy/zap-extensions/releases/client-v0.32.0

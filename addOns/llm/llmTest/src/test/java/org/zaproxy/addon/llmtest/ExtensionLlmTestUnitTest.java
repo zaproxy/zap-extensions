@@ -41,7 +41,7 @@ class ExtensionLlmTestUnitTest {
         // Given
         ExtensionLlmTest extension = new ExtensionLlmTest(() -> Optional.of(server));
         // When
-        extension.optionsLoaded();
+        extension.postInit();
         // Then
         assertThat(extension.getMockLlm().isPresent(), is(true));
         assertThat(extension.getMockLlm().get(), is(sameInstance(extension.getMockLlm().get())));
@@ -52,7 +52,7 @@ class ExtensionLlmTestUnitTest {
     void shouldUnplugMockLlm() {
         // Given
         ExtensionLlmTest extension = new ExtensionLlmTest(() -> Optional.of(server));
-        extension.optionsLoaded();
+        extension.postInit();
         // When
         extension.unload();
         // Then
@@ -64,7 +64,7 @@ class ExtensionLlmTestUnitTest {
         // Given
         ExtensionLlmTest extension = new ExtensionLlmTest(Optional::empty);
         // When
-        extension.optionsLoaded();
+        extension.postInit();
         extension.unload();
         // Then
         assertThat(extension.getMockLlm().isPresent(), is(false));

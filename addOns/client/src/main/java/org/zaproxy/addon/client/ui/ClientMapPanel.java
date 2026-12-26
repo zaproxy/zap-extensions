@@ -94,12 +94,6 @@ public class ClientMapPanel extends AbstractPanel {
         scrollPane.setViewportView(clientTree);
     }
 
-    public void clear() {
-        if (this.clientMap != null) {
-            this.clientMap.clear();
-        }
-    }
-
     public List<ClientNode> getSelectedNodes() {
         return Stream.ofNullable(clientTree.getSelectionPaths())
                 .flatMap(Stream::of)

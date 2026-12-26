@@ -75,6 +75,7 @@ import org.hamcrest.Matcher;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -108,8 +109,11 @@ import org.zaproxy.zap.network.HttpResponseBody;
 import org.zaproxy.zap.session.SessionManagementMethod;
 import org.zaproxy.zap.testutils.NanoServerHandler;
 import org.zaproxy.zap.testutils.TestUtils;
+import org.zaproxy.zap.users.AuthenticationState;
 import org.zaproxy.zap.users.User;
 import org.zaproxy.zap.utils.Pair;
+import org.zaproxy.zap.utils.Stats;
+import org.zaproxy.zap.utils.StatsListener;
 import org.zaproxy.zest.core.v1.ZestActionSleep;
 import org.zaproxy.zest.core.v1.ZestClientElementClick;
 import org.zaproxy.zest.core.v1.ZestClientLaunch;
@@ -128,6 +132,34 @@ class AuthUtilsUnitTest extends TestUtils {
     @AfterEach
     void cleanUp() {
         AuthUtils.clean();
+    }
+
+    @Test
+    void shouldCountFailedVerificationOnContextHost() throws Exception {
+        // Given
+        StatsListener listener = mock(StatsListener.class);
+        Stats.addListener(listener);
+        try {
+            Context context = mock(Context.class);
+            given(context.getIncludeInContextRegexs())
+                    .willReturn(List.of("https://www.example.com.*"));
+            User user = mock(User.class);
+            given(user.getContext()).willReturn(context);
+            given(user.getAuthenticationState()).willReturn(new AuthenticationState());
+            HttpMessage msg = new HttpMessage(new URI("https://idp.example.org/login", true));
+            // When
+            boolean result = AuthUtils.handleVerification(false, msg, user, "failed");
+            // Then
+            assertThat(result, is(equalTo(false)));
+            verify(listener)
+                    .counterInc(
+                            "https://www.example.com", AuthUtils.AUTH_VERIFICATION_FAILED_STATS);
+            verify(listener, never())
+                    .counterInc(
+                            "https://idp.example.org", AuthUtils.AUTH_VERIFICATION_FAILED_STATS);
+        } finally {
+            Stats.removeListener(listener);
+        }
     }
 
     @Test
@@ -1953,6 +1985,57 @@ class AuthUtilsUnitTest extends TestUtils {
                     .setLoggedInIndicatorPattern("\\Q<a href='/logout'>Logout</a>\\E");
             verify(authenticationMethod)
                     .setLoggedOutIndicatorPattern("\\Q<a href='/login'>Login</a>\\E");
+        }
+    }
+
+    @Nested
+    class VerificationMessage {
+
+        private HttpMessage authMsg;
+        private HttpMessage lastPageMsg;
+
+        @BeforeEach
+        void setUp() throws Exception {
+            authMsg = new HttpMessage(new URI("https://www.example.com/login", true));
+            authMsg.getResponseHeader().setStatusCode(302);
+            lastPageMsg = new HttpMessage(new URI("https://www.example.com/home", true));
+        }
+
+        @ParameterizedTest
+        @EnumSource(
+                value = AuthCheckingStrategy.class,
+                names = {"EACH_RESP", "EACH_REQ_RESP"})
+        void shouldUseLastPageIfAuthMessageRedirects(AuthCheckingStrategy strategy) {
+            assertThat(
+                    AuthUtils.getVerificationMessage(strategy, authMsg, lastPageMsg),
+                    is(sameInstance(lastPageMsg)));
+        }
+
+        @ParameterizedTest
+        @EnumSource(
+                value = AuthCheckingStrategy.class,
+                names = {"EACH_RESP", "EACH_REQ_RESP"},
+                mode = Mode.EXCLUDE)
+        void shouldUseAuthMessageWithOtherStrategies(AuthCheckingStrategy strategy) {
+            assertThat(
+                    AuthUtils.getVerificationMessage(strategy, authMsg, lastPageMsg),
+                    is(sameInstance(authMsg)));
+        }
+
+        @Test
+        void shouldUseAuthMessageIfNotRedirect() {
+            authMsg.getResponseHeader().setStatusCode(200);
+            assertThat(
+                    AuthUtils.getVerificationMessage(
+                            AuthCheckingStrategy.EACH_RESP, authMsg, lastPageMsg),
+                    is(sameInstance(authMsg)));
+        }
+
+        @Test
+        void shouldUseAuthMessageIfNoLastPage() {
+            assertThat(
+                    AuthUtils.getVerificationMessage(AuthCheckingStrategy.EACH_RESP, authMsg, null),
+                    is(sameInstance(authMsg)));
         }
     }
 
