@@ -4,7 +4,8 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
-
+### Fixed
+- Correct the PHP pattern used by the Source Code Disclosure - File Inclusion and Git scan rules, to reduce false positives (Issue 9643).
 
 ## [68] - 2026-12-02
 ### Changed

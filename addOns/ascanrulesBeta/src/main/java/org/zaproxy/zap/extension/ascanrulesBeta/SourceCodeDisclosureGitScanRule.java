@@ -66,7 +66,7 @@ public class SourceCodeDisclosureGitScanRule extends AbstractAppPlugin
      */
     private static final Pattern PATTERN_JSP = Pattern.compile("<%.*%>");
 
-    private static final Pattern PATTERN_PHP = Pattern.compile("<?php");
+    private static final Pattern PATTERN_PHP = Pattern.compile("<\\?php");
     private static final Pattern PATTERN_JAVA =
             Pattern.compile(
                     "class"); // Java is compiled, not interpreted, but this helps with my test
