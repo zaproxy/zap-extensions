@@ -19,7 +19,9 @@
  */
 package org.zaproxy.zap.extension.ascanrulesBeta;
 
+import static fi.iki.elonen.NanoHTTPD.newFixedLengthResponse;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
@@ -30,8 +32,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.withSettings;
 
+import fi.iki.elonen.NanoHTTPD;
+import fi.iki.elonen.NanoHTTPD.IHTTPSession;
+import fi.iki.elonen.NanoHTTPD.Response;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockSettings;
 import org.mockito.quality.Strictness;
@@ -48,6 +55,7 @@ import org.zaproxy.addon.commonlib.PolicyTag;
 import org.zaproxy.zap.authentication.FormBasedAuthenticationMethodType.FormBasedAuthenticationMethod;
 import org.zaproxy.zap.extension.authentication.ExtensionAuthentication;
 import org.zaproxy.zap.model.Context;
+import org.zaproxy.zap.testutils.NanoServerHandler;
 
 class UsernameEnumerationScanRuleUnitTest extends ActiveScannerTest<UsernameEnumerationScanRule> {
 
@@ -167,6 +175,83 @@ class UsernameEnumerationScanRuleUnitTest extends ActiveScannerTest<UsernameEnum
     }
 
     @Test
+    void shouldRaiseAlertIfInvalidUsernameGetsDifferentMessage() throws Exception {
+        // Given
+        loginPage(
+                user ->
+                        "admin".equals(user)
+                                ? "Wrong password."
+                                : "No account exists with that username, please register.");
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+        Alert alert = alertsRaised.get(0);
+        assertThat(alert.getParam(), is(equalTo("user")));
+        assertThat(alert.getOtherInfo(), containsString("at least 100.0% similar to each other"));
+    }
+
+    @Test
+    void shouldRaiseAlertIfInvalidUsernameIsRedirectedElsewhere() throws Exception {
+        // Given
+        contextWithLoginUrl("/login");
+        nano.addHandler(
+                new NanoServerHandler("/login") {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        Response response =
+                                newFixedLengthResponse(
+                                        Response.Status.REDIRECT, NanoHTTPD.MIME_HTML, "");
+                        String target =
+                                "admin".equals(getFirstParamValue(session, "user"))
+                                        ? "/home?err=1"
+                                        : "/home?err=2";
+                        response.addHeader(
+                                "Location", "http://" + session.getHeaders().get("host") + target);
+                        return response;
+                    }
+                });
+        nano.addHandler(
+                new NanoServerHandler("/home") {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        return newFixedLengthResponse(page("Login failed."));
+                    }
+                });
+        rule.init(getHttpMessage("/login?user=admin"), parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+    }
+
+    @Test
+    void shouldNotRaiseAlertIfResponseDoesNotDependOnUsername() throws Exception {
+        // Given
+        loginPage(user -> "Wrong username or password.");
+        // When
+        rule.scan();
+        // Then
+        assertThat(httpMessagesSent, hasSize(greaterThan(0)));
+        assertThat(alertsRaised, hasSize(0));
+    }
+
+    @Test
+    void shouldNotRaiseAlertIfDifferenceIsWithinNoiseOfOriginalResponses() throws Exception {
+        // Given
+        AtomicInteger requests = new AtomicInteger();
+        loginPage(
+                user ->
+                        requests.getAndIncrement() % 2 == 0
+                                ? "Wrong username or password."
+                                : "Wrong username or password.<a href=/news>See what is new today</a>");
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(0));
+    }
+
+    @Test
     void shouldHaveExpectedExampleAlerts() {
         // Given / When
         List<Alert> alerts = rule.getExampleAlerts();
@@ -175,6 +260,33 @@ class UsernameEnumerationScanRuleUnitTest extends ActiveScannerTest<UsernameEnum
         Alert alert = alerts.get(0);
         assertThat(alert.getRisk(), is(equalTo(Alert.RISK_INFO)));
         assertThat(alert.getConfidence(), is(equalTo(Alert.CONFIDENCE_LOW)));
+    }
+
+    private void loginPage(Function<String, String> message) throws Exception {
+        contextWithLoginUrl("/login");
+        nano.addHandler(
+                new NanoServerHandler("/login") {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        return newFixedLengthResponse(
+                                page(message.apply(getFirstParamValue(session, "user"))));
+                    }
+                });
+        rule.init(getHttpMessage("/login?user=admin"), parent);
+    }
+
+    private static String page(String message) {
+        StringBuilder page = new StringBuilder("<html><head><title>Login</title></head><body>");
+        page.append(
+                "<form method=\"post\"><input name=\"user\"><input name=\"pass\" type=\"password\">");
+        page.append("<button>Sign in</button></form>\n");
+        for (int i = 0; i < 20; i++) {
+            page.append("<p>Paragraph ").append(i).append(" with some more words in it.</p>\n");
+        }
+        return page.append("<div class=\"error\">")
+                .append(message)
+                .append("</div></body></html>")
+                .toString();
     }
 
     private Context contextWithLoginUrl(String path) throws HttpMalformedHeaderException {
