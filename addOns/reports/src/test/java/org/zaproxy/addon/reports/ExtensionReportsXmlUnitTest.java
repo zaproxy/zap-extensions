@@ -58,6 +58,7 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.zaproxy.addon.automation.JobResultData;
+import org.zaproxy.addon.automation.jobs.ActiveScanJobResultData;
 import org.zaproxy.addon.insights.internal.Insight;
 import org.zaproxy.zap.extension.alert.AlertNode;
 import org.zaproxy.zap.extension.sequence.StdActiveScanRunner.SequenceStepData;
@@ -398,6 +399,50 @@ class ExtensionReportsXmlUnitTest extends TestUtils {
         assertThat(root.getNodeName(), is(equalTo("OWASPZAPReport")));
         assertThat(root.getAttribute("version"), is(equalTo("Dev Build")));
         assertThat(root.getAttribute("generated").length(), is(greaterThan(20)));
+    }
+
+    @Test
+    void shouldIncludeNumberOfNodesActivelyScannedInXmlPlusReport() throws Exception {
+        // Given
+        Template template = ReportTestUtils.getTemplateFromYamlFile("traditional-xml-plus");
+        File f = File.createTempFile("traditional-xml-plus-ascan", template.getExtension());
+        ReportData reportData = ReportTestUtils.getTestReportData();
+        reportData.setSections(template.getSections());
+        ActiveScanJobResultData ascanData = mock(ActiveScanJobResultData.class);
+        given(ascanData.getNumberScannedNodes()).willReturn(5);
+        reportData.addReportObjects(ActiveScanJobResultData.KEY, ascanData);
+
+        // When
+        File r =
+                new ExtensionReports()
+                        .generateReport(reportData, template, f.getAbsolutePath(), false);
+
+        // Then
+        assertThat(readXmlRoot(r).getAttribute("nodesActivelyScanned"), is(equalTo("5")));
+    }
+
+    @Test
+    void shouldIncludeZeroNodesActivelyScannedInXmlPlusReportWithoutActiveScanData()
+            throws Exception {
+        // Given
+        Template template = ReportTestUtils.getTemplateFromYamlFile("traditional-xml-plus");
+        File f = File.createTempFile("traditional-xml-plus-no-ascan", template.getExtension());
+        ReportData reportData = ReportTestUtils.getTestReportData();
+        reportData.setSections(template.getSections());
+
+        // When
+        File r =
+                new ExtensionReports()
+                        .generateReport(reportData, template, f.getAbsolutePath(), false);
+
+        // Then
+        assertThat(readXmlRoot(r).getAttribute("nodesActivelyScanned"), is(equalTo("0")));
+    }
+
+    private static Element readXmlRoot(File reportFile) throws Exception {
+        DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+        dbf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        return dbf.newDocumentBuilder().parse(reportFile).getDocumentElement();
     }
 
     @Test

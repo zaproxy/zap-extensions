@@ -5,7 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
 ### Added
-- The Traditional JSON Report with requests and responses now includes the number of Sites tree nodes actively scanned (Issue 7022).
+- The Traditional JSON and XML Reports with requests and responses now include the number of Sites tree nodes actively scanned (Issue 7022).
 
 ### Changed
 - Update dependency.
