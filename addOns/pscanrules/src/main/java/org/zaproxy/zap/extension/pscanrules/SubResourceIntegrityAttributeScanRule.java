@@ -69,21 +69,17 @@ public class SubResourceIntegrityAttributeScanRule extends PluginPassiveScanner
         // source,
         // track, and video elements.
 
-        SCRIPT(HTMLElementName.SCRIPT, "src", Map.of()),
-        LINK(
-                HTMLElementName.LINK,
-                "href",
-                Map.of("rel", Set.of("stylesheet", "preload", "modulepreload")));
+        SCRIPT(HTMLElementName.SCRIPT, "src"),
+        LINK(HTMLElementName.LINK, "href");
+
+        private static final Set<String> RELEVANT_PRELOAD_DESTINATIONS = Set.of("script", "style");
 
         private final String tag;
         private final String attribute;
-        private final Map<String, Set<String>> relevantAttributes;
 
-        SupportedElements(
-                String tag, String attribute, Map<String, Set<String>> relevantAttributes) {
+        SupportedElements(String tag, String attribute) {
             this.tag = tag;
             this.attribute = attribute;
-            this.relevantAttributes = relevantAttributes;
         }
 
         public static boolean anyMatch(Element element) {
@@ -94,18 +90,26 @@ public class SubResourceIntegrityAttributeScanRule extends PluginPassiveScanner
             if (!tag.equalsIgnoreCase(element.getName())) {
                 return false;
             }
-            if (relevantAttributes.isEmpty()) {
+            return this != LINK || isRelevantLink(element);
+        }
+
+        private static boolean isRelevantLink(Element element) {
+            String rel = element.getAttributeValue("rel");
+            if (rel == null) {
                 return true;
             }
-            for (var entry : relevantAttributes.entrySet()) {
-                String attributeValue = element.getAttributeValue(entry.getKey());
-                if (attributeValue == null
-                        || Arrays.stream(attributeValue.toLowerCase(Locale.ROOT).split(" "))
-                                .anyMatch(entry.getValue()::contains)) {
-                    return true;
-                }
+            List<String> relTokens =
+                    Arrays.asList(rel.trim().toLowerCase(Locale.ROOT).split("\\s+"));
+            if (relTokens.contains("stylesheet") || relTokens.contains("modulepreload")) {
+                return true;
             }
-            return false;
+            if (!relTokens.contains("preload")) {
+                return false;
+            }
+            // Other destinations (e.g. font, image) do not make use of the integrity attribute.
+            String as = element.getAttributeValue("as");
+            return as == null
+                    || RELEVANT_PRELOAD_DESTINATIONS.contains(as.trim().toLowerCase(Locale.ROOT));
         }
 
         public static Optional<String> getHost(Element element, String origin) {
