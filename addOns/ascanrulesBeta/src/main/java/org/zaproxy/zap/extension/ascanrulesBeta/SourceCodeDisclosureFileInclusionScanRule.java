@@ -146,7 +146,8 @@ public class SourceCodeDisclosureFileInclusionScanRule extends AbstractAppParamP
             Pattern.compile("<\\?php", Pattern.CASE_INSENSITIVE);
 
     private static final Pattern PATTERN_JAVA_DECLARATION =
-            Pattern.compile("\\b(?:class|interface|enum)\\s+[A-Za-z_][A-Za-z0-9_]*");
+            Pattern.compile(
+                    "\\b(?:class|interface|enum)\\s+[A-Za-z_][A-Za-z0-9_]*(?:<[^>{}\\n]*>)?(?:\\s+(?:extends|implements)\\s+[^{}\\n]+)?\\s*\\{");
 
     private static final Map<String, String> ALERT_TAGS;
 
@@ -505,7 +506,8 @@ public class SourceCodeDisclosureFileInclusionScanRule extends AbstractAppParamP
     private static boolean containsExtensionlessSourcePattern(String body) {
         return PATTERN_JSP.matcher(body).find()
                 || PATTERN_PHP_TAG.matcher(body).find()
-                || PATTERN_JAVA_DECLARATION.matcher(body).find();
+                || (PATTERN_JAVA_DECLARATION.matcher(body).find()
+                        && !PATTERN_HTML.matcher(body).find());
     }
 
     @Override

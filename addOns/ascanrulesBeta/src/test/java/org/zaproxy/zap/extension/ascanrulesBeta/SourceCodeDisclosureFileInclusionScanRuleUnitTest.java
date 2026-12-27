@@ -245,6 +245,30 @@ class SourceCodeDisclosureFileInclusionScanRuleUnitTest
         assertThat(httpMessagesSent, is(not(empty())));
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "<html><body><p>This class covers the basics.</p></body></html>",
+                "<html><body><p>First class travel</p></body></html>",
+                "<html><body><p>User interface settings</p></body></html>",
+                "<html><body><script>class Menu { open() {} }</script></body></html>",
+                "<p>This class covers the basics.</p>",
+                "<p>User interface settings</p>"
+            })
+    void shouldNotAlertWhenNoExtensionAndHtmlContainsProseOrScriptClass(String html)
+            throws IOException {
+        // Given: prose containing class/interface and inline JS classes in HTML are not Java source
+        String path = "/shouldNotAlertWhenNoExtensionAndHtmlContainsProseOrScriptClass";
+        nano.addHandler(new FiHandler(path, Response.Status.OK, "different", html));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, is(empty()));
+        assertThat(httpMessagesSent, is(not(empty())));
+    }
+
     @Test
     void shouldAlertWhenNoExtensionButBodyMatchesPhpSource() throws IOException {
         // Given: still alert when extensionless response looks like PHP source
