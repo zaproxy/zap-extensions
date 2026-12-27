@@ -440,9 +440,10 @@ class ExtensionReportsXmlUnitTest extends TestUtils {
     }
 
     private static Element readXmlRoot(File reportFile) throws Exception {
-        DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-        dbf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-        return dbf.newDocumentBuilder().parse(reportFile).getDocumentElement();
+        return XmlUtils.newXxeDisabledDocumentBuilderFactory()
+                .newDocumentBuilder()
+                .parse(reportFile)
+                .getDocumentElement();
     }
 
     @Test
