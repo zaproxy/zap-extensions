@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 ### Fixed
 - Insecure JSF ViewState scan rule now also checks the ViewState of Jakarta Faces applications (Issue 9644).
+- In Page Banner Information Leak scan rule now detects Tomcat and Jetty versions with a two digit major version and Jetty error pages, and includes the full Tomcat version in the evidence (Issue 9645).
 
 ## [81] - 2026-12-30
 ### Changed
