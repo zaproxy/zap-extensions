@@ -241,6 +241,43 @@ class MixedContentScanRuleUnitTest extends PassiveScannerTest<MixedContentScanRu
                         "tag=script src=http://example.com/script.js\ntag=img src=http://example.com/image.png\n"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"stylesheet", "StyleSheet", "alternate stylesheet"})
+    void shouldRaiseAlertIfHttpsResourceContainsMixedContentInStylesheetLink(String rel) {
+        // Given
+        HttpMessage msg =
+                createHtmlResponse(
+                        "https://example.com/",
+                        "<link rel=\"" + rel + "\" href=\"http://example.com/style.css\">");
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised.size(), is(1));
+        assertThat(alertsRaised.get(0).getEvidence(), is("http://example.com/style.css"));
+        assertThat(
+                alertsRaised.get(0).getOtherInfo(),
+                is("tag=link href=http://example.com/style.css\n"));
+        assertThat(alertsRaised.get(0).getRisk(), is(Alert.RISK_LOW));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "<link rel=\"canonical\" href=\"http://example.com/\">",
+                "<link rel=\"alternate\" href=\"http://example.com/feed\">",
+                "<link href=\"http://example.com/\">",
+                "<link rel=\"stylesheet\" href=\"https://example.com/style.css\">",
+                "<a href=\"http://example.com/\">link</a>"
+            })
+    void shouldNotRaiseAlertIfHttpsResourceContainsHrefThatIsNotMixedContent(String body) {
+        // Given
+        HttpMessage msg = createHtmlResponse("https://example.com/", body);
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised.size(), is(0));
+    }
+
     private static HttpMessage createHtmlResponse(String uri, String respBody) {
         return createResponse(uri, "text/html", respBody);
     }
