@@ -32,6 +32,8 @@ import java.util.Map;
 import java.util.zip.GZIPOutputStream;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.parosproxy.paros.core.scanner.Alert;
 import org.parosproxy.paros.network.HttpMalformedHeaderException;
 import org.parosproxy.paros.network.HttpMessage;
@@ -161,8 +163,9 @@ class InsecureJsfViewStatePassiveScanRuleUnitTest
         assertThat(alertsRaised.size(), equalTo(0));
     }
 
-    @Test
-    void shouldRaiseAlertIfViewStateContainsJavaWord() throws IOException {
+    @ParameterizedTest
+    @ValueSource(strings = {"javax.faces.viewstate", "jakarta.faces.ViewState"})
+    void shouldRaiseAlertIfViewStateContainsJavaWord(String id) throws IOException {
         // Given
         HttpMessage msg = new HttpMessage();
         msg.setRequestHeader("GET http://www.example.com/test/ HTTP/1.1");
@@ -170,7 +173,9 @@ class InsecureJsfViewStatePassiveScanRuleUnitTest
         msg.setResponseBody(
                 "<html><head></head>"
                         + "<body>"
-                        + "<input type='hidden' id='javax.faces.viewstate' value='"
+                        + "<input type='hidden' id='"
+                        + id
+                        + "' value='"
                         + encoded
                         + "'/>"
                         + "</body>"
@@ -214,8 +219,9 @@ class InsecureJsfViewStatePassiveScanRuleUnitTest
         assertThat(alertsRaised.get(0).getWascId(), equalTo(14));
     }
 
-    @Test
-    void shouldRaiseAlertIfInsecureValueViewStateIdWithFormId() throws IOException {
+    @ParameterizedTest
+    @ValueSource(strings = {"j_id1:javax.faces.ViewState:0", "j_id1:jakarta.faces.ViewState:0"})
+    void shouldRaiseAlertIfInsecureValueViewStateIdWithFormId(String id) throws IOException {
         // Given
         HttpMessage msg = new HttpMessage();
         msg.setRequestHeader("GET http://www.example.com/test/ HTTP/1.1");
@@ -224,7 +230,9 @@ class InsecureJsfViewStatePassiveScanRuleUnitTest
         msg.setResponseBody(
                 "<html><head></head>"
                         + "<body>"
-                        + "<input type='hidden' id='j_id1:javax.faces.ViewState:0' value='"
+                        + "<input type='hidden' id='"
+                        + id
+                        + "' value='"
                         + encoded
                         + "'/>"
                         + "</body>"
