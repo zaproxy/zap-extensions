@@ -147,7 +147,7 @@ public class SourceCodeDisclosureFileInclusionScanRule extends AbstractAppParamP
 
     private static final Pattern PATTERN_JAVA_DECLARATION =
             Pattern.compile(
-                    "\\b(?:class|interface|enum)\\s+[A-Za-z_][A-Za-z0-9_]*(?:<[^>{}\\n]*>)?(?:\\s+(?:extends|implements)\\s+[^{}\\n]+)?\\s*\\{");
+                    "\\b(?:class|interface|enum)\\s+[A-Za-z_][A-Za-z0-9_]*(?:<[^>{}\\n]*>)?(?:\\s+(?:extends|implements)\\s[^{}]{1,200}|\\s*)\\{");
 
     private static final Map<String, String> ALERT_TAGS;
 

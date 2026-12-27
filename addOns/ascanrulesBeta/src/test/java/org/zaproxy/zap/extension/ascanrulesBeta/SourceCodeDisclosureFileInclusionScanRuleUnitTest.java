@@ -301,6 +301,47 @@ class SourceCodeDisclosureFileInclusionScanRuleUnitTest
     }
 
     @Test
+    void shouldAlertWhenNoExtensionAndJavaImplementsClauseIsOnNextLine() throws IOException {
+        // Given
+        String path = "/shouldAlertWhenNoExtensionAndJavaImplementsClauseIsOnNextLine";
+        nano.addHandler(
+                new FiHandler(
+                        path,
+                        Response.Status.OK,
+                        "different",
+                        "class Echo\n        implements Runnable {\n    public void run() {}\n}"));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+    }
+
+    @Test
+    void shouldFinishQuicklyWhenNoExtensionAndBodyHasLongRunOfSpacesAfterExtends()
+            throws IOException {
+        // Given: "class a extends" followed by many spaces and no brace made the Java
+        // declaration pattern backtrack heavily
+        String path = "/shouldFinishQuicklyWhenNoExtensionAndBodyHasLongRunOfSpacesAfterExtends";
+        nano.addHandler(
+                new FiHandler(
+                        path,
+                        Response.Status.OK,
+                        "different",
+                        "class a extends " + " ".repeat(2000) + "x"));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        long start = System.nanoTime();
+        rule.scan();
+        long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+        // Then
+        assertThat(alertsRaised, is(empty()));
+        assertThat("scan took " + elapsedMs + " ms", elapsedMs < 5000, is(true));
+    }
+
+    @Test
     void shouldAlertWhenNoExtensionButJspSourceIsWrappedInHtml() throws IOException {
         // Given: a JSP scriptlet still alerts when the same body also looks like HTML
         String path = "/shouldAlertWhenNoExtensionButJspSourceIsWrappedInHtml";
