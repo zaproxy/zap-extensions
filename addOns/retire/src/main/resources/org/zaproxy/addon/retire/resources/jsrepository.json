@@ -6491,6 +6491,48 @@
           "https://github.com/cure53/DOMPurify/commit/a77a3e78b59f72fa4d1c83f22e121ad9cc7d3575",
           "https://github.com/cure53/DOMPurify/releases/tag/3.4.17"
         ]
+      },
+      {
+        "atOrAbove": "0",
+        "below": "3.4.18",
+        "severity": "medium",
+        "cwe": [
+          "CWE-1336",
+          "CWE-79"
+        ],
+        "identifiers": {
+          "summary": "DOMPurify: SAFE_FOR_TEMPLATES bypass: template expressions reassemble when sanitized output is reparsed (nested <form> and orphaned end tags)",
+          "githubID": "GHSA-qm7q-q8h9-jg8q",
+          "CVE": [
+            "CVE-2026-140391"
+          ]
+        },
+        "info": [
+          "https://github.com/cure53/DOMPurify/security/advisories/GHSA-qm7q-q8h9-jg8q",
+          "https://www.vulncheck.com/advisories/dompurify-before-3.4.18-safe-for-templates-bypass-leading-to-xss"
+        ]
+      },
+      {
+        "atOrAbove": "0",
+        "below": "3.5.0",
+        "severity": "high",
+        "cwe": [
+          "CWE-1336",
+          "CWE-79"
+        ],
+        "identifiers": {
+          "summary": "DOMPurify SAFE_FOR_TEMPLATES bypass: nested <form> makes a template expression reassemble when sanitized output is reparsed",
+          "githubID": "GHSA-hrxw-jjj6-2g2j",
+          "CVE": [
+            "CVE-2026-144292"
+          ]
+        },
+        "info": [
+          "https://github.com/cure53/DOMPurify/security/advisories/GHSA-hrxw-jjj6-2g2j",
+          "https://github.com/cure53/DOMPurify/pull/1744",
+          "https://github.com/cure53/DOMPurify/commit/d05b24333a25f6f2e949493749523563f15230e2",
+          "https://github.com/cure53/DOMPurify/releases/tag/3.5.0"
+        ]
       }
     ],
     "extractors": {
@@ -7370,6 +7412,50 @@
         "info": [
           "https://github.com/advisories/GHSA-9v3m-8fp8-mj99",
           "https://github.com/twbs/bootstrap/issues/28236"
+        ]
+      },
+      {
+        "atOrAbove": "6.0.0-alpha.1",
+        "below": "6.0.0-alpha.2",
+        "severity": "medium",
+        "cwe": [
+          "CWE-79",
+          "CWE-83"
+        ],
+        "identifiers": {
+          "summary": "Bootstrap: Datepicker data API turns a sanitizer-preserved `data-bs-vcp-options` attribute into executable calendar HTML",
+          "githubID": "GHSA-hhp5-vh47-5858",
+          "CVE": [
+            "CVE-2026-141416"
+          ]
+        },
+        "info": [
+          "https://github.com/twbs/bootstrap/security/advisories/GHSA-hhp5-vh47-5858",
+          "https://github.com/twbs/bootstrap/commit/0710e4096c854c3be6a4a7a2bba404f93d449993",
+          "https://gist.github.com/superboy-zjc/addeea5eb1e971c01274f72185ba9b1c",
+          "https://github.com/twbs/bootstrap/releases/tag/v6.0.0-alpha.2"
+        ]
+      },
+      {
+        "atOrAbove": "6.0.0-alpha.1",
+        "below": "6.0.0-alpha.2",
+        "severity": "medium",
+        "cwe": [
+          "CWE-79",
+          "CWE-83"
+        ],
+        "identifiers": {
+          "summary": "Bootstrap: The Toggler plugin turns sanitizer-approved `data-*` attributes into an executable inline event handler",
+          "githubID": "GHSA-pj28-6c95-2682",
+          "CVE": [
+            "CVE-2026-141468"
+          ]
+        },
+        "info": [
+          "https://github.com/twbs/bootstrap/security/advisories/GHSA-pj28-6c95-2682",
+          "https://github.com/twbs/bootstrap/commit/9598cdc049926a161de7401d4ac05e091e6ed80d",
+          "https://gist.github.com/superboy-zjc/a5fee7d574d970728defaa7aa21aa19b",
+          "https://github.com/twbs/bootstrap/releases/tag/v6.0.0-alpha.2"
         ]
       }
     ],
@@ -17290,6 +17376,54 @@
         ]
       },
       {
+        "atOrAbove": "0",
+        "below": "7.6.6",
+        "severity": "low",
+        "cwe": [
+          "CWE-130"
+        ],
+        "identifiers": {
+          "summary": "protobufjs: Malformed protobuf input can be decoded across field and message boundaries",
+          "githubID": "GHSA-85hq-9rm8-3w8q",
+          "CVE": [
+            "CVE-2026-137193"
+          ]
+        },
+        "info": [
+          "https://github.com/protobufjs/protobuf.js/security/advisories/GHSA-85hq-9rm8-3w8q",
+          "https://github.com/protobufjs/protobuf.js/pull/2420",
+          "https://github.com/protobufjs/protobuf.js/pull/2422",
+          "https://github.com/protobufjs/protobuf.js/commit/1650d74c287641a271028efecfa1248ceb4cb452",
+          "https://github.com/protobufjs/protobuf.js/commit/d3db676fd732cf8db976174576280f26614fbc79",
+          "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v7.6.6",
+          "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v8.8.0"
+        ]
+      },
+      {
+        "atOrAbove": "0",
+        "below": "7.6.6",
+        "severity": "medium",
+        "cwe": [
+          "CWE-674"
+        ],
+        "identifiers": {
+          "summary": "protobufjs: Unbounded recursion in Any.fromObject conversion",
+          "githubID": "GHSA-vr58-973w-rrxh",
+          "CVE": [
+            "CVE-2026-137194"
+          ]
+        },
+        "info": [
+          "https://github.com/protobufjs/protobuf.js/security/advisories/GHSA-vr58-973w-rrxh",
+          "https://github.com/protobufjs/protobuf.js/pull/2419",
+          "https://github.com/protobufjs/protobuf.js/pull/2422",
+          "https://github.com/protobufjs/protobuf.js/commit/3dd064e3e7ed0fad6e134947d0cd0287ac58ddbd",
+          "https://github.com/protobufjs/protobuf.js/commit/d3db676fd732cf8db976174576280f26614fbc79",
+          "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v7.6.6",
+          "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v8.8.0"
+        ]
+      },
+      {
         "atOrAbove": "8.0.0",
         "below": "8.0.1",
         "severity": "critical",
@@ -17568,6 +17702,75 @@
           "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v7.6.5",
           "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v8.6.6"
         ]
+      },
+      {
+        "atOrAbove": "8.0.0",
+        "below": "8.8.0",
+        "severity": "low",
+        "cwe": [
+          "CWE-130"
+        ],
+        "identifiers": {
+          "summary": "protobufjs: Malformed protobuf input can be decoded across field and message boundaries",
+          "githubID": "GHSA-85hq-9rm8-3w8q",
+          "CVE": [
+            "CVE-2026-137193"
+          ]
+        },
+        "info": [
+          "https://github.com/protobufjs/protobuf.js/security/advisories/GHSA-85hq-9rm8-3w8q",
+          "https://github.com/protobufjs/protobuf.js/pull/2420",
+          "https://github.com/protobufjs/protobuf.js/pull/2422",
+          "https://github.com/protobufjs/protobuf.js/commit/1650d74c287641a271028efecfa1248ceb4cb452",
+          "https://github.com/protobufjs/protobuf.js/commit/d3db676fd732cf8db976174576280f26614fbc79",
+          "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v7.6.6",
+          "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v8.8.0"
+        ]
+      },
+      {
+        "atOrAbove": "8.0.0",
+        "below": "8.8.0",
+        "severity": "medium",
+        "cwe": [
+          "CWE-674"
+        ],
+        "identifiers": {
+          "summary": "protobufjs: Unbounded recursion in Any.fromObject conversion",
+          "githubID": "GHSA-vr58-973w-rrxh",
+          "CVE": [
+            "CVE-2026-137194"
+          ]
+        },
+        "info": [
+          "https://github.com/protobufjs/protobuf.js/security/advisories/GHSA-vr58-973w-rrxh",
+          "https://github.com/protobufjs/protobuf.js/pull/2419",
+          "https://github.com/protobufjs/protobuf.js/pull/2422",
+          "https://github.com/protobufjs/protobuf.js/commit/3dd064e3e7ed0fad6e134947d0cd0287ac58ddbd",
+          "https://github.com/protobufjs/protobuf.js/commit/d3db676fd732cf8db976174576280f26614fbc79",
+          "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v7.6.6",
+          "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v8.8.0"
+        ]
+      },
+      {
+        "atOrAbove": "8.2.0",
+        "below": "8.8.0",
+        "severity": "medium",
+        "cwe": [
+          "CWE-400"
+        ],
+        "identifiers": {
+          "summary": "protobufjs: Denial of service from oversized integer literals in ProtoJSON and Text Format",
+          "githubID": "GHSA-v773-3wx6-qc35",
+          "CVE": [
+            "CVE-2026-137192"
+          ]
+        },
+        "info": [
+          "https://github.com/protobufjs/protobuf.js/security/advisories/GHSA-v773-3wx6-qc35",
+          "https://github.com/protobufjs/protobuf.js/pull/2418",
+          "https://github.com/protobufjs/protobuf.js/commit/9f0bc7424c6ba0d636130c95aeb94d3661f13991",
+          "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v8.8.0"
+        ]
       }
     ],
     "extractors": {
@@ -17590,6 +17793,131 @@
       ],
       "uri": [
         "/es-toolkit@(§§version§§)/"
+      ]
+    }
+  },
+  "gsap": {
+    "vulnerabilities": [
+      {
+        "below": "3.6.0",
+        "severity": "high",
+        "cwe": [
+          "CWE-400"
+        ],
+        "identifiers": {
+          "summary": "Prototype pollution in gsap",
+          "githubID": "GHSA-6g8v-hpgw-h2v7",
+          "CVE": [
+            "CVE-2020-28478"
+          ]
+        },
+        "info": [
+          "https://github.com/advisories/GHSA-6g8v-hpgw-h2v7",
+          "https://nvd.nist.gov/vuln/detail/CVE-2020-28478",
+          "https://github.com/greensock/GSAP/releases/tag/3.6.0"
+        ]
+      }
+    ],
+    "extractors": {
+      "filename": [
+        "gsap-(§§version§§)(?:\\.min)?\\.js"
+      ],
+      "filecontent": [
+        "\\* GSAP (§§version§§)",
+        "Tween\\.version = Timeline\\.version = gsap\\.version = \"(§§version§§)\"",
+        "\\(\"snap\",[\\w$]{1,4}\\)\\)(?:\\|\\|[\\w$]{1,4})?[;,][\\w$]{1,4}\\.version=[\\w$]{1,4}\\.version=[\\w$]{1,4}\\.version=\"(§§version§§)\"",
+        "_notifyPluginsOfEnabled=[\\w$]{1,3}\\._lazy=!1,[\\w$]{1,3}\\.version=\"(§§version§§)\""
+      ],
+      "uri": [
+        "/gsap/(§§version§§)/(?:gsap|TweenMax|TweenLite)(?:\\.min)?\\.js",
+        "/gsap@(§§version§§)/"
+      ]
+    }
+  },
+  "preact": {
+    "vulnerabilities": [
+      {
+        "atOrAbove": "10.0.0-alpha.0",
+        "below": "10.0.0-beta.1",
+        "severity": "medium",
+        "cwe": [
+          "CWE-74"
+        ],
+        "identifiers": {
+          "summary": "HTML Injection in preact",
+          "githubID": "GHSA-cg48-9hh2-x6mx"
+        },
+        "info": [
+          "https://github.com/advisories/GHSA-cg48-9hh2-x6mx",
+          "https://github.com/preactjs/preact/pull/1528",
+          "https://github.com/preactjs/preact/releases/tag/10.0.0-beta.1"
+        ]
+      },
+      {
+        "atOrAbove": "10.26.5",
+        "below": "10.26.10",
+        "severity": "high",
+        "cwe": [
+          "CWE-843"
+        ],
+        "identifiers": {
+          "summary": "Preact has JSON VNode Injection issue",
+          "githubID": "GHSA-36hm-qxxp-pg3m",
+          "CVE": [
+            "CVE-2026-22028"
+          ]
+        },
+        "info": [
+          "https://github.com/preactjs/preact/security/advisories/GHSA-36hm-qxxp-pg3m",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-22028"
+        ]
+      },
+      {
+        "atOrAbove": "10.27.0",
+        "below": "10.27.3",
+        "severity": "high",
+        "cwe": [
+          "CWE-843"
+        ],
+        "identifiers": {
+          "summary": "Preact has JSON VNode Injection issue",
+          "githubID": "GHSA-36hm-qxxp-pg3m",
+          "CVE": [
+            "CVE-2026-22028"
+          ]
+        },
+        "info": [
+          "https://github.com/preactjs/preact/security/advisories/GHSA-36hm-qxxp-pg3m",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-22028"
+        ]
+      },
+      {
+        "atOrAbove": "10.28.0",
+        "below": "10.28.2",
+        "severity": "high",
+        "cwe": [
+          "CWE-843"
+        ],
+        "identifiers": {
+          "summary": "Preact has JSON VNode Injection issue",
+          "githubID": "GHSA-36hm-qxxp-pg3m",
+          "CVE": [
+            "CVE-2026-22028"
+          ]
+        },
+        "info": [
+          "https://github.com/preactjs/preact/security/advisories/GHSA-36hm-qxxp-pg3m",
+          "https://nvd.nist.gov/vuln/detail/CVE-2026-22028"
+        ]
+      }
+    ],
+    "extractors": {
+      "filename": [
+        "preact-(§§version§§)(?:\\.min|\\.module|\\.umd)?\\.m?js"
+      ],
+      "uri": [
+        "/preact/(§§version§§)/preact(?:\\.min|\\.module|\\.umd)?\\.m?js",
+        "/preact@(§§version§§)/"
       ]
     }
   },

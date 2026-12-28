@@ -110,6 +110,23 @@ class AuthReportDirUnitTest {
     }
 
     @Test
+    void shouldRespondFromSlowPageAfterDelay() throws Exception {
+        // Given
+        HttpMessage allowed = createMessage(HttpRequestHeader.GET, "slow?delay=50");
+        allowed.getRequestHeader()
+                .setHeader(HttpHeader.AUTHORIZATION, "Bearer " + AuthReportDir.STATIC_TOKEN);
+        HttpMessage denied = createMessage(HttpRequestHeader.GET, "slow?delay=0");
+        long start = System.currentTimeMillis();
+        // When
+        handle("slow", allowed);
+        handle("slow", denied);
+        // Then
+        assertThat(System.currentTimeMillis() - start >= 50, is(true));
+        assertOk(allowed);
+        assertUnauthorized(denied);
+    }
+
+    @Test
     void shouldNotHaveUserForNullToken() {
         assertThat(dir.getUser(null), is(nullValue()));
     }

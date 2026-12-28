@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Allow to set the user in the Automation Framework import job, the requests are sent authenticated with the user.
 
 ### Changed
+- Correct the capitalization of the PCAP/PCAPNG import menu item (Issue 2000).
 - Depends on newer version of the Automation Framework add-on.
 - Maintenance changes.
 

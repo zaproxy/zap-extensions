@@ -44,6 +44,7 @@ import org.apache.commons.httpclient.URIException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.parosproxy.paros.network.HttpHeader;
+import org.parosproxy.paros.network.HttpMalformedHeaderException;
 import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpRequestHeader;
 import org.parosproxy.paros.network.HttpResponseHeader;
@@ -385,6 +386,7 @@ public abstract class BaseHttpSender<T1 extends BaseHttpSenderContext, T2, T3>
             sendAuthenticated(ctx, requestCtx, requestConfig, message, responseBodyConsumer);
 
         } catch (IOException e) {
+            updateEmptyRequestHeader(message);
             if (requestConfig.isNotifyListeners()) {
                 notifyFailureListeners(ctx, message, e);
             }
@@ -399,6 +401,25 @@ public abstract class BaseHttpSender<T1 extends BaseHttpSenderContext, T2, T3>
             if (notifyResponse && requestConfig.isNotifyListeners()) {
                 notifyResponseListeners(ctx, message);
             }
+        }
+    }
+
+    /**
+     * Sets the request header from its own string if it reports being empty, which happens if it
+     * was created with the setters (e.g. method and URI). The request header is normally set again
+     * once sent, from the request actually sent, but not if the send failed, which would leave the
+     * header empty for the failure listeners and the callers, for example when persisting it. TODO
+     * revert once this has been fixed in the core.
+     */
+    private static void updateEmptyRequestHeader(HttpMessage message) {
+        HttpRequestHeader header = message.getRequestHeader();
+        if (!header.isEmpty() || header.getMethod() == null || header.getURI() == null) {
+            return;
+        }
+        try {
+            header.setMessage(header.toString(), header.isSecure());
+        } catch (HttpMalformedHeaderException e) {
+            LOGGER.warn("Failed to update the request header of a failed message:", e);
         }
     }
 

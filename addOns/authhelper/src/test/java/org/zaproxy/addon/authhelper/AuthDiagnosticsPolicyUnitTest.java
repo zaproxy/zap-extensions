@@ -21,6 +21,8 @@ package org.zaproxy.addon.authhelper;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.BDDMockito.given;
@@ -99,6 +101,26 @@ class AuthDiagnosticsPolicyUnitTest extends TestUtils {
         AuthDiagnosticsPolicy.getInstance().clearAll();
         // Then
         assertThat(configured, is(AuthDiagnosticsPolicy.isSupported()));
+    }
+
+    @Test
+    void shouldNotConfigureSessionStatus() {
+        // Given / When
+        IllegalArgumentException e =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> policy.configure(CONTEXT_NAME, Mode.SESSION_STATUS, 1));
+
+        // Then
+        assertThat(e.getMessage(), containsString("SESSION_STATUS"));
+        assertThat(policy.isActive(CONTEXT_NAME), is(false));
+    }
+
+    @Test
+    void shouldOnlyHaveRetentionModesForThePolicy() {
+        assertThat(Mode.AUTH_ON_FAILURE.isRetention(), is(true));
+        assertThat(Mode.AUTH_FAILURE_ROLLING.isRetention(), is(true));
+        assertThat(Mode.SESSION_STATUS.isRetention(), is(false));
     }
 
     @Test

@@ -58,6 +58,7 @@ public class ExtensionAuthhelperAutomation extends ExtensionAdaptor {
                 .getExtension(ExtensionAutomation.class)
                 .registerAutomationJob(diagnosticsJob);
         AuthenticationDiagnostics.setFlushHook(this::flushRunningPlans);
+        AuthenticationDiagnostics.setSessionStatusHook(DiagnosticsJob::getSessionStatusStart);
         AuthenticationDiagnostics.setRetention(AuthDiagnosticsPolicy.getInstance());
     }
 
@@ -69,6 +70,7 @@ public class ExtensionAuthhelperAutomation extends ExtensionAdaptor {
     @Override
     public void unload() {
         AuthenticationDiagnostics.setFlushHook(null);
+        AuthenticationDiagnostics.setSessionStatusHook(null);
         AuthenticationDiagnostics.setRetention(null);
         AuthDiagnosticsPolicy.getInstance().clearAll();
         Control.getSingleton()

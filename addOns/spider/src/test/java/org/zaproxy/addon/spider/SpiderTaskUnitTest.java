@@ -37,6 +37,7 @@ import static org.mockito.Mockito.withSettings;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.ResourceBundle;
 import org.apache.commons.httpclient.URI;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,15 +46,18 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.quality.Strictness;
+import org.parosproxy.paros.control.Control;
 import org.parosproxy.paros.db.RecordHistory;
 import org.parosproxy.paros.db.TableAlert;
 import org.parosproxy.paros.db.TableHistory;
+import org.parosproxy.paros.extension.ExtensionLoader;
 import org.parosproxy.paros.model.HistoryReference;
 import org.parosproxy.paros.model.Model;
 import org.parosproxy.paros.model.Session;
 import org.parosproxy.paros.network.HttpHeader;
 import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpRequestHeader;
+import org.parosproxy.paros.network.HttpSender;
 import org.zaproxy.addon.commonlib.ValueProvider;
 import org.zaproxy.addon.spider.parser.ParseContext;
 import org.zaproxy.addon.spider.parser.SpiderParser;
@@ -64,6 +68,7 @@ import org.zaproxy.zap.testutils.TestUtils;
 class SpiderTaskUnitTest extends TestUtils {
 
     private TableHistory tableHistory;
+    private RecordHistory recordHistory;
     private long sessionId;
     private Session session;
 
@@ -77,7 +82,8 @@ class SpiderTaskUnitTest extends TestUtils {
     @BeforeEach
     void setUp() throws Exception {
         tableHistory = mock(TableHistory.class, withSettings().strictness(Strictness.LENIENT));
-        given(tableHistory.write(anyLong(), anyInt(), any())).willReturn(mock(RecordHistory.class));
+        recordHistory = mock(RecordHistory.class);
+        given(tableHistory.write(anyLong(), anyInt(), any())).willReturn(recordHistory);
         HistoryReference.setTableHistory(tableHistory);
         HistoryReference.setTableAlert(mock(TableAlert.class));
 
@@ -232,6 +238,35 @@ class SpiderTaskUnitTest extends TestUtils {
         // Then
         HttpMessage msg = messageWrittenToSession();
         assertNull(msg.getRequestHeader().getHeader(HttpHeader.CONTENT_LENGTH));
+    }
+
+    @Test
+    void shouldSendRequestWithUserAgentAsIs() throws Exception {
+        // Given
+        String userAgent = "Custom-User-Agent";
+        URI uri = new URI("http://example.org/foo", true);
+        SpiderResourceFound resourceFound =
+                SpiderResourceFound.builder().setUri(uri.toString()).build();
+        HttpMessage stored = new HttpMessage(uri);
+        stored.getRequestHeader().setHeader(HttpHeader.USER_AGENT, userAgent);
+        given(recordHistory.getHttpMessage()).willReturn(stored);
+        given(tableHistory.read(anyInt())).willReturn(recordHistory);
+        HttpSender httpSender = mock(HttpSender.class);
+        given(parent.getHttpSender()).willReturn(httpSender);
+        given(parent.isStopped()).willReturn(false, true);
+        given(extensionSpider.getMessages())
+                .willReturn(
+                        ResourceBundle.getBundle("org.zaproxy.addon.spider.resources.Messages"));
+        Control.initSingletonForTesting(parent.getModel(), mock(ExtensionLoader.class));
+        SpiderTask task = new SpiderTask(parent, resourceFound, uri);
+        // When
+        task.run();
+        // Then
+        ArgumentCaptor<HttpMessage> sent = ArgumentCaptor.forClass(HttpMessage.class);
+        verify(httpSender).sendAndReceive(sent.capture());
+        assertThat(
+                sent.getValue().getRequestHeader().getHeader(HttpHeader.USER_AGENT),
+                is(equalTo(userAgent)));
     }
 
     private HttpMessage messageWrittenToSession() throws Exception {

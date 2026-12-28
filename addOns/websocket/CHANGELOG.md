@@ -5,8 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
 ### Changed
+- Maintenance changes.
 - Added OWASP Top Ten, WSTG and policy alert tags to the passive scan scripts, and include them in the alerts raised.
-
 
 ## [38] - 2026-08-07
 ### Changed

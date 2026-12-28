@@ -1,6 +1,6 @@
 ## JavaScript Lexer
 
-The JavaScript lexer used in this add-on is generated using ANTLR with their [JavaScript grammar](https://github.com/antlr/grammars-v4/tree/ff2f66fa8663e52a41b8ff2ad7d6237e4b3293d4/javascript/javascript).
+The JavaScript lexer used in this add-on is generated using ANTLR with their [JavaScript grammar](https://github.com/antlr/grammars-v4/tree/ba8d2be62001a6e10a65c95c4fe9f47a1d47002b/javascript/javascript).
 
 The following files were copied from the referenced repository:
  - [`JavaScriptLexerBase.java`](src/main/java/org/zaproxy/zap/extension/pscanrules/antlr/JavaScriptLexerBase.java);

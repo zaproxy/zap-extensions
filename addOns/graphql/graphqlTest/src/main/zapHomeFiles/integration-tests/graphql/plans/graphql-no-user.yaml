@@ -1,6 +1,7 @@
 ---
-# Imports the GraphQL schema of the simple auth test app without a user, then checks that none of the
-# requests to the endpoint(s) were authorised.
+# Imports the GraphQL schema of the simple auth test app (3 requests) without a user, then checks that none of the
+# requests to the endpoint were authorised.
+# The messages are limited to the 3 queries, otherwise the engine fingerprinting and the introspection are also sent.
 env:
   contexts:
   - name: "graphql-simple-auth"
@@ -43,6 +44,7 @@ jobs:
   parameters:
     endpoint: "http://localhost:9091/graphql/simple-auth/graphql"
     schemaUrl: "http://localhost:9091/graphql/simple-auth/schema.graphql"
+    maxMessages: 3
 - type: "requestor"
   name: "access counts"
   requests:
@@ -57,5 +59,5 @@ jobs:
     requestHeaderRegex: ""
     requestBodyRegex: ""
     responseHeaderRegex: "200 OK"
-    responseBodyRegex: '\Q{"authorised":0,"unauthorised":\E[1-9]\d*\Q}\E'
+    responseBodyRegex: '\Q{"authorised":0,"unauthorised":3}\E'
     onFail: "error"

@@ -275,12 +275,6 @@ public class SpiderTask implements Runnable {
         msg.getRequestHeader().setHeader(HttpHeader.IF_MODIFIED_SINCE, null);
         msg.getRequestHeader().setHeader(HttpHeader.IF_NONE_MATCH, null);
 
-        // Check if there is a custom user agent
-        if (parent.getSpiderParam().getUserAgent() != null) {
-            msg.getRequestHeader()
-                    .setHeader(HttpHeader.USER_AGENT, parent.getSpiderParam().getUserAgent());
-        }
-
         // Check if there's a need to send the message from the point of view of a User
         if (parent.getScanUser() != null) {
             msg.setRequestingUser(parent.getScanUser());

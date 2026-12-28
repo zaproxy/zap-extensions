@@ -54,4 +54,19 @@ public abstract class TestAuthDirectory extends TestDirectory {
     public String getUser(String token) {
         return token == null ? null : sessions.get(token);
     }
+
+    /**
+     * Gets the user of the given token, if the token is accepted for a request.
+     *
+     * <p>By default any valid token is accepted. Subclasses can override this to reject valid
+     * tokens, for example after a number of requests.
+     *
+     * @param token the token, might be {@code null}.
+     * @param countAccess {@code true} if the request is an access to a protected resource, which
+     *     should be counted, {@code false} otherwise (e.g. a verification).
+     * @return the user, or {@code null} if the token is not valid or not accepted.
+     */
+    public String getAcceptedUser(String token, boolean countAccess) {
+        return getUser(token);
+    }
 }

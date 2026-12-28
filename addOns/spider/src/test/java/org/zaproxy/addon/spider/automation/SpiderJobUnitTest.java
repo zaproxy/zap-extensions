@@ -176,7 +176,7 @@ class SpiderJobUnitTest extends TestUtils {
                 job.getConfigParameters(new SpiderParamWrapper(), job.getParamMethodName());
 
         // Then
-        assertThat(params.size(), is(equalTo(19)));
+        assertThat(params.size(), is(equalTo(18)));
         assertThat(params.containsKey("maxDuration"), is(equalTo(true)));
         assertThat(params.containsKey("maxDepth"), is(equalTo(true)));
         assertThat(params.containsKey("maxChildren"), is(equalTo(true)));
@@ -194,7 +194,6 @@ class SpiderJobUnitTest extends TestUtils {
         assertThat(params.containsKey("processForm"), is(equalTo(true)));
         assertThat(params.containsKey("sendRefererHeader"), is(equalTo(true)));
         assertThat(params.containsKey("threadCount"), is(equalTo(true)));
-        assertThat(params.containsKey("userAgent"), is(equalTo(true)));
         assertThat(params.containsKey("logoutAvoidance"), is(equalTo(true)));
     }
 
@@ -713,8 +712,7 @@ class SpiderJobUnitTest extends TestUtils {
                         + "  postForm: true\n"
                         + "  processForm: true\n"
                         + "  sendRefererHeader: true\n"
-                        + "  threadCount: 2\n"
-                        + "  userAgent: ua2";
+                        + "  threadCount: 2";
         AutomationProgress progress = new AutomationProgress();
         Yaml yaml = new Yaml();
         Object data = yaml.load(yamlStr);
@@ -750,7 +748,6 @@ class SpiderJobUnitTest extends TestUtils {
         assertThat(job.getParameters().getProcessForm(), is(equalTo(true)));
         assertThat(job.getParameters().getSendRefererHeader(), is(equalTo(true)));
         assertThat(job.getParameters().getThreadCount(), is(equalTo(2)));
-        assertThat(job.getParameters().getUserAgent(), is(equalTo("ua2")));
     }
 
     @Test
@@ -818,6 +815,28 @@ class SpiderJobUnitTest extends TestUtils {
                 progress.getWarnings(),
                 contains("!spider.automation.error.requestWaitTime.deprecated!"));
         assertThat(job.getParameters().getRequestWaitTime(), is(equalTo(200)));
+    }
+
+    @Test
+    void shouldWarnOnDeprecatedUserAgentField() {
+        String yamlStr = "parameters:\n  context: context1\n  userAgent: ua2";
+        AutomationProgress progress = new AutomationProgress();
+        Yaml yaml = new Yaml();
+        Object data = yaml.load(yamlStr);
+
+        SpiderJob job = new SpiderJob();
+
+        job.setJobData(((LinkedHashMap<?, ?>) data));
+
+        // When
+        job.verifyParameters(progress);
+
+        // Then
+        assertThat(progress.hasErrors(), is(equalTo(false)));
+        assertThat(progress.hasWarnings(), is(equalTo(true)));
+        assertThat(
+                progress.getWarnings(), contains("!spider.automation.warn.userAgent.deprecated!"));
+        assertThat(job.getParameters().getUserAgent(), is(equalTo("ua2")));
     }
 
     @Test

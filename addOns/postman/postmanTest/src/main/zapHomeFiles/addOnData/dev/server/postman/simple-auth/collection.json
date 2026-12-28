@@ -1,15 +1,53 @@
 {
   "info": {
     "name": "Simple Auth",
-    "description": "A collection with one endpoint only accessible when authenticated.",
+    "description": "A collection with three requests to an endpoint only accessible when authenticated.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
-      "name": "test-api",
+      "name": "get test-api",
       "request": {
         "method": "GET",
         "header": [],
+        "url": {
+          "raw": "http://localhost:9091/postman/simple-auth/test-api"
+        }
+      }
+    },
+    {
+      "name": "post test-api",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"post\"}"
+        },
+        "url": {
+          "raw": "http://localhost:9091/postman/simple-auth/test-api"
+        }
+      }
+    },
+    {
+      "name": "put test-api",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"put\"}"
+        },
         "url": {
           "raw": "http://localhost:9091/postman/simple-auth/test-api"
         }

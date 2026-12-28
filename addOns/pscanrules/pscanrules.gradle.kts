@@ -111,21 +111,14 @@ val knownVulnerabilitiesTechnologies =
         ),
     )
 
-val updateKnownVulnerabilities by tasks.registering {
-    group = "ZAP Misc"
-    description = "Regenerates the known vulnerabilities files of all the technologies from their sources."
-}
-
 knownVulnerabilitiesTechnologies.forEach { tech ->
-    val updateTask =
-        tasks.register<JavaExec>("update${tech.name}KnownVulnerabilities") {
-            group = "ZAP Misc"
-            description = "Regenerates the ${tech.name} known vulnerabilities file from ${tech.source}."
-            classpath = mainSourceSet.output + mainSourceSet.compileClasspath
-            mainClass.set(knownVulnerabilitiesUpdater)
-            args("update", tech.id, tech.json.path)
-        }
-    updateKnownVulnerabilities { dependsOn(updateTask) }
+    tasks.register<JavaExec>("update${tech.name}KnownVulnerabilities") {
+        group = "ZAP Misc"
+        description = "Regenerates the ${tech.name} known vulnerabilities file from ${tech.source}."
+        classpath = mainSourceSet.output + mainSourceSet.compileClasspath
+        mainClass.set(knownVulnerabilitiesUpdater)
+        args("update", tech.id, tech.json.path)
+    }
 }
 
 // The help pages, including the translated ones, contain just the surrounding text and tags which are

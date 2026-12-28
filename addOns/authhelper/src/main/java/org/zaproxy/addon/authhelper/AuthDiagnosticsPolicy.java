@@ -84,8 +84,13 @@ public class AuthDiagnosticsPolicy implements Retention {
      *     Mode#AUTH_FAILURE_ROLLING}.
      * @return {@code true} if the policy is active, {@code false} if the core does not support it,
      *     in which case diagnostics are persisted as usual.
+     * @throws IllegalArgumentException if the mode is not a failure retention mode, that is, {@link
+     *     Mode#SESSION_STATUS}.
      */
     public synchronized boolean configure(String context, Mode mode, int count) {
+        if (!mode.isRetention()) {
+            throw new IllegalArgumentException("Not a failure retention mode: " + mode);
+        }
         if (!register()) {
             return false;
         }
@@ -238,9 +243,28 @@ public class AuthDiagnosticsPolicy implements Retention {
         }
     }
 
+    /**
+     * The types of the {@code diagnostics} job.
+     *
+     * <p>{@link #AUTH_ON_FAILURE} and {@link #AUTH_FAILURE_ROLLING} retain only the failed
+     * authentication attempts, handled by this policy. {@link #SESSION_STATUS} records the whole
+     * plan, as when no type is set, with the authentication status of the report given by the
+     * requests made, it is not handled by this policy.
+     */
     public enum Mode {
         AUTH_ON_FAILURE,
-        AUTH_FAILURE_ROLLING;
+        AUTH_FAILURE_ROLLING,
+        SESSION_STATUS;
+
+        /**
+         * Tells whether this mode retains only the failed authentication attempts, handled by the
+         * policy.
+         *
+         * @return {@code true} if it is a failure retention mode, {@code false} otherwise.
+         */
+        public boolean isRetention() {
+            return this != SESSION_STATUS;
+        }
 
         /**
          * @return the i18n'ed display name of this mode.
@@ -252,6 +276,8 @@ public class AuthDiagnosticsPolicy implements Retention {
                                 "authhelper.automation.diagnostics.mode.authonfailure";
                         case AUTH_FAILURE_ROLLING ->
                                 "authhelper.automation.diagnostics.mode.authfailurerolling";
+                        case SESSION_STATUS ->
+                                "authhelper.automation.diagnostics.mode.sessionstatus";
                     });
         }
     }

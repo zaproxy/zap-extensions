@@ -45,6 +45,26 @@ if (reasons.indexOf("auth.failure.verif_failed") === -1) {
   );
 }
 
+// The browser makes a varying number of requests, so only check that there were successful
+// connections and no failed ones.
+function connectionItem(name) {
+  return report.summaryItems.filter(function (i) {
+    return i.key === "auth.summary." + name;
+  })[0];
+}
+var successes = connectionItem("connection_successes");
+if (!successes || !(successes.value > 0)) {
+  errors.push(
+    "Expected connection successes, got " + (successes && successes.value),
+  );
+}
+var failures = connectionItem("connection_failures");
+if (!failures || failures.value !== 0) {
+  errors.push(
+    "Expected no connection failures, got " + (failures && failures.value),
+  );
+}
+
 // The failed attempt is retained, its last step is the failed verification, with the poll request.
 // With only the failures retained that is the last step with a screenshot (the error step), the
 // step before the verification and the verification. With the diagnostics turned on in the

@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Enablers for Global Scan Policy Manager.
 - Depends on an updated version of the Common Library add-on.
 
+### Fixed
+- The environment created from a context with manual authentication did not include the authentication method, only the verification.
+
 ## [0.62.0] - 2026-11-03
 ### Added
 - Support for AI assisted authentication.

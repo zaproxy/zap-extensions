@@ -333,5 +333,9 @@
             <name>Suspicious Input Transformation</name>
             <enabled>true</enabled>
         </p100044>
+        <p230000>
+            <name>PTK Scan Rules</name>
+            <enabled>true</enabled>
+        </p230000>
     </plugins>
 </configuration>

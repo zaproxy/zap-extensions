@@ -23,8 +23,1245 @@
     "  source      - 'github-advisories' for generated entries, 'manual' for hand maintained ones."
   ],
   "schemaVersion": 1,
-  "lastUpdated": "2026-10-22",
+  "lastUpdated": "2026-12-23",
   "vulnerabilities": [
+    {
+      "cve": "CVE-2024-8928",
+      "ghsa": "GHSA-626f-5vcj-8h2p",
+      "name": "Temporary files left behind by aborted requests can fill the disk",
+      "description": "Certain abnormal request-termination paths leave PHP temporary files on disk. In the CGI, FPM and LiteSpeed SAPIs, an unauthenticated remote attacker can make request startup fail after PHP has stored uploaded files or buffered a request body. Repeating the request can exhaust disk space or available inodes.",
+      "severity": "high",
+      "cvss": 8.7,
+      "component": "engine",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.38"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.29"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.14"
+        },
+        {
+          "introduced": "8.6.0",
+          "fixed": "8.6.1"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-626f-5vcj-8h2p",
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-8928",
+        "https://www.php.net/ChangeLog-8.php#8.2.37",
+        "https://www.php.net/ChangeLog-8.php#8.3.38",
+        "https://www.php.net/ChangeLog-8.php#8.4.29",
+        "https://www.php.net/ChangeLog-8.php#8.5.14",
+        "https://www.php.net/ChangeLog-8.php#8.6.1"
+      ],
+      "published": "2026-12-17",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-128988",
+      "ghsa": "GHSA-8w5p-3fr7-83xp",
+      "name": "Shell escaping bypass with legacy charsets can lead to command injection",
+      "description": "PHP can fail to escape shell metacharacters whose byte value is part of a valid multibyte character in the current locale. Applications that pass request-controlled data to mail()'s fifth argument, or use escapeshellcmd() before executing a shell command, may allow an unauthenticated attacker to run arbitrary commands with the privileges of the PHP process.",
+      "severity": "critical",
+      "cvss": 9.2,
+      "component": "ext-standard",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.38"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.29"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.14"
+        },
+        {
+          "introduced": "8.6.0",
+          "fixed": "8.6.1"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-8w5p-3fr7-83xp",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-128988",
+        "https://www.php.net/ChangeLog-8.php#8.2.37",
+        "https://www.php.net/ChangeLog-8.php#8.3.38",
+        "https://www.php.net/ChangeLog-8.php#8.4.29",
+        "https://www.php.net/ChangeLog-8.php#8.5.14",
+        "https://www.php.net/ChangeLog-8.php#8.6.1"
+      ],
+      "published": "2026-12-17",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-150185",
+      "ghsa": "GHSA-m3cg-vcm6-v2vc",
+      "name": "Stale multibyte state in shell escaping can hang requests on ZTS builds",
+      "description": "On thread-safe (ZTS) builds, escapeshellarg() and escapeshellcmd() keep the multibyte conversion state of the worker thread between calls and between requests. An argument that ends in an incomplete multibyte character leaves that state pending. After the locale is restored at the end of the request, the next request on the same thread that calls either function can hang in mbrlen(). An unauthenticated attacker who can supply such an argument can take worker threads out of service one by one.",
+      "severity": "high",
+      "cvss": 8.7,
+      "component": "ext-standard",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.38"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.29"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.14"
+        },
+        {
+          "introduced": "8.6.0",
+          "fixed": "8.6.1"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-m3cg-vcm6-v2vc",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-150185",
+        "https://www.php.net/ChangeLog-8.php#8.2.37",
+        "https://www.php.net/ChangeLog-8.php#8.3.38",
+        "https://www.php.net/ChangeLog-8.php#8.4.29",
+        "https://www.php.net/ChangeLog-8.php#8.5.14",
+        "https://www.php.net/ChangeLog-8.php#8.6.1"
+      ],
+      "published": "2026-12-17",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-150387",
+      "ghsa": "GHSA-q8fm-p8fx-h6r6",
+      "name": "PHP-FPM sample status page XSS via status values inserted as HTML",
+      "description": "The sample real-time status page that is installed with PHP-FPM (status.html) inserts values from the JSON status response into the page as HTML. An unauthenticated attacker can place markup in a worker's scoreboard entry with an ordinary request and have it executed in the browser of an operator who later loads status data in that page. The attacker does not need access to the status endpoint or to the page.",
+      "severity": "medium",
+      "cvss": 5.3,
+      "component": "sapi-fpm",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.38"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.29"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.14"
+        },
+        {
+          "introduced": "8.6.0",
+          "fixed": "8.6.1"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-q8fm-p8fx-h6r6",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-150387",
+        "https://www.php.net/ChangeLog-8.php#8.2.37",
+        "https://www.php.net/ChangeLog-8.php#8.3.38",
+        "https://www.php.net/ChangeLog-8.php#8.4.29",
+        "https://www.php.net/ChangeLog-8.php#8.5.14",
+        "https://www.php.net/ChangeLog-8.php#8.6.1"
+      ],
+      "published": "2026-12-17",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-150630",
+      "ghsa": "GHSA-q3c8-9r63-7m6r",
+      "name": "PHP Apache module memory corruption after an included script is aborted",
+      "description": "PHP running as an Apache module can continue executing a script after a PHP script that it included through virtual() or SSI was aborted. The aborted include leaves shared variables and the VM stack in an invalid state. An attacker who can trigger this through a reachable application path may cause memory corruption, disclose process memory, or execute arbitrary code with the Apache worker's privileges.",
+      "severity": "critical",
+      "cvss": 9.2,
+      "component": "sapi-apache2handler",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.38"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.29"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.14"
+        },
+        {
+          "introduced": "8.6.0",
+          "fixed": "8.6.1"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-q3c8-9r63-7m6r",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-150630",
+        "https://www.php.net/ChangeLog-8.php#8.2.37",
+        "https://www.php.net/ChangeLog-8.php#8.3.38",
+        "https://www.php.net/ChangeLog-8.php#8.4.29",
+        "https://www.php.net/ChangeLog-8.php#8.5.14",
+        "https://www.php.net/ChangeLog-8.php#8.6.1"
+      ],
+      "published": "2026-12-17",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-150690",
+      "ghsa": "GHSA-846w-7xwm-8x7c",
+      "name": "OPcache shared cache type confusion can crash PHP workers",
+      "description": "PHP applications using OPcache can crash when requests look up cached scripts while other requests add or change entries in the shared script cache. An unauthenticated remote attacker can increase the chance of hitting the issue by sending concurrent requests that cause previously uncached scripts to be loaded, for example during deployment, worker reloads, or application cache generation.",
+      "severity": "medium",
+      "cvss": 6.3,
+      "component": "ext-opcache",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.38"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.29"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.14"
+        },
+        {
+          "introduced": "8.6.0",
+          "fixed": "8.6.1"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-846w-7xwm-8x7c",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-150690",
+        "https://www.php.net/ChangeLog-8.php#8.2.37",
+        "https://www.php.net/ChangeLog-8.php#8.3.38",
+        "https://www.php.net/ChangeLog-8.php#8.4.29",
+        "https://www.php.net/ChangeLog-8.php#8.5.14",
+        "https://www.php.net/ChangeLog-8.php#8.6.1"
+      ],
+      "published": "2026-12-17",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-150691",
+      "ghsa": "GHSA-72xx-jh52-448m",
+      "name": "JIT memory corruption after a process is terminated during a compilation",
+      "description": "While the OPcache JIT compiles a function or a trace at run time, it stores pointers to memory of the compiling process in function data that is kept in shared memory. If that process is terminated before the compilation finishes, the pointers stay there and other PHP processes use them in their own compilations as if they pointed to their own memory. The affected processes crash, and their replacements keep crashing on the same code until PHP is restarted. Where the stale pointers meet data of...",
+      "severity": "critical",
+      "cvss": 9.2,
+      "component": "ext-opcache",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.38"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.29"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.14"
+        },
+        {
+          "introduced": "8.6.0",
+          "fixed": "8.6.1"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-72xx-jh52-448m",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-150691",
+        "https://www.php.net/ChangeLog-8.php#8.2.37",
+        "https://www.php.net/ChangeLog-8.php#8.3.38",
+        "https://www.php.net/ChangeLog-8.php#8.4.29",
+        "https://www.php.net/ChangeLog-8.php#8.5.14",
+        "https://www.php.net/ChangeLog-8.php#8.6.1"
+      ],
+      "published": "2026-12-17",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-150728",
+      "ghsa": "GHSA-8mvj-9vcm-2r68",
+      "name": "Session files handler leaks path existence in strict mode",
+      "description": "When PHP uses the built-in files session handler with session.use_strict_mode enabled, an unauthenticated remote attacker can use a crafted session ID to determine whether a path outside the session directory exists. Exploitation requires a known, traversable directory whose name begins with sess_ in the session storage location.",
+      "severity": "medium",
+      "cvss": 6.3,
+      "component": "ext-session",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.38"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.29"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.14"
+        },
+        {
+          "introduced": "8.6.0",
+          "fixed": "8.6.1"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-8mvj-9vcm-2r68",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-150728",
+        "https://www.php.net/ChangeLog-8.php#8.2.37",
+        "https://www.php.net/ChangeLog-8.php#8.3.38",
+        "https://www.php.net/ChangeLog-8.php#8.4.29",
+        "https://www.php.net/ChangeLog-8.php#8.5.14",
+        "https://www.php.net/ChangeLog-8.php#8.6.1"
+      ],
+      "published": "2026-12-17",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-150739",
+      "ghsa": "GHSA-2cjx-4p9f-p5vq",
+      "name": "Unbounded loop in DateTimeZone::getTransitions() can lead to denial of service",
+      "description": "DateTimeZone::getTransitions() and timezone_transitions_get() compute the daylight saving transitions of a time zone year by year up to the requested end timestamp, without limiting the number of years. An application that passes a request-controlled timestamp to them allows an unauthenticated attacker to keep a PHP worker at full CPU load for a long time, or to make PHP reach the hard memory limit, which terminates the PHP process.",
+      "severity": "high",
+      "cvss": 8.2,
+      "component": "ext-date",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.38"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.29"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.14"
+        },
+        {
+          "introduced": "8.6.0",
+          "fixed": "8.6.1"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-2cjx-4p9f-p5vq",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-150739",
+        "https://www.php.net/ChangeLog-8.php#8.2.37",
+        "https://www.php.net/ChangeLog-8.php#8.3.38",
+        "https://www.php.net/ChangeLog-8.php#8.4.29",
+        "https://www.php.net/ChangeLog-8.php#8.5.14",
+        "https://www.php.net/ChangeLog-8.php#8.6.1"
+      ],
+      "published": "2026-12-17",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-151055",
+      "ghsa": "GHSA-m3cq-rxj5-32q9",
+      "name": "SOAP WSDL schema attribute that refers to itself can crash PHP",
+      "description": "PHP's SOAP extension can exhaust the native stack while loading a WSDL document. A schema attribute that is declared at the top level with a ref instead of a name is resolved against itself without end, and the PHP process is terminated. An attacker who controls a WSDL that an application loads with SoapClient or SoapServer can crash the process handling that request.",
+      "severity": "medium",
+      "cvss": 6.9,
+      "component": "ext-soap",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.38"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.29"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.14"
+        },
+        {
+          "introduced": "8.6.0",
+          "fixed": "8.6.1"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-m3cq-rxj5-32q9",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-151055",
+        "https://www.php.net/ChangeLog-8.php#8.2.37",
+        "https://www.php.net/ChangeLog-8.php#8.3.38",
+        "https://www.php.net/ChangeLog-8.php#8.4.29",
+        "https://www.php.net/ChangeLog-8.php#8.5.14",
+        "https://www.php.net/ChangeLog-8.php#8.6.1"
+      ],
+      "published": "2026-12-17",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-151056",
+      "ghsa": "GHSA-2j6r-mvv5-p6pf",
+      "name": "SOAP WSDL schema group references resolved without a depth limit can crash PHP",
+      "description": "PHP's SOAP extension follows xsd:group and xsd:attributeGroup references in the schema of a WSDL document without a depth limit. A group that refers back to itself, or a sufficiently long chain of groups that refer to one another, makes the extension recurse until the native stack is exhausted and the PHP process is terminated. An attacker who controls a WSDL that an application loads with SoapClient or SoapServer can crash the process handling that request.",
+      "severity": "medium",
+      "cvss": 6.9,
+      "component": "ext-soap",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.38"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.29"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.14"
+        },
+        {
+          "introduced": "8.6.0",
+          "fixed": "8.6.1"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-2j6r-mvv5-p6pf",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-151056",
+        "https://www.php.net/ChangeLog-8.php#8.2.37",
+        "https://www.php.net/ChangeLog-8.php#8.3.38",
+        "https://www.php.net/ChangeLog-8.php#8.4.29",
+        "https://www.php.net/ChangeLog-8.php#8.5.14",
+        "https://www.php.net/ChangeLog-8.php#8.6.1"
+      ],
+      "published": "2026-12-17",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-151070",
+      "ghsa": "GHSA-2pc2-jj6q-5rph",
+      "name": "MySQL string escaping bypass with the gb18030 charset can lead to SQL injection",
+      "description": "PHP's MySQL native driver (mysqlnd) can fail to escape a string correctly when the connection uses the gb18030 character set. A byte that starts a multibyte character but is not followed by a valid continuation is left unescaped, and the MySQL server combines it with the backslash that PHP adds in front of the following quote. Applications that rely on mysqli_real_escape_string(), PDO::quote() or PDO emulated prepared statements on such a connection may allow an unauthenticated attacker to...",
+      "severity": "critical",
+      "cvss": 9.3,
+      "component": "ext-mysqlnd",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.38"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.29"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.14"
+        },
+        {
+          "introduced": "8.6.0",
+          "fixed": "8.6.1"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-2pc2-jj6q-5rph",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-151070",
+        "https://www.php.net/ChangeLog-8.php#8.2.37",
+        "https://www.php.net/ChangeLog-8.php#8.3.38",
+        "https://www.php.net/ChangeLog-8.php#8.4.29",
+        "https://www.php.net/ChangeLog-8.php#8.5.14",
+        "https://www.php.net/ChangeLog-8.php#8.6.1"
+      ],
+      "published": "2026-12-17",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-151083",
+      "ghsa": "GHSA-588p-2r25-9crr",
+      "name": "Mysqlnd over-reads in greeting and column definition packets",
+      "description": "PHP's MySQL native driver (mysqlnd) reads past the end of the server greeting when the packet ends inside the second part of the authentication scramble. The 1 to 11 bytes that are read become part of the scramble, and a malicious or compromised MySQL server can recover them from the mysql_native_password response of the client. This discloses stale memory of the PHP process to the server.",
+      "severity": "medium",
+      "cvss": 6.9,
+      "component": "ext-mysqlnd",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.38"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.29"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.14"
+        },
+        {
+          "introduced": "8.6.0",
+          "fixed": "8.6.1"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-588p-2r25-9crr",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-151083",
+        "https://www.php.net/ChangeLog-8.php#8.2.37",
+        "https://www.php.net/ChangeLog-8.php#8.3.38",
+        "https://www.php.net/ChangeLog-8.php#8.4.29",
+        "https://www.php.net/ChangeLog-8.php#8.5.14",
+        "https://www.php.net/ChangeLog-8.php#8.6.1"
+      ],
+      "published": "2026-12-17",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-151112",
+      "ghsa": "GHSA-jh9v-8282-q3w8",
+      "name": "PDO Firebird BLOB fetch can return uninitialized memory",
+      "description": "PDO Firebird can return uninitialized memory of the PHP process as the value of a BLOB column. When the server announces a BLOB length and then delivers fewer bytes, or when reading the BLOB fails, the driver still returns a string of the full announced length. A malicious or compromised Firebird server, or an attacker who impersonates the server on the network path, decides how many bytes of stale heap memory the application receives in that string.",
+      "severity": "medium",
+      "cvss": 6.9,
+      "component": "ext-pdo_firebird",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.38"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.29"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.14"
+        },
+        {
+          "introduced": "8.6.0",
+          "fixed": "8.6.1"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-jh9v-8282-q3w8",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-151112",
+        "https://www.php.net/ChangeLog-8.php#8.2.37",
+        "https://www.php.net/ChangeLog-8.php#8.3.38",
+        "https://www.php.net/ChangeLog-8.php#8.4.29",
+        "https://www.php.net/ChangeLog-8.php#8.5.14",
+        "https://www.php.net/ChangeLog-8.php#8.6.1"
+      ],
+      "published": "2026-12-17",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-151113",
+      "ghsa": "GHSA-6mvj-rw88-vq2q",
+      "name": "PHP Apache module use-after-free during internal redirects",
+      "description": "PHP running as an Apache module can start and shut down a second PHP request while an earlier request is still active. The nested shutdown frees memory and request state that the first request continues to use. An unauthenticated attacker who can trigger this reentry can cause denial of service and potentially execute arbitrary code with the worker's privileges.",
+      "severity": "critical",
+      "cvss": 9.2,
+      "component": "sapi-apache2handler",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.38"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.29"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.14"
+        },
+        {
+          "introduced": "8.6.0",
+          "fixed": "8.6.1"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-6mvj-rw88-vq2q",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-151113",
+        "https://www.php.net/ChangeLog-8.php#8.2.37",
+        "https://www.php.net/ChangeLog-8.php#8.3.38",
+        "https://www.php.net/ChangeLog-8.php#8.4.29",
+        "https://www.php.net/ChangeLog-8.php#8.5.14",
+        "https://www.php.net/ChangeLog-8.php#8.6.1"
+      ],
+      "published": "2026-12-17",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-115560",
+      "ghsa": "GHSA-658j-r8rw-q6mx",
+      "name": "Session serializer mismatch can lead to remote code execution",
+      "description": "PHP's session upload progress feature can write attacker-controlled data using one session serialization format and later read it using another. A mismatched decoder can interpret part of a session key as serialized object data. An application with a suitable object gadget chain can then execute code with the privileges of the PHP worker.",
+      "severity": "critical",
+      "cvss": 9.2,
+      "component": "ext-session",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.36",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.37"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.28"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.13"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-658j-r8rw-q6mx",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-115560",
+        "https://www.php.net/ChangeLog-8.php#8.2.36",
+        "https://www.php.net/ChangeLog-8.php#8.3.37",
+        "https://www.php.net/ChangeLog-8.php#8.4.28",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-126714",
+      "ghsa": "GHSA-fm2m-fjf5-v3cp",
+      "name": "Partially overwritten session files can lead to remote code execution",
+      "description": "PHP's file-based session handler can leave a session file containing parts of two different serialized sessions if a write is interrupted. An attacker who can influence the session contents and interrupt a replacement write may be able to make PHP deserialize attacker-controlled objects when the session is next opened. A suitable object gadget chain in the application can turn this into remote code execution.",
+      "severity": "critical",
+      "cvss": 9.2,
+      "component": "ext-session",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.36",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.37"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.28"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.13"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-fm2m-fjf5-v3cp",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-126714",
+        "https://www.php.net/ChangeLog-8.php#8.2.36",
+        "https://www.php.net/ChangeLog-8.php#8.3.37",
+        "https://www.php.net/ChangeLog-8.php#8.4.28",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-127960",
+      "ghsa": "GHSA-mmf9-xm3v-hg2x",
+      "name": "Denial of service through folded HTTP response headers",
+      "description": "A malicious HTTP server can cause PHP's built-in HTTP stream wrapper to consume excessive CPU while reading a response. Applications using file_get_contents(), fopen() or other stream functions to fetch an HTTP or HTTPS URL may become slow or unavailable if the response contains a header split across a large number of continuation lines.",
+      "severity": "high",
+      "cvss": 8.7,
+      "component": "ext-standard",
+      "affected": [
+        {
+          "introduced": "8.1.32",
+          "fixed": "8.1.35"
+        },
+        {
+          "introduced": "8.2.28",
+          "fixed": "8.2.36"
+        },
+        {
+          "introduced": "8.3.18",
+          "fixed": "8.3.37"
+        },
+        {
+          "introduced": "8.4.5",
+          "fixed": "8.4.28"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.13"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-mmf9-xm3v-hg2x",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-127960",
+        "https://www.php.net/ChangeLog-8.php#8.2.36",
+        "https://www.php.net/ChangeLog-8.php#8.3.37",
+        "https://www.php.net/ChangeLog-8.php#8.4.28",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-128064",
+      "ghsa": "GHSA-f6gg-rchx-xw8j",
+      "name": "Mixed-case HTTPS and FTPS URLs can expose data in plaintext",
+      "description": "PHP's HTTP and FTP stream wrappers can send data without encryption when an HTTPS or FTPS URL has an uppercase S in its scheme, for example HTTPS://, httpS:// or FTPS://. Applications using file_get_contents(), fopen() or other stream functions may therefore expose passwords, authentication tokens, request bodies or transferred files to an attacker able to observe the network traffic.",
+      "severity": "high",
+      "cvss": 8.2,
+      "component": "ext-standard",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.36",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.37"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.28"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.13"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-f6gg-rchx-xw8j",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-128064",
+        "https://www.php.net/ChangeLog-8.php#8.2.36",
+        "https://www.php.net/ChangeLog-8.php#8.3.37",
+        "https://www.php.net/ChangeLog-8.php#8.4.28",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-128090",
+      "ghsa": "GHSA-68fq-fh7h-f8gr",
+      "name": "PHAR OpenSSL signature bypass via algorithm downgrade",
+      "description": "An attacker who can modify an OpenSSL-signed Phar archive without changing its trusted public key can make PHP accept arbitrary archive contents. The attacker changes the archive's signature type to a keyless hash such as SHA-256 and replaces the OpenSSL signature with a matching digest. Applications that execute the archive may then run attacker-controlled PHP code.",
+      "severity": "high",
+      "cvss": 7.7,
+      "component": "ext-phar",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.36",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.37"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.28"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.13"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-68fq-fh7h-f8gr",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-128090",
+        "https://www.php.net/ChangeLog-8.php#8.2.36",
+        "https://www.php.net/ChangeLog-8.php#8.3.37",
+        "https://www.php.net/ChangeLog-8.php#8.4.28",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-129182",
+      "ghsa": "GHSA-2fjv-p558-g82m",
+      "name": "Use-after-free via repopulation of last_fatal_error_backtrace global after shutdown",
+      "description": "As part of CVE-2026-109619 (GHSA-6wmf-4rv5-p3rp), PHP 8.5.12 fixes a generic use-after-free of the last_fatal_error_backtrace global by clearing it during executor shutdown. Further scenarios have been discovered in which a fatal diagnostic during later shutdown work repopulates the global. The request heap is then released, and an early diagnostic in a subsequent request handled by the same worker can access the stale backtrace before normal executor initialization.",
+      "severity": "critical",
+      "cvss": 9.2,
+      "component": "engine",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.5.13",
+          "assumed": true
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-2fjv-p558-g82m",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-129182",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-129289",
+      "ghsa": "GHSA-qc49-hpvq-g2w6",
+      "name": "PHP-FPM request smuggling through an unread HTTP request body",
+      "description": "PHP can fail to discard unread bytes from an HTTP request body before reusing a persistent PHP-FPM or LSAPI connection. In PHP-FPM, an unauthenticated attacker can make those bytes form a separate FastCGI request, bypass front-end routing and execute attacker-controlled PHP code with the privileges of the worker.",
+      "severity": "critical",
+      "cvss": 9.2,
+      "component": "sapi-fpm",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.36",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.37"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.28"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.13"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-qc49-hpvq-g2w6",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-129289",
+        "https://www.php.net/ChangeLog-8.php#8.2.36",
+        "https://www.php.net/ChangeLog-8.php#8.3.37",
+        "https://www.php.net/ChangeLog-8.php#8.4.28",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-129291",
+      "ghsa": "GHSA-jm4m-qfqx-967m",
+      "name": "PHP-FPM epoll use-after-free can lead to local privilege escalation",
+      "description": "PHP-FPM can dispatch an epoll event that refers to a freed worker record when worker output capture is enabled. An attacker who can execute PHP code in an unprivileged FPM worker can exploit this use-after-free to execute commands with the privileges of the FPM master, which commonly runs as root.",
+      "severity": "high",
+      "cvss": 8.8,
+      "component": "sapi-fpm",
+      "affected": [
+        {
+          "introduced": "8.1.20",
+          "fixed": "8.1.35"
+        },
+        {
+          "introduced": "8.2.7",
+          "fixed": "8.2.36"
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.37"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.28"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.13"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-jm4m-qfqx-967m",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-129291",
+        "https://www.php.net/ChangeLog-8.php#8.2.36",
+        "https://www.php.net/ChangeLog-8.php#8.3.37",
+        "https://www.php.net/ChangeLog-8.php#8.4.28",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-129292",
+      "ghsa": "GHSA-3mg3-cr28-46gc",
+      "name": "PHP-FPM status endpoint XSS via unescaped user and script fields",
+      "description": "PHP-FPM can include attacker-controlled request metadata without escaping it in the full status response. An unauthenticated attacker can place HTML or JavaScript in a worker's scoreboard entry and execute it in the browser of an operator who later views the full HTML status page. The attacker does not need access to the status endpoint.",
+      "severity": "medium",
+      "cvss": 5.3,
+      "component": "sapi-fpm",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.36",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.37"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.28"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.13"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-3mg3-cr28-46gc",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-129292",
+        "https://www.php.net/ChangeLog-8.php#8.2.36",
+        "https://www.php.net/ChangeLog-8.php#8.3.37",
+        "https://www.php.net/ChangeLog-8.php#8.4.28",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-129438",
+      "ghsa": "GHSA-mg3p-mxj9-g2mm",
+      "name": "Incorrect RFC 3986 URI serialization for oversized input",
+      "description": "PHP's RFC 3986 URI implementation can return an incorrect string when a very large URI is converted back to text. An application that accepts attacker-controlled URI data and has enough memory to process it may receive a truncated or invalid URI instead of an error. Processing these inputs can also exhaust memory or terminate the PHP process.",
+      "severity": "medium",
+      "cvss": 6.3,
+      "component": "ext-uri",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.5.13",
+          "assumed": true
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-mg3p-mxj9-g2mm",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-129438",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-129474",
+      "ghsa": "GHSA-8mjj-2r7p-4hg2",
+      "name": "Use-after-free in magic method backtraces can lead to remote code execution",
+      "description": "PHP can access freed memory when collecting the arguments of a method handled by __call() or __callStatic() for a backtrace. On PHP 8.5 and later, an unauthenticated attacker may be able to trigger this through a crafted request that causes a fatal error while the application enters such a method. Successful exploitation can execute arbitrary code with the privileges of the PHP worker.",
+      "severity": "critical",
+      "cvss": 9.2,
+      "component": "engine",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.5.13",
+          "assumed": true
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-8mjj-2r7p-4hg2",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-129474",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-129481",
+      "ghsa": "GHSA-g3vh-838c-65v7",
+      "name": "Use-after-free after interrupted session shutdown",
+      "description": "PHP can retain a pointer to a script filename after session shutdown is interrupted and the request memory has been released. A later request handled by the same worker can then release the stale string, causing a heap use-after-free.",
+      "severity": "critical",
+      "cvss": 9.2,
+      "component": "ext-session",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.3.37",
+          "assumed": true
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.28"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.13"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-g3vh-838c-65v7",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-129481",
+        "https://www.php.net/ChangeLog-8.php#8.3.37",
+        "https://www.php.net/ChangeLog-8.php#8.4.28",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-129496",
+      "ghsa": "GHSA-gr4f-wgx5-jpfv",
+      "name": "Timezone cache use-after-free can lead to remote code execution",
+      "description": "PHP can retain a reference to a freed timezone cache when a diagnostic is written to a PHP error log file during process startup. A later diagnostic during early request initialization can access the freed cache before it is reset. On affected configurations, a remote attacker can trigger memory corruption, cause a worker to crash, and potentially execute arbitrary code with the privileges of the PHP worker.",
+      "severity": "critical",
+      "cvss": 9.2,
+      "component": "ext-date",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.36",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.37"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.28"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.13"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-gr4f-wgx5-jpfv",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-129496",
+        "https://www.php.net/ChangeLog-8.php#8.2.36",
+        "https://www.php.net/ChangeLog-8.php#8.3.37",
+        "https://www.php.net/ChangeLog-8.php#8.4.28",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-129501",
+      "ghsa": "GHSA-x8r7-mg3g-74hg",
+      "name": "Double free during DOM XML serialization",
+      "description": "PHP's modern DOM XML serializer can incorrectly share ownership of a generated namespace prefix between an element and its descendant. An application that calls saveXml() on attacker-controlled XML or HTML can consequently use and free the same allocation more than once, which can crash the PHP process.",
+      "severity": "medium",
+      "cvss": 6.3,
+      "component": "ext-dom",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.4.28",
+          "assumed": true
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.13"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-x8r7-mg3g-74hg",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-129501",
+        "https://www.php.net/ChangeLog-8.php#8.4.28",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-129506",
+      "ghsa": "GHSA-4646-p932-gw34",
+      "name": "SOAP use-after-free when processing DTD entity references",
+      "description": "PHP's SOAP extension can read freed memory while processing XML containing a document type definition (DTD) and an entity reference in an attribute value. An unauthenticated attacker who can send a crafted request to an exposed SOAP endpoint can crash the PHP process handling it. Applications that load attacker-controlled WSDL or imported schema documents can also be affected.",
+      "severity": "medium",
+      "cvss": 6.3,
+      "component": "ext-soap",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.36",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.37"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.28"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.13"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-4646-p932-gw34",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-129506",
+        "https://www.php.net/ChangeLog-8.php#8.2.36",
+        "https://www.php.net/ChangeLog-8.php#8.3.37",
+        "https://www.php.net/ChangeLog-8.php#8.4.28",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-129538",
+      "ghsa": "GHSA-5j3f-64r7-f564",
+      "name": "PHP-CGI out-of-bounds read and write during PATH_INFO correction",
+      "description": "The PHP CGI binary (php-cgi) can access memory outside the supplied path information when a web server passes inconsistent script and path values. Depending on the request and configuration, an unauthenticated attacker may be able to crash the PHP process, expose process memory, or corrupt memory.",
+      "severity": "medium",
+      "cvss": 6.9,
+      "component": "sapi-cgi",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.36",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.37"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.28"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.13"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-5j3f-64r7-f564",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-129538",
+        "https://www.php.net/ChangeLog-8.php#8.2.36",
+        "https://www.php.net/ChangeLog-8.php#8.3.37",
+        "https://www.php.net/ChangeLog-8.php#8.4.28",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
+    {
+      "cve": "CVE-2026-15353",
+      "ghsa": "GHSA-q23r-hr55-xmpg",
+      "name": "SOAP information disclosure through malformed array dimensions",
+      "description": "PHP's SOAP extension can expose a small amount of uninitialized heap memory when processing an encoded array with an invalid arraySize value. An attacker can supply a crafted SOAP request or response that causes the decoded array to contain an unexpected integer key. The value reaches the attacker if the application returns or otherwise exposes that array.",
+      "severity": "medium",
+      "cvss": 6.3,
+      "component": "ext-soap",
+      "affected": [
+        {
+          "introduced": "0",
+          "fixed": "8.2.36",
+          "assumed": true
+        },
+        {
+          "introduced": "8.3.0",
+          "fixed": "8.3.37"
+        },
+        {
+          "introduced": "8.4.0",
+          "fixed": "8.4.28"
+        },
+        {
+          "introduced": "8.5.0",
+          "fixed": "8.5.13"
+        }
+      ],
+      "links": [
+        "https://github.com/php/php-src/security/advisories/GHSA-q23r-hr55-xmpg",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-15353",
+        "https://www.php.net/ChangeLog-8.php#8.2.36",
+        "https://www.php.net/ChangeLog-8.php#8.3.37",
+        "https://www.php.net/ChangeLog-8.php#8.4.28",
+        "https://www.php.net/ChangeLog-8.php#8.5.13"
+      ],
+      "published": "2026-11-19",
+      "source": "github-advisories"
+    },
     {
       "cve": "CVE-2026-109618",
       "ghsa": "GHSA-w8hw-w9fx-j79w",

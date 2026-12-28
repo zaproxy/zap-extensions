@@ -2,7 +2,7 @@
 # Checks the authentication report for client script authentication, when the authentication works.
 # Needs ZAP to be run in dev mode, with the Dev add-on's test server running (http://localhost:9091),
 # and a browser (Firefox). The report is written next to the plan, the check script finds it from the running plan.
-# The expectations of the check script (auth-report-check.js) are in the vars.
+# The expectations of the shared check script (auth-report-check, added by this add-on) are in the vars.
 env:
   contexts:
     - name: "client-report-pass"
@@ -42,6 +42,9 @@ env:
   vars:
     checkSite: "http://localhost:9091"
     checkAuth: "true"
+    # The browser makes a varying number of requests.
+    checkValueItems: "connection_successes"
+    checkValues: "connection_failures=0"
     checkItems: "session,verif"
     checkAfEnv: "method: client,auth-report-client,method: poll,pollUrl: http://localhost:9091/auth/auth-report/user,method: headers"
     checkStats: "stats.auth.success@http://localhost:9091,stats.auth.state.loggedin@http://localhost:9091,stats.auth.session.set.header"
@@ -67,14 +70,6 @@ jobs:
     parameters:
       template: "auth-report-json"
       reportFile: "client-report-pass"
-  - type: "script"
-    name: "add check"
-    parameters:
-      action: "add"
-      type: "standalone"
-      engine: "ECMAScript : Graal.js"
-      name: "auth-report-check"
-      file: "auth-report-check.js"
   - type: "script"
     name: "check auth report"
     parameters:

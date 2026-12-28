@@ -31,6 +31,7 @@ import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.jdo.PersistenceManager;
 import javax.jdo.Transaction;
@@ -986,6 +987,46 @@ return getSelector(arguments[0], document)
         if (flushHook != null) {
             flushHook.flush();
         }
+    }
+
+    private static Function<String, Instant> sessionStatusHook;
+
+    /**
+     * Sets the hook which gives when the recording of a context with the {@code session_status}
+     * type of the {@code diagnostics} job started.
+     *
+     * @param hook the hook, given the name of the context, returns when the recording started, or
+     *     {@code null} if the context is not being recorded with that type; or {@code null} if no
+     *     hook.
+     */
+    public static void setSessionStatusHook(Function<String, Instant> hook) {
+        sessionStatusHook = hook;
+    }
+
+    /**
+     * Gets when the recording of the given context with the {@code session_status} type of the
+     * {@code diagnostics} job started, in which case the authentication status of the report is
+     * given by the requests made since then.
+     *
+     * @param context the name of the context.
+     * @return when the recording started, or {@code null} if the context is not being recorded with
+     *     that type, including if there is no hook.
+     */
+    public static Instant getSessionStatusStart(String context) {
+        Function<String, Instant> hook = sessionStatusHook;
+        return hook != null ? hook.apply(context) : null;
+    }
+
+    /**
+     * Tells whether the given context is being recorded with the {@code session_status} type of the
+     * {@code diagnostics} job.
+     *
+     * @param context the name of the context.
+     * @return {@code true} if it is, {@code false} otherwise, including if there is no hook.
+     * @see #getSessionStatusStart(String)
+     */
+    public static boolean isSessionStatus(String context) {
+        return getSessionStatusStart(context) != null;
     }
 
     public interface DiagnosticDataProvider {
