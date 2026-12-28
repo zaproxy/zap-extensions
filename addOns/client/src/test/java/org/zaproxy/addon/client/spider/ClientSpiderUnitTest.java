@@ -122,6 +122,7 @@ class ClientSpiderUnitTest extends TestUtils {
     private ClientMap map;
     private String seedUrl;
     private CountDownLatch proxyCdl;
+    private volatile String loadedUrl;
     private WebDriver wd;
     private ExtensionSelenium extSel;
     private ExtensionClientIntegration extClient;
@@ -181,6 +182,7 @@ class ClientSpiderUnitTest extends TestUtils {
         Options options = mock(withSettings().strictness(Strictness.LENIENT));
         doAnswer(
                         answer -> {
+                            loadedUrl = answer.getArgument(0);
                             proxyCdl.countDown();
                             return null;
                         })
@@ -273,6 +275,7 @@ class ClientSpiderUnitTest extends TestUtils {
     void shouldIgnoreExcludedUrls(boolean fromClient) throws Exception {
         // Given
         given(session.getExcludeFromSpiderRegexs()).willReturn(List.of(".*excluded.*"));
+        given(wd.getCurrentUrl()).willAnswer(invocation -> loadedUrl);
         spider =
                 new ClientSpider(
                         extClient,

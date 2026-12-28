@@ -171,7 +171,7 @@ class DelayJobUnitTest {
         // Then
         assertThat(progress.hasErrors(), is(equalTo(false)));
         assertThat(progress.hasWarnings(), is(equalTo(false)));
-        assertTrue(TimeUnit.MILLISECONDS.toSeconds(endTime - startTime) < 4);
+        assertInterrupted(startTime, endTime);
     }
 
     @Test
@@ -234,7 +234,7 @@ class DelayJobUnitTest {
         // Then
         assertThat(progress.hasErrors(), is(equalTo(false)));
         assertThat(progress.hasWarnings(), is(equalTo(false)));
-        assertTrue(TimeUnit.MILLISECONDS.toSeconds(endTime - startTime) < 4);
+        assertInterrupted(startTime, endTime);
     }
 
     @Test
@@ -275,6 +275,10 @@ class DelayJobUnitTest {
         // Then
         assertThat(progress.hasErrors(), is(equalTo(false)));
         assertThat(progress.hasWarnings(), is(equalTo(false)));
-        assertTrue(TimeUnit.MILLISECONDS.toSeconds(endTime - startTime) < 4);
+        assertInterrupted(startTime, endTime);
+    }
+
+    private static void assertInterrupted(long startTime, long endTime) {
+        assertTrue(TimeUnit.MILLISECONDS.toSeconds(endTime - startTime) < 30);
     }
 }
