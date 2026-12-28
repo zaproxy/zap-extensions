@@ -82,6 +82,7 @@ dependencies {
     implementation(libs.spiderAjax.apache.commons.math)
     implementation(libs.spiderAjax.metricsCore)
     implementation(libs.spiderAjax.guiceAssistedInject)
+    implementation(libs.spiderAjax.guava)
     implementation(libs.spiderAjax.jcipAnnotations)
     implementation(libs.spiderAjax.nekohtml)
     implementation(libs.spiderAjax.julToSlf4j)
