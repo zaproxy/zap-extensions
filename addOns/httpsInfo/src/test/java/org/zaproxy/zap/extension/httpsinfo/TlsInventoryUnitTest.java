@@ -58,7 +58,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.ChainCertificate;
-import org.zaproxy.zap.extension.httpsinfo.TlsInventory.CipherSuite;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.KeyExchange;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.PqKeyExchange;
 import org.zaproxy.zap.testutils.TestUtils;
@@ -111,9 +110,11 @@ class TlsInventoryUnitTest extends TestUtils {
         assertThat(
                 inventory.negotiatedCipherSuite(),
                 is(equalTo("TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256")));
-        assertThat(
-                inventory.cipherSuites(),
-                contains(new CipherSuite("TLS_RSA_WITH_3DES_EDE_CBC_SHA", "WEAK", "TLSv1.2")));
+        assertThat(inventory.cipherSuites().size(), is(equalTo(1)));
+        ICipherSuite cipherSuite = inventory.cipherSuites().get(0);
+        assertThat(cipherSuite.getSuiteName(), is(equalTo("TLS_RSA_WITH_3DES_EDE_CBC_SHA")));
+        assertThat(cipherSuite.getStrengthEvaluation(), is(equalTo("WEAK")));
+        assertThat(cipherSuite.getHandshakeProtocol(), is(equalTo("TLSv1.2")));
         assertThat(
                 inventory.certificateChain(),
                 contains(
@@ -451,7 +452,9 @@ class TlsInventoryUnitTest extends TestUtils {
     }
 
     private static TlsInventory inventory(
-            List<CipherSuite> cipherSuites, List<ChainCertificate> chain, KeyExchange keyExchange) {
+            List<ICipherSuite> cipherSuites,
+            List<ChainCertificate> chain,
+            KeyExchange keyExchange) {
         return new TlsInventory(
                 "example.com:443", null, null, cipherSuites, chain, keyExchange, null);
     }

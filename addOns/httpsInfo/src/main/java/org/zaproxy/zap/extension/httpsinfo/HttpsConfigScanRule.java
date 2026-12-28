@@ -27,6 +27,7 @@ import com.mps.deepviolet.api.IRiskScore;
 import com.mps.deepviolet.api.IRiskScore.ICategoryScore;
 import com.mps.deepviolet.api.IRiskScore.IDeduction;
 import com.mps.deepviolet.api.IX509Certificate;
+import com.mps.deepviolet.persist.ImmutableCipherSuite;
 import java.math.BigInteger;
 import java.net.MalformedURLException;
 import java.net.URI;
@@ -46,7 +47,6 @@ import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.addon.commonlib.CommonAlertTag;
 import org.zaproxy.addon.commonlib.PolicyTag;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.ChainCertificate;
-import org.zaproxy.zap.extension.httpsinfo.TlsInventory.CipherSuite;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.KeyExchange;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.PqKeyExchange;
 
@@ -143,8 +143,8 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
         String exampleUri = "https://example.com/";
         IX509Certificate exampleCert = new ExampleIX509Certificate();
         ICipherSuite[] exampleCiphers = {
-            new ExampleICipherSuite("TLS_AES_256_GCM_SHA384", "STRONG", "TLSv1.3"),
-            new ExampleICipherSuite("TLS_CHACHA20_POLY1305_SHA256", "STRONG", "TLSv1.3")
+            new ImmutableCipherSuite("TLS_AES_256_GCM_SHA384", "STRONG", "TLSv1.3"),
+            new ImmutableCipherSuite("TLS_CHACHA20_POLY1305_SHA256", "STRONG", "TLSv1.3")
         };
         String exampleConfigReport = buildConfigReport("example.com", exampleCert, exampleCiphers);
         String exampleFailureDetails =
@@ -158,8 +158,9 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
                         "TLSv1.2",
                         "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
                         List.of(
-                                new CipherSuite("TLS_RSA_WITH_3DES_EDE_CBC_SHA", "WEAK", "TLSv1.1"),
-                                new CipherSuite(
+                                new ImmutableCipherSuite(
+                                        "TLS_RSA_WITH_3DES_EDE_CBC_SHA", "WEAK", "TLSv1.1"),
+                                new ImmutableCipherSuite(
                                         "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
                                         "MEDIUM",
                                         "TLSv1.2")),
@@ -290,12 +291,7 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
             }
 
             TlsInventory inventory = TlsInventory.from(TlsInventory.toHostAndPort(target), engine);
-            ICipherSuite[] ciphers = null;
-            try {
-                ciphers = engine.getCipherSuites();
-            } catch (DeepVioletException e) {
-                LOGGER.debug("Failed to get engine data: {}", e.getMessage());
-            }
+            ICipherSuite[] ciphers = inventory.cipherSuites().toArray(ICipherSuite[]::new);
             String report = buildConfigReport(target.getHost(), inventory.certificate(), ciphers);
 
             buildInfoAlert(baseMsg, null, report).raise();
@@ -490,33 +486,6 @@ public class HttpsConfigScanRule extends AbstractHostPlugin {
                 .append(cert.isSelfSignedCertificate())
                 .append(newline);
         return sb.toString();
-    }
-
-    private static final class ExampleICipherSuite implements ICipherSuite {
-        private final String suiteName;
-        private final String strengthEvaluation;
-        private final String handshakeProtocol;
-
-        ExampleICipherSuite(String suiteName, String strengthEvaluation, String handshakeProtocol) {
-            this.suiteName = suiteName;
-            this.strengthEvaluation = strengthEvaluation;
-            this.handshakeProtocol = handshakeProtocol;
-        }
-
-        @Override
-        public String getSuiteName() {
-            return suiteName;
-        }
-
-        @Override
-        public String getStrengthEvaluation() {
-            return strengthEvaluation;
-        }
-
-        @Override
-        public String getHandshakeProtocol() {
-            return handshakeProtocol;
-        }
     }
 
     private static final class ExampleIX509Certificate implements IX509Certificate {

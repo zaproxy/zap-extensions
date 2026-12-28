@@ -34,16 +34,19 @@ import com.mps.deepviolet.api.tls.NamedGroup;
 import com.mps.deepviolet.api.tls.ServerHello;
 import com.mps.deepviolet.api.tls.ServerKeyExchange;
 import com.mps.deepviolet.api.tls.TlsMetadata;
+import com.mps.deepviolet.persist.ImmutableCipherSuite;
 import java.net.URL;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.DSAPublicKey;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IntSummaryStatistics;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -57,7 +60,7 @@ import org.parosproxy.paros.Constant;
  * @param hostAndPort the host and port of the server.
  * @param negotiatedProtocol the negotiated protocol, might be {@code null}.
  * @param negotiatedCipherSuite the negotiated cipher suite, might be {@code null}.
- * @param cipherSuites the supported cipher suites.
+ * @param cipherSuites the supported cipher suites, distinct and with the names without the ID.
  * @param certificateChain the certificate chain, in the order sent by the server.
  * @param keyExchange the negotiated key exchange (the named group for TLS 1.3), might be {@code
  *     null}. DeepViolet does not offer PQC groups when negotiating, see {@code pqKeyExchange}.
@@ -70,7 +73,7 @@ record TlsInventory(
         String hostAndPort,
         String negotiatedProtocol,
         String negotiatedCipherSuite,
-        List<CipherSuite> cipherSuites,
+        List<ICipherSuite> cipherSuites,
         List<ChainCertificate> certificateChain,
         KeyExchange keyExchange,
         PqKeyExchange pqKeyExchange,
@@ -81,7 +84,7 @@ record TlsInventory(
             String hostAndPort,
             String negotiatedProtocol,
             String negotiatedCipherSuite,
-            List<CipherSuite> cipherSuites,
+            List<ICipherSuite> cipherSuites,
             List<ChainCertificate> certificateChain,
             KeyExchange keyExchange,
             PqKeyExchange pqKeyExchange) {
@@ -115,8 +118,6 @@ record TlsInventory(
     /** The TLS 1.3 finite field DHE named groups, with their sizes. */
     private static final Map<Integer, Integer> TLS13_FFDHE_GROUPS =
             Map.of(0x0100, 2048, 0x0101, 3072, 0x0102, 4096, 0x0103, 6144, 0x0104, 8192);
-
-    record CipherSuite(String name, String strength, String protocol) {}
 
     /**
      * A certificate of the chain.
@@ -201,20 +202,31 @@ record TlsInventory(
         return name != null ? CIPHER_SUITE_ID.matcher(name).replaceFirst("") : null;
     }
 
-    private static List<CipherSuite> getCipherSuites(IEngine engine) {
+    /**
+     * Gets the cipher suites, distinct by value as the DeepViolet (6.1.2) implementations do not
+     * implement {@code equals}.
+     */
+    private static List<ICipherSuite> getCipherSuites(IEngine engine) {
         try {
             ICipherSuite[] ciphers = engine.getCipherSuites();
             if (ciphers == null) {
                 return List.of();
             }
+            Set<List<String>> seen = new HashSet<>();
             return Arrays.stream(ciphers)
-                    .map(
+                    .<ICipherSuite>map(
                             cipher ->
-                                    new CipherSuite(
+                                    new ImmutableCipherSuite(
                                             stripCipherSuiteId(cipher.getSuiteName()),
                                             cipher.getStrengthEvaluation(),
                                             cipher.getHandshakeProtocol()))
-                    .distinct()
+                    .filter(
+                            cipher ->
+                                    seen.add(
+                                            Arrays.asList(
+                                                    cipher.getSuiteName(),
+                                                    cipher.getStrengthEvaluation(),
+                                                    cipher.getHandshakeProtocol())))
                     .toList();
         } catch (DeepVioletException e) {
             LOGGER.debug("Failed to get the cipher suites: {}", e.getMessage());
@@ -351,7 +363,9 @@ record TlsInventory(
      * @return the protocols of the negotiated connection and of the cipher suites.
      */
     List<String> protocols() {
-        return withNegotiated(negotiatedProtocol, CipherSuite::protocol).sorted().toList();
+        return withNegotiated(negotiatedProtocol, ICipherSuite::getHandshakeProtocol)
+                .sorted()
+                .toList();
     }
 
     /**
@@ -360,11 +374,11 @@ record TlsInventory(
      * @return the names of the negotiated cipher suite and of the cipher suites, distinct.
      */
     List<String> cipherSuiteNames() {
-        return withNegotiated(negotiatedCipherSuite, CipherSuite::name).toList();
+        return withNegotiated(negotiatedCipherSuite, ICipherSuite::getSuiteName).toList();
     }
 
     private Stream<String> withNegotiated(
-            String negotiated, Function<CipherSuite, String> property) {
+            String negotiated, Function<ICipherSuite, String> property) {
         return Stream.concat(Stream.ofNullable(negotiated), cipherSuites.stream().map(property))
                 .filter(Objects::nonNull)
                 .distinct();
@@ -397,11 +411,11 @@ record TlsInventory(
         cipherSuites.forEach(
                 cipher ->
                         sb.append(INDENT)
-                                .append(cipher.name())
+                                .append(cipher.getSuiteName())
                                 .append(" (")
-                                .append(cipher.strength())
+                                .append(cipher.getStrengthEvaluation())
                                 .append(", ")
-                                .append(cipher.protocol())
+                                .append(cipher.getHandshakeProtocol())
                                 .append(')')
                                 .append(NEWLINE));
         return sb.toString();

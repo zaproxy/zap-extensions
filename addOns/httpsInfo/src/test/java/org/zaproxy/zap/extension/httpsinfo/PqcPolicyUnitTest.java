@@ -24,13 +24,14 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.is;
 
+import com.mps.deepviolet.api.ICipherSuite;
+import com.mps.deepviolet.persist.ImmutableCipherSuite;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.ChainCertificate;
-import org.zaproxy.zap.extension.httpsinfo.TlsInventory.CipherSuite;
 import org.zaproxy.zap.extension.httpsinfo.TlsInventory.PqKeyExchange;
 import org.zaproxy.zap.testutils.TestUtils;
 
@@ -248,15 +249,15 @@ class PqcPolicyUnitTest extends TestUtils {
     }
 
     private static TlsInventory inventory(
-            List<CipherSuite> cipherSuites,
+            List<ICipherSuite> cipherSuites,
             List<ChainCertificate> chain,
             PqKeyExchange pqKeyExchange) {
         return new TlsInventory(
                 "example.com:443", null, null, cipherSuites, chain, null, pqKeyExchange);
     }
 
-    static CipherSuite cipher(String name, String protocol) {
-        return new CipherSuite(name, "MEDIUM", protocol);
+    static ICipherSuite cipher(String name, String protocol) {
+        return new ImmutableCipherSuite(name, "MEDIUM", protocol);
     }
 
     private static ChainCertificate cert(String subject, String keyAlgorithm, int keySize) {
