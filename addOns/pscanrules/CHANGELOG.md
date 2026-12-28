@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
 ### Changed
+- Updated nginx known vulnerabilities from the nginx security advisories.
 - Updated Apache HTTP Server known vulnerabilities from the Apache HTTP Server project CVE records.
 - Updated PHP known vulnerabilities from the php-src security advisories.
 - The Server Side Technology Version with Known Vulnerabilities scan rule now uses the CVSS severity of the CVE for nginx vulnerabilities, as nginx no longer rates its own advisories. Vulnerabilities without a CVSS score keep their current severity, or are medium if new.
