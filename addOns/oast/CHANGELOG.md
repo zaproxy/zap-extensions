@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
+### Fixed
+- Handle errors loading the permanent database instead of retrying repeatedly (Issue 8174).
 
 
 ## [0.27.0] - 2026-12-02
@@ -198,52 +200,3 @@ Button is disabled in that case.
 
 ### Fixed
 - Script templates were being loaded twice, resulting in a warning.
-
-## [0.2.0] - 2021-08-17
-### Added
-- An option to allow changing the polling frequency of BOAST servers.
-- A table that lists the payloads and canary values of all registered BOAST servers.
-- Two new scripts that demonstrate how to interact with this add-on:
-  - OAST Register Request Handler.js (Template)
-  - OAST Get BOAST Servers.js
-
-### Removed
-- The _ID_ and the _Canary Value_ fields, in favour of the _Active Servers_ table in the BOAST options window.
-
-## [0.1.1] - 2021-08-04
-### Fixed
-- Requests were not showing up in the OAST Callbacks panel.
-- BOAST servers were not being polled after registration.
-
-## [0.1.0] - 2021-08-04
-
-[0.27.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.27.0
-[0.26.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.26.0
-[0.25.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.25.0
-[0.24.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.24.0
-[0.23.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.23.0
-[0.22.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.22.0
-[0.21.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.21.0
-[0.20.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.20.0
-[0.19.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.19.0
-[0.18.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.18.0
-[0.17.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.17.0
-[0.16.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.16.0
-[0.15.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.15.0
-[0.14.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.14.0
-[0.13.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.13.0
-[0.12.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.12.0
-[0.11.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.11.0
-[0.10.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.10.0
-[0.9.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.9.0
-[0.8.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.8.0
-[0.7.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.7.0
-[0.6.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.6.0
-[0.5.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.5.0
-[0.4.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.4.0
-[0.3.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.3.0
-[0.2.2]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.2.2
-[0.2.1]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.2.1
-[0.2.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.2.0
-[0.1.1]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.1.1
-[0.1.0]: https://github.com/zaproxy/zap-extensions/releases/oast-v0.1.0
