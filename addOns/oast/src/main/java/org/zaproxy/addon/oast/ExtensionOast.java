@@ -329,8 +329,8 @@ public class ExtensionOast extends ExtensionAdaptor {
     private void persistAlert(String payload, Alert alert) {
         OastPermanentDatabase db = getPermanentDatabase();
         if (db != null) {
-            var messageEntity = new MessageEntity(alert.getMessage());
-            db.persistEntity(new AlertEntity(payload, messageEntity, alert));
+            db.persistEntity(
+                    new AlertEntity(payload, new MessageEntity(alert.getMessage()), alert));
         }
     }
 
@@ -485,8 +485,7 @@ public class ExtensionOast extends ExtensionAdaptor {
         private void addRegisteredServersFromPermanentDatabase() {
             OastPermanentDatabase db = getPermanentDatabase();
             if (db != null) {
-                List<BoastEntity> boastEntities = db.getAll(BoastEntity.class);
-                boastService.addEntitiesAsServers(boastEntities);
+                boastService.addEntitiesAsServers(db.getAll(BoastEntity.class));
             }
         }
 
