@@ -192,7 +192,8 @@ final class KnownVulnerabilitiesUpdater {
         List<NginxAdvisories.Advisory> advisories =
                 NginxAdvisories.parse(get(client, NginxAdvisories.XML_URL, Map.of()).body());
         System.out.printf("Fetching %d CVE records.%n", advisories.size());
-        Map<String, Severity> existingSeverities = NginxAdvisories.severities(existing);
+        Map<String, Vulnerability> existingById = NginxAdvisories.byId(existing);
+        LocalDate today = LocalDate.now();
         List<Vulnerability> generated = new ArrayList<>();
         for (NginxAdvisories.Advisory advisory : advisories) {
             JsonNode record = null;
@@ -204,7 +205,7 @@ final class KnownVulnerabilitiesUpdater {
                 }
                 Thread.sleep(CVE_API_DELAY.toMillis());
             }
-            NginxAdvisories.toVulnerability(advisory, record, existingSeverities)
+            NginxAdvisories.toVulnerability(advisory, record, existingById, today)
                     .ifPresent(generated::add);
         }
         return generated;

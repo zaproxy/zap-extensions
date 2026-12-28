@@ -22,6 +22,7 @@ package org.zaproxy.zap.extension.pscanrules;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.io.StringReader;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -179,18 +180,22 @@ final class NginxAdvisories {
      * <p>The severity and the score are those of the newest CVSS metric of the CVE record. When
      * there is no usable metric (no CVE, no published record, or no scores) the score is left out,
      * a warning is reported, and the severity is the existing one of the issue, so that the ratings
-     * of the older issues, which have no scores, are kept, else {@link #SEVERITY_NO_CVSS}.
+     * of the older issues, which have no scores, are kept, else {@link #SEVERITY_NO_CVSS}, which is
+     * marked as assumed, with the date, until there is a CVSS metric.
      *
      * @param advisory the advisory
      * @param cveRecord the CVE record of the advisory in CVE JSON 5 format, {@code null} if it has
      *     none or it is not published
-     * @param existingSeverities the severities of the existing vulnerabilities, by ID, see {@link
-     *     #severities(KnownVulnerabilities)}
+     * @param existing the existing vulnerabilities, by ID, see {@link #byId(KnownVulnerabilities)}
+     * @param today the date to mark an assumed severity with
      * @return the vulnerability, or empty
      * @throws IllegalArgumentException if the advisory cannot be understood
      */
     static Optional<Vulnerability> toVulnerability(
-            Advisory advisory, JsonNode cveRecord, Map<String, Severity> existingSeverities) {
+            Advisory advisory,
+            JsonNode cveRecord,
+            Map<String, Vulnerability> existing,
+            LocalDate today) {
         String id = advisory.id();
         if (ALL.equals(advisory.vulnerable()) && NONE.equals(advisory.notVulnerable())) {
             System.out.printf("Skipping %s, it has no version ranges: %s%n", id, advisory.title());
@@ -204,17 +209,30 @@ final class NginxAdvisories {
         JsonNode metric = containers == null ? null : cvssMetric(containers).orElse(null);
         Severity severity;
         Double cvss = null;
+        String assumed = null;
         if (metric != null) {
             severity = Severity.of(metric.path("baseSeverity").asText());
             cvss = metric.path("baseScore").asDouble();
         } else {
-            Severity existing = existingSeverities.get(id);
-            severity = existing != null ? existing : SEVERITY_NO_CVSS;
+            Vulnerability previous = existing.get(id);
+            Optional<Severity> previousSeverity =
+                    previous == null ? Optional.empty() : Severity.find(previous.severity());
+            String origin;
+            if (previousSeverity.isEmpty()) {
+                severity = SEVERITY_NO_CVSS;
+                assumed = today.toString();
+                origin = "assumed";
+            } else {
+                severity = previousSeverity.get();
+                assumed = previous.severityAssumed();
+                origin =
+                        assumed == null
+                                ? "kept from the existing data"
+                                : "assumed on " + assumed + ", carried over";
+            }
             System.out.printf(
                     "WARNING: No CVSS metric for %s, its severity is %s (%s) and it has no score.%n",
-                    id,
-                    severity.getKey(),
-                    existing != null ? "kept from the existing data" : "assumed");
+                    id, severity.getKey(), origin);
         }
         List<String> links = new ArrayList<>();
         if (advisory.advisoryUrl() != null) {
@@ -237,22 +255,20 @@ final class NginxAdvisories {
                         ranges.stream().map(ParsedRange::toVersionRange).toList(),
                         links,
                         cna == null ? null : published(cveRecord, cna),
-                        SOURCE_GENERATED));
+                        SOURCE_GENERATED,
+                        assumed));
     }
 
     /**
-     * The severities of the existing vulnerabilities, by ID, those with a known severity.
+     * The existing vulnerabilities by ID.
      *
      * @param existing the existing vulnerabilities
-     * @return the severities
+     * @return the vulnerabilities
      */
-    static Map<String, Severity> severities(KnownVulnerabilities existing) {
-        Map<String, Severity> severities = new HashMap<>();
-        for (Vulnerability vulnerability : existing.vulnerabilities()) {
-            Severity.find(vulnerability.severity())
-                    .ifPresent(severity -> severities.put(vulnerability.cve(), severity));
-        }
-        return severities;
+    static Map<String, Vulnerability> byId(KnownVulnerabilities existing) {
+        Map<String, Vulnerability> byId = new HashMap<>();
+        existing.vulnerabilities().forEach(v -> byId.put(v.cve(), v));
+        return byId;
     }
 
     /**

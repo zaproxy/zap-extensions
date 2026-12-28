@@ -86,6 +86,8 @@ record KnownVulnerabilities(
      * @param links the references, the first being the primary one
      * @param published the publication date, may be {@code null}
      * @param source where the entry came from, e.g. {@code github-advisories} or {@code manual}
+     * @param severityAssumed the date (ISO 8601) the severity was assumed, as there was no rating
+     *     for it, {@code null} if it is a rating
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(Include.NON_NULL)
@@ -100,7 +102,36 @@ record KnownVulnerabilities(
             List<VersionRange> affected,
             List<String> links,
             String published,
-            String source) {
+            String source,
+            String severityAssumed) {
+
+        /** Creates a vulnerability whose severity is a rating, see the main constructor. */
+        Vulnerability(
+                String cve,
+                String ghsa,
+                String name,
+                String description,
+                String severity,
+                Double cvss,
+                String component,
+                List<VersionRange> affected,
+                List<String> links,
+                String published,
+                String source) {
+            this(
+                    cve,
+                    ghsa,
+                    name,
+                    description,
+                    severity,
+                    cvss,
+                    component,
+                    affected,
+                    links,
+                    published,
+                    source,
+                    null);
+        }
 
         /**
          * Whether the version is affected. An incomplete version, e.g. {@code 8.1}, is affected
