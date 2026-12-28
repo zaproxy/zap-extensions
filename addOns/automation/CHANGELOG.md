@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - The environment created from a context with manual authentication did not include the authentication method, only the verification.
-- Corrected the capitalization of four options in the Environment dialog.
+- Corrected the capitalization of four options in the Environment dialog (Issue 2000).
 
 ## [0.62.0] - 2026-11-03
 ### Added
