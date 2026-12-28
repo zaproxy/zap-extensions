@@ -280,6 +280,10 @@ public class ReportHelper {
         return legacyEscapeText(alert.getParam(), escapeJson);
     }
 
+    public static String getAlertParam(Alert alert) {
+        return alert.getParam();
+    }
+
     /** A method which mimics the escaping used for traditional ZAP reports */
     public static String legacyEscapeParagraph(String text) {
         return legacyEscapeParagraph(text, false);

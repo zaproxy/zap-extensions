@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 ### Changed
 - Update dependency.
+- Correct accessors in report templates.
 
 ## [0.46.0] - 2026-07-06
 ### Added
