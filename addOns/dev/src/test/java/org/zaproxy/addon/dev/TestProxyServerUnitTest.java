@@ -24,6 +24,7 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -42,11 +43,12 @@ class TestProxyServerUnitTest {
 
     @TempDir Path baseDir;
 
+    private ExtensionDev extension;
     private TestProxyServer server;
 
     @BeforeEach
     void setUp() {
-        ExtensionDev extension = mock(ExtensionDev.class);
+        extension = mock(ExtensionDev.class);
         DevParam param = mock(DevParam.class);
         given(extension.getDevParam()).willReturn(param);
         given(param.getBaseDirectory()).willReturn(baseDir.toString());
@@ -163,6 +165,22 @@ class TestProxyServerUnitTest {
         // Then
         assertThat(handled, is(equalTo(true)));
         assertThat(msg.getResponseHeader().getStatusCode(), is(equalTo(404)));
+    }
+
+    @Test
+    void shouldNotHandleRequestsForRemovedDomainHandler() throws Exception {
+        // Given
+        server.addDomainHandler(DOMAIN, msg -> msg.setResponseBody("handled"));
+        HttpMessage msg = redirectedRequest(DOMAIN + "/page");
+
+        // When
+        server.removeDomainHandler(DOMAIN);
+        boolean handled = server.handleDomainRequest(msg);
+
+        // Then
+        assertThat(handled, is(equalTo(false)));
+        assertThat(msg.getResponseBody().toString(), is(equalTo("")));
+        verify(extension).removeDomainListener(DOMAIN);
     }
 
     /** A request as it is when it reaches the server, having been redirected to it. */
