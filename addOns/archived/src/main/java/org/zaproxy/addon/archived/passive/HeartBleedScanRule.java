@@ -17,7 +17,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.zaproxy.zap.extension.pscanrules;
+package org.zaproxy.addon.archived.passive;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -65,7 +65,7 @@ public class HeartBleedScanRule extends PluginPassiveScanner implements CommonPa
     };
 
     /** Prefix for internationalized messages used by this rule */
-    private static final String MESSAGE_PREFIX = "pscanrules.heartbleed.";
+    private static final String MESSAGE_PREFIX = "archived.heartbleed.passive.";
 
     private static final String CVE = "CVE-2014-0160";
     private static final Map<String, String> ALERT_TAGS;
@@ -80,6 +80,7 @@ public class HeartBleedScanRule extends PluginPassiveScanner implements CommonPa
                         CommonAlertTag.WSTG_V42_CRYP_01_TLS));
         alertTags.put(PolicyTag.PENTEST.getTag(), "");
         CommonAlertTag.putCve(alertTags, CVE);
+        alertTags.put(ARCHIVED_TAG.getKey(), ARCHIVED_TAG.getValue());
         ALERT_TAGS = Collections.unmodifiableMap(alertTags);
     }
 

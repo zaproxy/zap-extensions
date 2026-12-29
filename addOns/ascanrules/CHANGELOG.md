@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - Update dependency.
 
+### Removed
+- The Heartbleed OpenSSL Vulnerability scan rule, which is now in the Archived scan rules add-on.
+
 ## [85] - 2026-12-02
 ### Changed
 - Update dependency.

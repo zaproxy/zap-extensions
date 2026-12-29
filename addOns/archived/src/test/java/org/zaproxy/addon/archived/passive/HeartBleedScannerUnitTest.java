@@ -17,7 +17,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.zaproxy.zap.extension.pscanrules;
+package org.zaproxy.addon.archived.passive;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
@@ -141,11 +141,15 @@ class HeartBleedScannerUnitTest extends PassiveScannerTest<HeartBleedScanRule> {
         assertAlertAttributes(alertsRaised.get(0), vulnerableVersion);
     }
 
+    @Test
     void shouldReturnExpectedMappings() {
         // Given / When
         Map<String, String> tags = rule.getAlertTags();
         // Then
-        assertThat(tags.size(), is(equalTo(5)));
+        assertThat(tags.size(), is(equalTo(7)));
+        assertThat(
+                tags.get(HeartBleedScanRule.ARCHIVED_TAG.getKey()),
+                is(equalTo(HeartBleedScanRule.ARCHIVED_TAG.getValue())));
         assertThat(
                 tags.containsKey(CommonAlertTag.OWASP_2021_A06_VULN_COMP.getTag()),
                 is(equalTo(true)));
@@ -209,6 +213,6 @@ class HeartBleedScannerUnitTest extends PassiveScannerTest<HeartBleedScanRule> {
     }
 
     private static String getLocalisedString(String key, Object... params) {
-        return Constant.messages.getString("pscanrules.heartbleed." + key, params);
+        return Constant.messages.getString("archived.heartbleed.passive." + key, params);
     }
 }
