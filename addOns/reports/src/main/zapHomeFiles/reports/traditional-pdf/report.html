@@ -341,7 +341,7 @@ td {
 						<td th:text="#{report.alerts.detail.otherinfo}" width="20%"
 							class="indent2">Other Info</td>
 						<td width="80%"><th:block
-								th:each="other, state: ${#strings.arraySplit(instance.userObject.otherinfo != null ? instance.userObject.otherinfo : '', '\n')}">
+								th:each="other, state: ${#strings.arraySplit(instance.userObject.otherInfo != null ? instance.userObject.otherInfo : '', '\n')}">
 								<div th:text="${helper.escapeXml(other)}">Other Info</div>
 								<br th:if="${!state.last}" />
 							</th:block></td>

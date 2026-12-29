@@ -159,6 +159,10 @@ public class ExtensionDev extends ExtensionAdaptor {
         this.altDomainListener.addDomainListener(domain, listener);
     }
 
+    public void removeDomainListener(String domain) {
+        this.altDomainListener.removeDomainListener(domain);
+    }
+
     @Override
     public void optionsLoaded() {
         if (tutorialServer != null) {

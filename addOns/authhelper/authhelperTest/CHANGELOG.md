@@ -3,6 +3,10 @@ All notable changes to this add-on will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 2026-12-22
+### Added
+- The authentication report test app also serves the login endpoint on a third party domain (`https://login.auth-report.zap`), and a plan which checks the report when script based authentication logs in on it (`script-report-third-party-pass.yaml`).
+
 ## 2026-12-11
 ### Added
 - The script which checks the authentication reports is added to ZAP as `auth-report-check`, so plans of other test add-ons can run it by name.
