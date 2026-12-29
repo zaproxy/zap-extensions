@@ -25,7 +25,7 @@ Examples in parentheses are illustrations, not limits. Apply these rules to new 
 - Prefer use of imports over fully qualified class names, unless there is a collision.
 - Avoid unnecessary intermediate variables.
 - Keep the diff minimal: no unrelated reformatting, moves, renames, or drive-by edits. Defer out-of-scope work to a follow-up and say so.
-- Reuse existing utilities and constants, including those of other add-ons, before writing new ones, and put code in the add-on that owns the behaviour. Do not duplicate code, instead create reusable methods. Do not add overloads, constructors, or helpers that are unused or single-use; change the existing signature instead.
+- Reuse existing utilities and constants, including those of add-ons already depended on (do not add a new add-on dependency for a utility), before writing new ones, and put code in the add-on that owns the behaviour. Do not duplicate code, instead create reusable methods. Do not add overloads, constructors, or helpers that are unused or single-use; change the existing signature instead.
 - Remove code, keys, and comments that your change made dead.
 - No compat shims or migrations for unreleased code.
 - Dependency versions live in `gradle/libs.versions.toml`. Keep dependencies minimal.
@@ -51,10 +51,10 @@ Examples in parentheses are illustrations, not limits. Apply these rules to new 
 - Parameterize tests that differ only in data, including by extending existing parameterized tests (`@ValueSource`, `@CsvSource`, `@EnumSource`, `@MethodSource`, whichever fits).
 - No unneeded setup, mocks, or helpers (follow the file's existing mocking style). Smallest fixture scope. No reflection, external network (local test servers such as `NanoServerHelper` are fine), or (where avoidable) sleeps.
 - Prefer real input files over mocks of library types; do not re-test third-party behaviour.
-- Put tests in the existing class for the code under test. Follow the naming already used in the test class (typically `should<Outcome>[If|When|On]<Condition>`), and use `@Nested` classes, not comments, to separate sections.
+- Put tests in the existing class for the code under test (a new class gets its own test class). Follow the naming already used in the test class (typically `should<Outcome>[If|When|On]<Condition>`), and use `@Nested` classes, not comments, to separate sections.
 - Prefer `// Given` `// When` `// Then` markers, grouped logically where that reads better; favour text blocks for multi-line literals.
 - Config or option changes need a legacy-config test using hard-coded keys.
-- Behaviour that needs a live app gets an integration test (test app plus Automation Framework plan in the add-on's test add-on), or a stated reason why not.
+- Behaviour that needs a live app gets an integration test (test app plus Automation Framework plan in the add-on's test add-on), or a stated reason why not. These run via Automation Framework plans, not the unit test task.
 
 ### CHANGELOG
 - Add an entry for user-visible changes, under `## Unreleased`, with the fitting `Added/Changed/Fixed` heading. No entry for fixes to behaviour that has not been released.
