@@ -71,10 +71,10 @@ ZAP by [Checkmarx](https://checkmarx.com/).
 * [(#{report.alerts.detail.url})]: [(${#strings.replace(#uris.escapePath(instance.userObject.uri), ')', '&29')})]
 [#th:block th:if="${helper.getNodeName(instance.userObject) != null}"]  * [(#{report.alerts.detail.nodename})]: `[(${helper.getNodeName(instance.userObject)})]`[/th:block]
   * [(#{report.alerts.detail.method})]: `[(${instance.userObject.method})]`
-  * [(#{report.alerts.detail.param})]: `[(${instance.userObject.param})]`
+  * [(#{report.alerts.detail.param})]: `[(${helper.getAlertParam(instance.userObject)})]`
   * [(#{report.alerts.detail.attack})]: `[(${instance.userObject.attack})]`
   * [(#{report.alerts.detail.evidence})]: `[(${instance.userObject.evidence})]`
-  * [(#{report.alerts.detail.otherinfo})]: `[(${instance.userObject.otherinfo})]`
+  * [(#{report.alerts.detail.otherinfo})]: `[(${instance.userObject.otherInfo})]`
 [/th:block]
 [#th:block th:if="${helper.isSystemic(alert)}"][(#{report.alerts.detail.instances})]: [(#{report.alerts.list.systemic})][/th:block]
 [#th:block th:unless="${helper.isSystemic(alert)}"][(#{report.alerts.detail.instances})]: [(${alert.childCount})][/th:block]
