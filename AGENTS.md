@@ -34,7 +34,7 @@ Examples in parentheses are illustrations, not limits. Apply these rules to new 
 - Fix at the owning component, not downstream (upstream for vendored code). Fail fast; do not return success after a failure.
 - No defensive null checks for guaranteed objects (e.g. an extension the add-on depends on), but still guard data that can legitimately be null.
 - Release what you acquire on every exit path; pair each registration with an unregistration.
-- Shared state touched by several threads must be thread-safe (e.g. `ConcurrentHashMap.newKeySet()`). No static state for per-scan or per-plan data. Passive scan rules are copied per thread, so keep per-scan state out of their instance fields; active rules get a fresh instance per host and may keep per-scan state.
+- Shared state touched by several threads must be thread-safe (e.g. `ConcurrentHashMap.newKeySet()`). No static state for per-scan or per-plan data. Active and passive scan rules get a new instance for each message they scan, so instance fields may hold state for that message but not across messages.
 - Public API gets `@since`; internal classes stay package-private. Do not silently drop existing behaviour; deprecate replaced public API (`@since`, `forRemoval`).
 - Use Jackson for JSON unless core requires another library.
 - Never derive config keys or persisted values from translatable text.
@@ -49,7 +49,7 @@ Examples in parentheses are illustrations, not limits. Apply these rules to new 
 - Add tests for fixes and features where possible, including a regression test that fails without the fix.
 - Assert the exact behaviour the test name claims; name, comments, and assertions must agree. No vacuous or loose assertions.
 - Parameterize tests that differ only in data, including by extending existing parameterized tests (`@ValueSource`, `@CsvSource`, `@EnumSource`, `@MethodSource`, whichever fits).
-- No unneeded setup, mocks, or helpers (follow the file's existing mocking style). Smallest fixture scope. No reflection, external network (local test servers such as `NanoServerHelper` are fine), or (where avoidable) sleeps.
+- No unneeded setup, mocks, or helpers (follow the file's existing mocking style). Smallest fixture scope. No reflection, external network (the local `TestUtils` server, `nano` with a `NanoServerHandler`, is fine), or (where avoidable) sleeps.
 - Prefer real input files over mocks of library types; do not re-test third-party behaviour.
 - Put tests in the existing class for the code under test (a new class gets its own test class). Follow the naming already used in the test class (typically `should<Outcome>[If|When|On]<Condition>`), and use `@Nested` classes, not comments, to separate sections.
 - Prefer `// Given` `// When` `// Then` markers, grouped logically where that reads better; favour text blocks for multi-line literals.
