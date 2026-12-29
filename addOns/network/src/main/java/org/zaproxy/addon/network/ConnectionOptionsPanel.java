@@ -186,7 +186,8 @@ class ConnectionOptionsPanel extends AbstractParamPanel {
             dnsPanel.setBorder(
                     BorderFactory.createTitledBorder(
                             null,
-                            Constant.messages.getString("conn.options.dns.title"),
+                            Constant.messages.getString(
+                                    "network.ui.options.connection.general.dns.title"),
                             TitledBorder.DEFAULT_JUSTIFICATION,
                             TitledBorder.DEFAULT_POSITION,
                             FontUtils.getFont(FontUtils.Size.standard)));
@@ -199,9 +200,10 @@ class ConnectionOptionsPanel extends AbstractParamPanel {
             JLabel dnsTtlSuccessfulLabel =
                     new JLabel(
                             Constant.messages.getString(
-                                    "conn.options.dns.ttlSuccessfulQueries.label"));
+                                    "network.ui.options.connection.general.dns.ttlsuccessful.label"));
             dnsTtlSuccessfulLabel.setToolTipText(
-                    Constant.messages.getString("conn.options.dns.ttlSuccessfulQueries.toolTip"));
+                    Constant.messages.getString(
+                            "network.ui.options.connection.general.dns.ttlsuccessful.toolTip"));
             dnsTtlSuccessfulLabel.setLabelFor(dnsTtlSuccessfulNumberSpinner);
 
             layout.setHorizontalGroup(

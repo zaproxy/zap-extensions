@@ -76,16 +76,16 @@
 							"param": "[(${helper.legacyEscapeTextAlertParam(instance, true)})]",
 							"attack": "[(${helper.legacyEscapeText(instance.attack, true)})]",
 							"evidence": "[(${helper.legacyEscapeText(instance.evidence, true)})]",
-							"otherinfo": "[(${helper.legacyEscapeText(instance.otherinfo, true)})]"
+							"otherinfo": "[(${helper.legacyEscapeText(instance.otherInfo, true)})]"
 						}[/th:block]
 					],
 					"count": "[(${instances.size})]",
 					"systemic": [[${helper.isSystemic(alertTree, alert.name, alert.risk)}]],
 					"solution": "[(${helper.legacyEscapeParagraph(alert.solution, true)})]",
-					"otherinfo": "[(${helper.legacyEscapeParagraph(alert.otherinfo, true)})]",
+					"otherinfo": "[(${helper.legacyEscapeParagraph(alert.otherInfo, true)})]",
 					"reference": "[(${helper.legacyEscapeParagraph(alert.reference, true)})]",
-					"cweid": "[(${alert.cweid})]",
-					"wascid": "[(${alert.wascid})]",
+					"cweid": "[(${alert.cweId})]",
+					"wascid": "[(${alert.wascId})]",
 					"sourceid": "[(${alert.sourceHistoryId})]"
 				}[#th:block th:if="${! alertState.last}"],[/th:block][/th:block]
 			]
@@ -102,12 +102,12 @@
 				"alertIds": [[(${step.alertIds})]],
 				"original":
 					{
-						"uri": "[(${helper.legacyEscapeText(step.originalMsg.requestHeader.uri, true)})]",
+						"uri": "[(${helper.legacyEscapeText(step.originalMsg.requestHeader.URI, true)})]",
 						"method": "[(${helper.legacyEscapeText(step.originalMsg.requestHeader.method, true)})]"
 					},
 				"replay":
 					{
-						"uri": "[(${helper.legacyEscapeText(step.replayMsg.requestHeader.uri, true)})]",
+						"uri": "[(${helper.legacyEscapeText(step.replayMsg.requestHeader.URI, true)})]",
 						"method": "[(${helper.legacyEscapeText(step.replayMsg.requestHeader.method, true)})]"
 					}
 				}[/th:block]
