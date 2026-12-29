@@ -4,6 +4,9 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Added
+- The Traditional JSON and XML Reports with requests and responses now include the number of Sites tree nodes actively scanned (Issue 7022).
+
 ### Changed
 - Update dependency.
 - Correct accessors in report templates.

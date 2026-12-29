@@ -54,6 +54,7 @@ import org.parosproxy.paros.extension.ExtensionLoader;
 import org.parosproxy.paros.model.Model;
 import org.parosproxy.paros.network.HttpRequestHeader;
 import org.zaproxy.addon.automation.JobResultData;
+import org.zaproxy.addon.automation.jobs.ActiveScanJobResultData;
 import org.zaproxy.addon.insights.internal.Insight;
 import org.zaproxy.zap.extension.alert.AlertNode;
 import org.zaproxy.zap.extension.scripts.internal.db.ScriptRunRecorder;
@@ -877,6 +878,44 @@ class ExtensionReportsJsonUnitTest extends TestUtils {
         assertThat(
                 outputs.getJSONObject(1).getString("message"),
                 is(equalTo(ReportTestUtils.ScriptDiagnosticsEscapeData.OUTPUT_MESSAGE)));
+    }
+
+    @Test
+    void shouldIncludeNumberOfNodesActivelyScannedInJsonPlusReport() throws Exception {
+        // Given
+        Template template = ReportTestUtils.getTemplateFromYamlFile("traditional-json-plus");
+        File f = File.createTempFile("traditional-json-plus-ascan", template.getExtension());
+        ReportData reportData = ReportTestUtils.getTestReportData();
+        reportData.setSections(template.getSections());
+        ActiveScanJobResultData ascanData = mock(ActiveScanJobResultData.class);
+        given(ascanData.getNumberScannedNodes()).willReturn(5);
+        reportData.addReportObjects(ActiveScanJobResultData.KEY, ascanData);
+
+        // When
+        File r =
+                new ExtensionReports()
+                        .generateReport(reportData, template, f.getAbsolutePath(), false);
+
+        // Then
+        assertThat(readJsonReport(r).getInt("nodesActivelyScanned"), is(equalTo(5)));
+    }
+
+    @Test
+    void shouldIncludeZeroNodesActivelyScannedInJsonPlusReportWithoutActiveScanData()
+            throws Exception {
+        // Given
+        Template template = ReportTestUtils.getTemplateFromYamlFile("traditional-json-plus");
+        File f = File.createTempFile("traditional-json-plus-no-ascan", template.getExtension());
+        ReportData reportData = ReportTestUtils.getTestReportData();
+        reportData.setSections(template.getSections());
+
+        // When
+        File r =
+                new ExtensionReports()
+                        .generateReport(reportData, template, f.getAbsolutePath(), false);
+
+        // Then
+        assertThat(readJsonReport(r).getInt("nodesActivelyScanned"), is(equalTo(0)));
     }
 
     private static JSONObject readJsonReport(File reportFile) throws IOException {

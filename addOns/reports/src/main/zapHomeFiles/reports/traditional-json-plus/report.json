@@ -2,7 +2,8 @@
     "@programName": [[${programName}]],
     "@version": [[${zapVersion}]],
     "@generated": [[${generatedString}]],
-	"created": [[${created}]],[#th:block th:if="${reportData.reportObjects.get('insightsList') != null}"]
+	"created": [[${created}]],
+	"nodesActivelyScanned": [(${reportData.reportObjects.get('activeScanData') != null ? reportData.reportObjects.get('activeScanData').numberScannedNodes : 0})],[#th:block th:if="${reportData.reportObjects.get('insightsList') != null}"]
 	"insights":[[#th:block th:each="ins, insState: ${reportData.reportObjects.get('insightsList')}"][#th:block th:if="${! insState.first}"],[/th:block]
 		{
 			"level": "[(${ins.level})]",

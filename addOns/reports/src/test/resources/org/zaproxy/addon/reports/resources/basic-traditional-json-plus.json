@@ -3,6 +3,7 @@
     "@version": "Dev Build",
     "@generated": "Wed, 29 Oct 2025 10:53:54",
     "created": "2025-10-29T10:53:54.887726Z",
+	"nodesActivelyScanned": 0,
     "site":[ 
         {
             "@name": "http://example.com",
