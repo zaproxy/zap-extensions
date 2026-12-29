@@ -54,8 +54,8 @@ public class HttpsInfoOutputPanel extends OutputPanel {
     private ExtensionAlert extensionAlert =
             Control.getSingleton().getExtensionLoader().getExtension(ExtensionAlert.class);
 
-    private ISession session;
     private IEngine dvEng;
+    private TlsInventory inventory;
     private HttpMessage baseMessage;
     private URL target = null;
 
@@ -91,18 +91,14 @@ public class HttpsInfoOutputPanel extends OutputPanel {
         return baseMessage;
     }
 
-    private void initSession(URL target) throws DeepVioletException {
+    private static ISession initSession(URL target) throws DeepVioletException {
         try {
-            this.session = DeepVioletFactory.initializeSession(target);
+            return DeepVioletFactory.initializeSession(target);
         } catch (DeepVioletException e) {
             throw new DeepVioletException(
                     "An exception occurred while initializing the DV session. " + e.getMessage(),
                     e.getCause());
         }
-    }
-
-    private ISession getSession() {
-        return session;
     }
 
     private void setDvEng(ISession session) throws DeepVioletException {
@@ -111,6 +107,10 @@ public class HttpsInfoOutputPanel extends OutputPanel {
 
     private IEngine getDvEng() {
         return dvEng;
+    }
+
+    private TlsInventory getInventory() {
+        return inventory;
     }
 
     private void doThreadedTasks() {
@@ -125,8 +125,9 @@ public class HttpsInfoOutputPanel extends OutputPanel {
                             View.getSingleton().showWarningDialog(missingMsg);
                             return;
                         }
+                        ISession session;
                         try {
-                            initSession(getTarget());
+                            session = initSession(getTarget());
                         } catch (DeepVioletException e) {
                             String warnMsg =
                                     Constant.messages.getString(
@@ -138,12 +139,17 @@ public class HttpsInfoOutputPanel extends OutputPanel {
                             return;
                         }
                         try {
-                            setDvEng(getSession());
+                            setDvEng(session);
                         } catch (DeepVioletException e) {
                             LOGGER.warn(e.getMessage(), e);
+                            return;
                         }
+                        inventory =
+                                TlsInventory.from(
+                                        TlsInventory.toHostAndPort(getTarget()), getDvEng());
                         showGeneral();
                         showCipherSuites();
+                        showPqcCompliance();
                     }
                 };
         httpsInfoThread.start();
@@ -153,21 +159,14 @@ public class HttpsInfoOutputPanel extends OutputPanel {
         StringBuilder content = new StringBuilder();
         content.append(
                 Constant.messages.getString("httpsinfo.general.server.leadin", target.getHost()));
-        try {
-            if (getDvEng().getCertificate() == null) {
-                content.append(Constant.messages.getString("httpsinfo.general.cert.notfound"));
-            } else {
-                content.append(Constant.messages.getString("httpsinfo.general.cert.heading"));
-                content.append("  ")
-                        .append(getCleanCertStringRepresentation(getDvEng().getCertificate()))
-                        .append(NEWLINE);
-            }
-        } catch (DeepVioletException e) {
-            String generalException =
-                    Constant.messages.getString("httpsinfo.general.exception", e.getMessage());
-            LOGGER.warn(generalException, e);
-            this.append(generalException);
-            return;
+        IX509Certificate certificate = getInventory().certificate();
+        if (certificate == null) {
+            content.append(Constant.messages.getString("httpsinfo.general.cert.notfound"));
+        } else {
+            content.append(Constant.messages.getString("httpsinfo.general.cert.heading"));
+            content.append("  ")
+                    .append(getCleanCertStringRepresentation(certificate))
+                    .append(NEWLINE);
         }
 
         this.append(content.toString());
@@ -259,6 +258,15 @@ public class HttpsInfoOutputPanel extends OutputPanel {
             }
         }
         this.append(cs.toString());
+    }
+
+    private void showPqcCompliance() {
+        TlsInventory inventory = getInventory();
+        this.append(
+                NEWLINE
+                        + inventory.formatSummary()
+                        + inventory.formatChain()
+                        + TlsInventory.formatViolations(PqcPolicy.DEFAULT.check(inventory)));
     }
 
     /**

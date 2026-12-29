@@ -22,6 +22,8 @@ package org.zaproxy.zap.extension.httpsinfo;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.emptyOrNullString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -34,6 +36,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.net.HttpURLConnection;
+import java.util.List;
 import java.util.Map;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
@@ -129,7 +132,7 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
 
         // Then
         assertThat(alerts, is(not(empty())));
-        assertThat(alerts, hasSize(2));
+        assertThat(alerts, hasSize(3));
 
         Alert infoAlert = alerts.get(0);
         assertThat(infoAlert.getAlertRef(), is(equalTo("10205-1")));
@@ -141,6 +144,24 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
         assertThat(failureAlert.getAlertRef(), is(equalTo("10205-2")));
         assertThat(failureAlert.getRisk(), is(equalTo(Alert.RISK_HIGH)));
         assertThat(failureAlert.getName(), is(notNullValue()));
+
+        Alert pqcAlert = alerts.get(2);
+        assertThat(pqcAlert.getAlertRef(), is(equalTo("10205-3")));
+        assertThat(pqcAlert.getRisk(), is(equalTo(Alert.RISK_INFO)));
+        assertThat(pqcAlert.getName(), is(equalTo("TLS Configuration and PQC Compliance Report")));
+        assertThat(pqcAlert.getOtherInfo(), startsWith("Host: example.com:443"));
+        assertThat(
+                pqcAlert.getOtherInfo(),
+                endsWith(
+                        TlsInventory.formatViolations(
+                                List.of(
+                                        "Protocol without PQC key exchange: TLSv1.1",
+                                        "Protocol without PQC key exchange: TLSv1.2",
+                                        "No PQC key exchange group supported (for example, X25519MLKEM768)",
+                                        "Cipher suite with a symmetric key smaller than 128 bits: TLS_RSA_WITH_3DES_EDE_CBC_SHA",
+                                        "Quantum-vulnerable certificate key: CN=example.com (RSA 2048)",
+                                        "Quantum-vulnerable certificate key: CN=Example CA (RSA 1024)"))));
+        assertThat(pqcAlert.getEvidence(), is(emptyOrNullString()));
     }
 
     @Test
@@ -197,8 +218,8 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
         rule.init(httpsMessage, parent);
         rule.scan();
 
-        // Then - info alert with cert details (may also have failure alert depending on DeepViolet)
-        assertThat(alertsRaised, hasSize(2));
+        // Then - info, failure and PQC alerts
+        assertThat(alertsRaised, hasSize(3));
         Alert infoAlert =
                 alertsRaised.stream()
                         .filter(a -> "10205-1".equals(a.getAlertRef()))
@@ -220,8 +241,8 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
         rule.init(httpsMessage, parent);
         rule.scan();
 
-        // Then - 2 alerts: info and failure (10205-2) for expired cert
-        assertThat(alertsRaised, hasSize(2));
+        // Then - 3 alerts: info, failure (10205-2) for expired cert and PQC
+        assertThat(alertsRaised, hasSize(3));
         Alert failureAlert =
                 alertsRaised.stream()
                         .filter(a -> "10205-2".equals(a.getAlertRef()))
@@ -243,8 +264,8 @@ class HttpsConfigScanRuleUnitTest extends ActiveScannerTestUtils<HttpsConfigScan
         rule.init(httpsMessage, parent);
         rule.scan();
 
-        // Then - 2 alerts: info and failure (10205-2) for revoked cert
-        assertThat(alertsRaised, hasSize(2));
+        // Then - 3 alerts: info, failure (10205-2) for revoked cert and PQC
+        assertThat(alertsRaised, hasSize(3));
         Alert failureAlert =
                 alertsRaised.stream()
                         .filter(a -> "10205-2".equals(a.getAlertRef()))

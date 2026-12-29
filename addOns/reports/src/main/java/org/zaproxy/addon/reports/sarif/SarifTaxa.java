@@ -23,12 +23,12 @@ import java.net.URI;
 
 public class SarifTaxa {
 
-    private SarifGuid sarifGUID;
+    private SarifGuid sarifGuid;
     private String id;
     URI helpUri;
 
-    public SarifTaxa(SarifGuid sarifGUID, String identifier) {
-        this.sarifGUID = sarifGUID;
+    public SarifTaxa(SarifGuid sarifGuid, String identifier) {
+        this.sarifGuid = sarifGuid;
         this.id = identifier;
     }
 
@@ -36,8 +36,8 @@ public class SarifTaxa {
         return helpUri;
     }
 
-    public String getGUID() {
-        return sarifGUID.getGuid();
+    public String getGuid() {
+        return sarifGuid.getGuid();
     }
 
     public String getId() {

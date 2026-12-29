@@ -111,7 +111,8 @@ public class ServerConnectionEstablisher {
             if (!handshakeConfig.getHttpMessage().getResponseHeader().isEmpty()) {
                 if (!redirectionValidator.isRequestValid()) {
                     throw new RequestOutOfScopeException(
-                            Constant.messages.getString("manReq.outofscope.redirection.warning"),
+                            Constant.messages.getString(
+                                    "websocket.manual_send.exception.outofscope.redirection"),
                             redirectionValidator.getInvalidRedirection());
                 }
             }

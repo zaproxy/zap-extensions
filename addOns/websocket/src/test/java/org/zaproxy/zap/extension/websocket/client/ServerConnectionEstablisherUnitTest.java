@@ -21,21 +21,37 @@ package org.zaproxy.zap.extension.websocket.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import fi.iki.elonen.NanoHTTPD;
+import org.apache.commons.httpclient.URI;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.parosproxy.paros.Constant;
+import org.parosproxy.paros.control.Control;
+import org.parosproxy.paros.control.Control.Mode;
+import org.parosproxy.paros.model.Model;
+import org.parosproxy.paros.model.OptionsParam;
 import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.zap.extension.websocket.ExtensionWebSocket;
 import org.zaproxy.zap.extension.websocket.WebSocketProxy;
 import org.zaproxy.zap.extension.websocket.utility.WebSocketUtils;
+import org.zaproxy.zap.testutils.NanoServerHandler;
 import org.zaproxy.zap.testutils.WebSocketTestUtils;
 import org.zaproxy.zap.testutils.websocket.server.NanoWebSocketConnection;
 import org.zaproxy.zap.testutils.websocket.server.NanoWebSocketTestServer;
 
 class ServerConnectionEstablisherUnitTest extends WebSocketTestUtils {
     private static final String HOST_NAME = "localhost";
+
+    @AfterEach
+    void stopHttpServer() {
+        stopServer();
+    }
 
     @BeforeEach
     void openWebSocketServer() throws Exception {
@@ -95,5 +111,45 @@ class ServerConnectionEstablisherUnitTest extends WebSocketTestUtils {
                         handshakeRequest
                                 .getRequestHeader()
                                 .getHeader(HttpHandshakeBuilder.SEC_WEB_SOCKET_KEY)));
+    }
+
+    @Test
+    void shouldReportOutOfScopeRedirectionWithWebSocketMessage() throws Exception {
+        // Given
+        startServer();
+        Model model = mock();
+        OptionsParam options = mock();
+        when(model.getOptionsParam()).thenReturn(options);
+        when(options.getViewParam()).thenReturn(mock());
+        Control.initSingletonForTesting(model, mock());
+        Control.getSingleton().setMode(Mode.safe);
+        nano.addHandler(
+                new NanoServerHandler("/") {
+                    @Override
+                    protected NanoHTTPD.Response serve(NanoHTTPD.IHTTPSession session) {
+                        NanoHTTPD.Response response =
+                                NanoHTTPD.newFixedLengthResponse(
+                                        NanoHTTPD.Response.Status.REDIRECT,
+                                        NanoHTTPD.MIME_PLAINTEXT,
+                                        "");
+                        response.addHeader("Location", "http://example.org/out");
+                        return response;
+                    }
+                });
+        HttpMessage handshakeRequest =
+                new HttpMessage(
+                        new URI("http://localhost:" + nano.getListeningPort() + "/", false));
+
+        // When / Then
+        RequestOutOfScopeException exception =
+                assertThrows(
+                        RequestOutOfScopeException.class,
+                        () ->
+                                new ServerConnectionEstablisher()
+                                        .send(new HandshakeConfig(handshakeRequest, true, false)));
+        assertEquals(
+                Constant.messages.getString(
+                        "websocket.manual_send.exception.outofscope.redirection"),
+                exception.getMessage());
     }
 }

@@ -21,6 +21,7 @@ package org.zaproxy.addon.authhelper.report;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
@@ -85,6 +86,7 @@ import org.zaproxy.zap.authentication.AuthenticationMethod;
 import org.zaproxy.zap.authentication.AuthenticationMethod.AuthCheckingStrategy;
 import org.zaproxy.zap.authentication.ManualAuthenticationMethodType;
 import org.zaproxy.zap.authentication.ManualAuthenticationMethodType.ManualAuthenticationMethod;
+import org.zaproxy.zap.authentication.ScriptBasedAuthenticationMethodType;
 import org.zaproxy.zap.extension.alert.AlertNode;
 import org.zaproxy.zap.extension.stats.ExtensionStats;
 import org.zaproxy.zap.extension.stats.InMemoryStats;
@@ -1278,6 +1280,156 @@ class ExtensionAuthhelperReportUnitTest extends TestUtils {
     }
 
     @Test
+    void shouldReportPassingCaseWithSuccessStatsOnHostNotInContext() {
+        // Given
+        String site = "http://localhost:8000";
+        String loginHost = "https://login.example.com";
+        InMemoryStats stats = new InMemoryStats();
+        stats.counterInc(loginHost, AuthenticationHelper.AUTH_SUCCESS_STATS);
+        stats.counterInc(site, AuthenticationMethod.AUTH_STATE_LOGGED_IN_STATS, 1);
+
+        // When
+        AuthReportData ard =
+                handleReport(
+                        site,
+                        new ScriptBasedAuthenticationMethodType().createAuthenticationMethod(0),
+                        stats);
+
+        // Then
+        assertThat(ard.getSummaryItems().get(0).key(), is(equalTo("auth.summary.auth")));
+        assertThat(ard.getSummaryItems().get(0).passed(), is(equalTo(true)));
+        assertThat(ard.getFailureDetails(), is(nullValue()));
+        assertThat(hasStatOnSite(ard, loginHost), is(equalTo(true)));
+    }
+
+    @Test
+    void shouldReportFailingCaseWithMoreFailuresOnHostNotInContext() {
+        // Given
+        String site = "http://localhost:8000";
+        String loginHost = "https://login.example.com";
+        InMemoryStats stats = new InMemoryStats();
+        stats.counterInc(loginHost, AuthenticationHelper.AUTH_SUCCESS_STATS);
+        stats.counterInc(loginHost, AuthenticationHelper.AUTH_FAILURE_STATS, 2);
+        stats.counterInc(site, AuthenticationMethod.AUTH_STATE_LOGGED_IN_STATS, 1);
+
+        // When
+        AuthReportData ard =
+                handleReport(
+                        site,
+                        new ScriptBasedAuthenticationMethodType().createAuthenticationMethod(0),
+                        stats);
+
+        // Then
+        assertThat(ard.getSummaryItems().get(0).passed(), is(equalTo(false)));
+        assertThat(ard.getFailureDetails(), contains(FailureDetail.LOGIN_FAILURES));
+    }
+
+    @Test
+    void shouldReportFailuresOnHostNotInContextWithoutSuccessStatsOnAnyHost() {
+        // Given
+        String site = "http://localhost:8000";
+        InMemoryStats stats = new InMemoryStats();
+        stats.counterInc("https://login.example.com", AuthenticationHelper.AUTH_FAILURE_STATS);
+        stats.counterInc(site, AuthenticationMethod.AUTH_STATE_LOGGED_IN_STATS, 1);
+
+        // When
+        AuthReportData ard =
+                handleReport(
+                        site,
+                        new ScriptBasedAuthenticationMethodType().createAuthenticationMethod(0),
+                        stats);
+
+        // Then
+        assertThat(ard.getSummaryItems().get(0).passed(), is(equalTo(false)));
+        assertThat(
+                ard.getFailureDetails(),
+                contains(FailureDetail.NO_SUCCESSFUL_LOGINS, FailureDetail.LOGIN_FAILURES));
+    }
+
+    @Test
+    void shouldNotUseHostsNotInContextIfLoginStatsInContext() {
+        // Given
+        String site = "http://localhost:8000";
+        String loginHost = "https://login.example.com";
+        InMemoryStats stats = new InMemoryStats();
+        stats.counterInc(site, AuthenticationHelper.AUTH_FAILURE_STATS);
+        stats.counterInc(loginHost, AuthenticationHelper.AUTH_SUCCESS_STATS);
+        stats.counterInc(site, AuthenticationMethod.AUTH_STATE_LOGGED_IN_STATS, 1);
+
+        // When
+        AuthReportData ard =
+                handleReport(
+                        site,
+                        new ScriptBasedAuthenticationMethodType().createAuthenticationMethod(0),
+                        stats);
+
+        // Then
+        assertThat(ard.getSummaryItems().get(0).passed(), is(equalTo(false)));
+        assertThat(
+                ard.getFailureDetails(),
+                contains(FailureDetail.NO_SUCCESSFUL_LOGINS, FailureDetail.LOGIN_FAILURES));
+        assertThat(hasStatOnSite(ard, loginHost), is(equalTo(false)));
+    }
+
+    @Test
+    void shouldNotUseHostsNotInContextForNonScriptMethod() {
+        // Given
+        String site = "http://localhost:8000";
+        String loginHost = "https://login.example.com";
+        InMemoryStats stats = new InMemoryStats();
+        stats.counterInc(loginHost, AuthenticationHelper.AUTH_SUCCESS_STATS);
+        stats.counterInc(site, AuthenticationMethod.AUTH_STATE_LOGGED_IN_STATS, 1);
+
+        // When
+        AuthReportData ard = handleOAuth2Report(site, "http://localhost:8180", stats);
+
+        // Then
+        assertThat(ard.getSummaryItems().get(0).passed(), is(equalTo(false)));
+        assertThat(ard.getFailureDetails(), contains(FailureDetail.NO_SUCCESSFUL_LOGINS));
+        assertThat(hasStatOnSite(ard, loginHost), is(equalTo(false)));
+    }
+
+    @Test
+    void shouldNotUseHostsNotInContextForClientScriptMethod() {
+        // Given
+        String site = "http://localhost:8000";
+        String loginHost = "https://login.example.com";
+        InMemoryStats stats = new InMemoryStats();
+        stats.counterInc(loginHost, AuthenticationHelper.AUTH_SUCCESS_STATS);
+        stats.counterInc(site, AuthenticationMethod.AUTH_STATE_LOGGED_IN_STATS, 1);
+
+        // When
+        AuthReportData ard =
+                handleReport(
+                        site,
+                        new ClientScriptBasedAuthenticationMethodType()
+                                .createAuthenticationMethod(0),
+                        stats);
+
+        // Then
+        assertThat(hasStatOnSite(ard, loginHost), is(equalTo(false)));
+    }
+
+    @Test
+    void shouldGetHostsWithAnyStatExcludingGivenHosts() {
+        // Given
+        InMemoryStats stats = new InMemoryStats();
+        stats.counterInc("https://a.example.com", AuthenticationHelper.AUTH_SUCCESS_STATS);
+        stats.counterInc("https://b.example.com", AuthenticationHelper.AUTH_SUCCESS_STATS);
+        stats.counterInc("https://c.example.com", AuthenticationHelper.AUTH_FAILURE_STATS);
+        stats.counterInc("https://d.example.com", AuthenticationMethod.AUTH_STATE_LOGGED_IN_STATS);
+        // When
+        List<String> hosts =
+                ExtensionAuthhelperReport.AuthReportDataHandler.getHostsWithAnyStat(
+                        stats,
+                        List.of("https://a.example.com"),
+                        AuthenticationHelper.AUTH_SUCCESS_STATS,
+                        AuthenticationHelper.AUTH_FAILURE_STATS);
+        // Then
+        assertThat(hosts, containsInAnyOrder("https://b.example.com", "https://c.example.com"));
+    }
+
+    @Test
     void shouldGetNoOtherAuthHostsWithoutPollUrlOrOAuth2() throws Exception {
         // Given
         AuthenticationMethod authMethod =
@@ -1406,13 +1558,22 @@ class ExtensionAuthhelperReportUnitTest extends TestUtils {
 
     private static AuthReportData handleOAuth2Report(
             String site, String tokenHost, InMemoryStats stats) {
+        OAuth2AuthenticationMethod authMethod =
+                new OAuth2AuthenticationMethodType().createAuthenticationMethod(0);
+        authMethod.setTokenEndpoint(tokenHost + "/token");
+        return handleReport(site, authMethod, stats);
+    }
+
+    private static boolean hasStatOnSite(AuthReportData ard, String site) {
+        return ard.getStatisticsImpl().stream().anyMatch(e -> site.equals(e.site()));
+    }
+
+    private static AuthReportData handleReport(
+            String site, AuthenticationMethod authMethod, InMemoryStats stats) {
         ExtensionAuthhelperReport.AuthReportDataHandler dataHandler =
                 new ExtensionAuthhelperReport.AuthReportDataHandler();
         ReportData reportData = new ReportData("auth-report-test");
         Context context = mock(Context.class);
-        OAuth2AuthenticationMethod authMethod =
-                new OAuth2AuthenticationMethodType().createAuthenticationMethod(0);
-        authMethod.setTokenEndpoint(tokenHost + "/token");
         authMethod.setAuthCheckingStrategy(AuthCheckingStrategy.EACH_RESP);
         given(context.getAuthenticationMethod()).willReturn(authMethod);
         given(context.getIncludeInContextRegexs()).willReturn(List.of(site + ".*"));

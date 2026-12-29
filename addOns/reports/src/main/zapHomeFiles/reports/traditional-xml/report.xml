@@ -30,7 +30,7 @@
 									<param th:text="${instance.param}"></param>
 									<attack th:text="${instance.attack}"></attack>
 									<evidence th:text="${instance.evidence}"></evidence>
-									<otherinfo th:text="${instance.otherinfo}"></otherinfo>
+									<otherinfo th:text="${instance.otherInfo}"></otherinfo>
 								</instance>
 							</th:block>
 						</instances>
@@ -40,11 +40,11 @@
 						<solution
 							th:text="${helper.legacyEscapeParagraph(alert.solution)}"></solution>
 						<otherinfo
-							th:text="${helper.legacyEscapeParagraph(alert.otherinfo)}"></otherinfo>
+							th:text="${helper.legacyEscapeParagraph(alert.otherInfo)}"></otherinfo>
 						<reference
 							th:text="${helper.legacyEscapeParagraph(alert.reference)}"></reference>
-						<cweid th:text="${alert.cweid}"></cweid>
-						<wascid th:text="${alert.wascid}"></wascid>
+						<cweid th:text="${alert.cweId}"></cweid>
+						<wascid th:text="${alert.wascId}"></wascid>
 						<sourceid th:text="${alert.sourceHistoryId}"></sourceid>
 					</alertitem>
 				</th:block>
