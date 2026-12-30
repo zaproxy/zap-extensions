@@ -54,7 +54,9 @@ public class UserControlledHTMLAttributesScanRule extends PluginPassiveScanner
         implements CommonPassiveScanRuleInfo {
 
     private static final Pattern META_REFRESH_URL =
-            Pattern.compile("^\\s*?[0-9]+?\\s*?;\\s*?url\\s*?=\\s*[\"']?([^'\"]*)[\"']?\\s*");
+            Pattern.compile(
+                    "^\\s*[0-9]+\\s*;\\s*url\\s*=\\s*(['\"]?)(.*?)\\1\\s*$",
+                    Pattern.CASE_INSENSITIVE);
 
     /** Prefix for internationalized messages used by this rule */
     private static final String MESSAGE_PREFIX = "pscanrules.usercontrolledhtmlattributes.";
@@ -139,7 +141,7 @@ public class UserControlledHTMLAttributesScanRule extends PluginPassiveScanner
                 && attribute.getName().equalsIgnoreCase("content")) {
             Matcher refreshMatcher = META_REFRESH_URL.matcher(attrValue);
             if (refreshMatcher.matches()) {
-                attrValue = refreshMatcher.group(1).trim();
+                attrValue = refreshMatcher.group(2).trim();
             }
         }
 

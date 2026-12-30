@@ -239,6 +239,28 @@ class UserControlledHTMLAttributesScanRuleUnitTest
         assertThat(alertsRaised.get(0).getParam(), equalTo("place"));
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "0; url=http://example.com/?q='x'",
+                "0; url=&quot;http://example.com/?q='x'&quot;"
+            })
+    void shouldRaiseAlertIfRequestParamValuesUsedInMetaRefreshUrlContainingQuotes(String content)
+            throws Exception {
+        // Given
+        HttpMessage msg = createMessage();
+        msg.getRequestHeader()
+                .setURI(new URI("http://example.com/i.php?place=http://example.com/?q='x'", true));
+        msg.setResponseBody(
+                "<html><meta http-equiv=\"refresh\" content=\"" + content + "\"></html>");
+        given(passiveScanData.isPage200(any())).willReturn(true);
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised.size(), equalTo(1));
+        assertThat(alertsRaised.get(0).getParam(), equalTo("place"));
+    }
+
     @Test
     void shouldRaiseAlertIfRequestParamValuesUsedInMetaRefresh() throws Exception {
         // Given
