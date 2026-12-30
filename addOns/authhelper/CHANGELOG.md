@@ -3,7 +3,7 @@ All notable changes to this add-on will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## Unreleased
+## [0.46.0] - 2026-12-30
 ### Added
 - Diagnostics for AI Assisted Authentication, including screenshots of each page and action, and the LLM prompts and replies, which are added to the History tab when the diagnostics are imported.
 
@@ -457,6 +457,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - Support of authentication request identification and configuration.
 
+[0.46.0]: https://github.com/zaproxy/zap-extensions/releases/authhelper-v0.46.0
 [0.45.0]: https://github.com/zaproxy/zap-extensions/releases/authhelper-v0.45.0
 [0.44.0]: https://github.com/zaproxy/zap-extensions/releases/authhelper-v0.44.0
 [0.43.0]: https://github.com/zaproxy/zap-extensions/releases/authhelper-v0.43.0
