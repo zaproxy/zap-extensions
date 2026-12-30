@@ -3,7 +3,7 @@
 
   "manifest_version": 3,
   "name": "ZAP by Checkmarx Browser Extension",
-  "version": "0.3.0",
+  "version": "0.3.5",
   "icons": {
     "16": "assets/icons/zap16x16.png",
     "32": "assets/icons/zap32x32.png",
@@ -14,7 +14,7 @@
   "description": "A browser extension which allows ZAP to access the client side of a web app.",
   "homepage_url": "https://github.com/zaproxy/browser-extension/",
   "short_name": "ZAP by Checkmarx Extension",
-  "incognito": "spanning",
+  "incognito": "split",
   "permissions": [
     "tabs",
     "cookies",

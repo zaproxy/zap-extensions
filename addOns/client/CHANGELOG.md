@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 ### Changed
 - Expanded the recorder help with troubleshooting guidance.
+- Updated Chrome and Firefox full extensions to v0.3.5.
 
 ## [0.36.0] - 2026-12-18
 ### Added
