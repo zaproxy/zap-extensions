@@ -3,6 +3,9 @@ All notable changes to this add-on will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## Unreleased
+
+
 ## [0.46.0] - 2026-12-30
 ### Added
 - Diagnostics for AI Assisted Authentication, including screenshots of each page and action, and the LLM prompts and replies, which are added to the History tab when the diagnostics are imported.
