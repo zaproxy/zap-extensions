@@ -3,6 +3,15 @@ All notable changes to this add-on will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## Unreleased
+### Added
+- The script which checks the authentication reports can check the AI Assisted Authentication (`checkAiAuth` and related vars).
+- Plans which check the authentication report for browser based and client script authentication when the session
+  handling and the verification are auto-detected (`browser-verif-autodetect.yaml`, `client-verif-autodetect.yaml`).
+
+### Changed
+- The AI auth tests to generate and check the authentication report, with the shared check script.
+
 ## 2026-12-22
 ### Added
 - The authentication report test app also serves the login endpoint on a third party domain (`https://login.auth-report.zap`), and a plan which checks the report when script based authentication logs in on it (`script-report-third-party-pass.yaml`).

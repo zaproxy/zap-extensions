@@ -60,6 +60,7 @@ import org.parosproxy.paros.model.HistoryReference;
 import org.parosproxy.paros.model.Model;
 import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.view.View;
+import org.zaproxy.addon.authhelper.AuthenticationDiagnostics;
 import org.zaproxy.addon.authhelper.AuthhelperParam;
 import org.zaproxy.addon.authhelper.ExtensionAuthhelper;
 import org.zaproxy.addon.authhelper.internal.InitiatorHistoryType;
@@ -566,7 +567,10 @@ public class AllDiagnosticsPanel extends AbstractPanel {
                 message.setResponseFromTargetHost(true);
 
                 Integer initiatorData = (Integer) messageData.get("initiator");
-                int initiator = initiatorData != null ? initiatorData : 0;
+                int initiator =
+                        initiatorData != null
+                                ? initiatorData
+                                : AuthenticationDiagnostics.UNKNOWN_INITIATOR;
                 HistoryReference ref =
                         new HistoryReference(
                                 Model.getSingleton().getSession(),
@@ -576,7 +580,8 @@ public class AllDiagnosticsPanel extends AbstractPanel {
                 ref.setTags(
                         List.of(
                                 Constant.messages.getString(
-                                        "authhelper.authdiags.message.tag.initiator", initiator),
+                                        "authhelper.authdiags.message.tag.initiator",
+                                        String.valueOf(initiator)),
                                 Constant.messages.getString(
                                         "authhelper.authdiags.message.tag.id",
                                         messageCount.incrementAndGet())));
@@ -585,7 +590,13 @@ public class AllDiagnosticsPanel extends AbstractPanel {
                     EventQueue.invokeLater(
                             () -> {
                                 extensionHistory.addHistory(ref);
-                                SessionStructure.addPath(extensionHistory.getModel(), ref, message);
+                                // The exchanges with the LLM are not requests to the target, so
+                                // they are not added to the Sites tree, where they could be
+                                // attacked.
+                                if (initiator != InitiatorHistoryType.LLM_EXCHANGE_INITIATOR) {
+                                    SessionStructure.addPath(
+                                            extensionHistory.getModel(), ref, message);
+                                }
                             });
                 }
 

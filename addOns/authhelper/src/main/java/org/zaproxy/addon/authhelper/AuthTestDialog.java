@@ -686,6 +686,7 @@ public class AuthTestDialog extends StandardFieldsDialog {
                     aiSupport.setBrowserId(browserId);
                     aiSupport.setLoginPageWait(this.getIntValue(LOGIN_WAIT_LABEL));
                     aiSupport.setHint(hintArea.getText());
+                    aiSupport.setDiagnostics(getBoolValue(RECORD_DIAGNOSTICS_LABEL));
                 }
                 reloadAuthenticationMethod(am);
                 context.setAuthenticationMethod(am);

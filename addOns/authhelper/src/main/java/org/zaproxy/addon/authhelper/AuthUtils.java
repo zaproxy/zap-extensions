@@ -1694,9 +1694,9 @@ public class AuthUtils {
      * @param authMsg the authentication message
      * @param lastPageMsg the last page the browser landed on, might be {@code null}
      * @param diags the diagnostics
-     * @return {@code true} if authenticated, {@code false} otherwise
+     * @return the result of the verification, never {@code null}
      */
-    public static boolean verifyAuthentication(
+    public static Verification verifyAuthentication(
             AuthenticationMethod method,
             User user,
             HttpMessage authMsg,
@@ -1705,11 +1705,30 @@ public class AuthUtils {
         HttpMessage verifMsg =
                 getVerificationMessage(method.getAuthCheckingStrategy(), authMsg, lastPageMsg);
         return handleVerification(
-                diags.recordVerification(
-                        verifMsg, () -> method.isAuthenticated(verifMsg, user, true)),
-                authMsg,
-                user,
-                VERIFICATION_FAILED);
+                        diags.recordVerification(
+                                verifMsg, () -> method.isAuthenticated(verifMsg, user, true)),
+                        authMsg,
+                        user,
+                        VERIFICATION_FAILED)
+                ? Verification.VERIFIED
+                : Verification.FAILED;
+    }
+
+    /** The result of the verification of a login. */
+    public enum Verification {
+        /** The user was found to be authenticated. */
+        VERIFIED,
+        /** The user was found not to be authenticated. */
+        FAILED;
+
+        /**
+         * Tells whether the login is accepted, that is, the user was found to be authenticated.
+         *
+         * @return {@code true} if accepted, {@code false} otherwise.
+         */
+        public boolean isAccepted() {
+            return this == VERIFIED;
+        }
     }
 
     static HttpMessage getVerificationMessage(
