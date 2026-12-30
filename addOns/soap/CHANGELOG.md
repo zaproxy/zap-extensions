@@ -3,7 +3,7 @@ All notable changes to this add-on will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## Unreleased
+## [33] - 2026-12-30
 ### Added
 - Allow to set the user in the Automation Framework soap job, the requests are sent authenticated with the user.
 
@@ -225,6 +225,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - First version
 
+[33]: https://github.com/zaproxy/zap-extensions/releases/soap-v33
 [32]: https://github.com/zaproxy/zap-extensions/releases/soap-v32
 [31]: https://github.com/zaproxy/zap-extensions/releases/soap-v31
 [30]: https://github.com/zaproxy/zap-extensions/releases/soap-v30

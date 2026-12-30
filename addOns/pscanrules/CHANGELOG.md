@@ -3,7 +3,7 @@ All notable changes to this add-on will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## Unreleased
+## [81] - 2026-12-30
 ### Changed
 - Updated nginx known vulnerabilities from the nginx security advisories.
 - Updated Apache HTTP Server known vulnerabilities from the Apache HTTP Server project CVE records.
@@ -751,6 +751,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 
 
+[81]: https://github.com/zaproxy/zap-extensions/releases/pscanrules-v81
 [80]: https://github.com/zaproxy/zap-extensions/releases/pscanrules-v80
 [79]: https://github.com/zaproxy/zap-extensions/releases/pscanrules-v79
 [78]: https://github.com/zaproxy/zap-extensions/releases/pscanrules-v78
