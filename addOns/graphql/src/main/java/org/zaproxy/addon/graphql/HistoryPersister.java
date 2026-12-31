@@ -27,6 +27,7 @@ import org.parosproxy.paros.model.HistoryReference;
 import org.parosproxy.paros.model.Model;
 import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpSender;
+import org.zaproxy.zap.utils.ErrorUtils;
 import org.zaproxy.zap.utils.Stats;
 import org.zaproxy.zap.utils.ThreadUtils;
 
@@ -49,7 +50,9 @@ public class HistoryPersister implements RequesterListener {
                             message);
             Stats.incCounter(GraphQlStats.MESSAGES_ADDED);
         } catch (Exception e) {
-            LOGGER.error(e.getMessage(), e);
+            if (!handleDiskSpaceException(e)) {
+                LOGGER.error(e.getMessage(), e);
+            }
             return;
         }
 
@@ -65,8 +68,20 @@ public class HistoryPersister implements RequesterListener {
                                 .addPath(historyRef, message);
                     });
         } catch (Exception e) {
-            LOGGER.error("Could not add message to sites tree.", e);
+            if (!handleDiskSpaceException(e)) {
+                LOGGER.error("Could not add message to sites tree.", e);
+            }
             return;
         }
+    }
+
+    private static boolean handleDiskSpaceException(Exception e) {
+        if (ErrorUtils.handleDiskSpaceException(e)) {
+            if (Thread.currentThread() instanceof ParserThread parserThread) {
+                parserThread.stopParser();
+            }
+            return true;
+        }
+        return false;
     }
 }
