@@ -1227,6 +1227,85 @@ class CrossSiteScriptingScanRuleUnitTest extends ActiveScannerTest<CrossSiteScri
         assertThat(alertsRaised.get(0).getConfidence(), equalTo(Alert.CONFIDENCE_MEDIUM));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"InputInLinkHref.html", "InputInObjectData.html"})
+    void shouldNotReportJavaScriptSchemeInUrlAttributeOfTagThatDoesNotExecuteIt(String template)
+            throws NullPointerException, IOException {
+        String test = "/shouldNotReportJavaScriptSchemeInUrlAttributeOfTagThatDoesNotExecuteIt/";
+
+        this.nano.addHandler(
+                new NanoServerHandler(test) {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        String name = getFirstParamValue(session, "name");
+                        String response;
+                        if (name != null) {
+                            // Encode angle brackets and quotes so that only the scheme can be
+                            // injected
+                            name =
+                                    name.replace("<", "&lt;")
+                                            .replace(">", "&gt;")
+                                            .replace("\"", "&quot;")
+                                            .replace("'", "&#39;");
+                            response = getHtml(template, new String[][] {{"name", name}});
+                        } else {
+                            response = getHtml("NoInput.html");
+                        }
+                        return newFixedLengthResponse(response);
+                    }
+                });
+
+        HttpMessage msg = this.getHttpMessage(test + "?name=file.html");
+
+        this.rule.init(msg, this.parent);
+
+        this.rule.scan();
+
+        assertThat(alertsRaised.size(), equalTo(0));
+    }
+
+    @Test
+    void shouldReportJavaScriptSchemeInAnchorHrefWithEncodedQuotesAndAngleBrackets()
+            throws NullPointerException, IOException {
+        String test = "/shouldReportJavaScriptSchemeInAnchorHrefWithEncodedQuotesAndAngleBrackets/";
+
+        this.nano.addHandler(
+                new NanoServerHandler(test) {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        String name = getFirstParamValue(session, "name");
+                        String response;
+                        if (name != null) {
+                            name =
+                                    name.replace("<", "&lt;")
+                                            .replace(">", "&gt;")
+                                            .replace("\"", "&quot;")
+                                            .replace("'", "&#39;");
+                            response =
+                                    getHtml(
+                                            "InputInAnchorHref.html",
+                                            new String[][] {{"name", name}});
+                        } else {
+                            response = getHtml("NoInput.html");
+                        }
+                        return newFixedLengthResponse(response);
+                    }
+                });
+
+        HttpMessage msg = this.getHttpMessage(test + "?name=file.html");
+
+        this.rule.init(msg, this.parent);
+
+        this.rule.scan();
+
+        assertThat(alertsRaised.size(), equalTo(1));
+        assertThat(alertsRaised.get(0).getEvidence(), equalTo("javascript:alert(1);"));
+        assertThat(alertsRaised.get(0).getParam(), equalTo("name"));
+        assertThat(alertsRaised.get(0).getAttack(), equalTo("javascript:alert(1);"));
+        assertThat(alertsRaised.get(0).getRisk(), equalTo(Alert.RISK_HIGH));
+        assertThat(alertsRaised.get(0).getConfidence(), equalTo(Alert.CONFIDENCE_MEDIUM));
+    }
+
     @Test
     void shouldReportXssInScriptIdTag() throws NullPointerException, IOException {
         String test = "/shouldReportXssInScriptIdTag/";

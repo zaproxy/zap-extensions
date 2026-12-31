@@ -552,6 +552,10 @@ public class CrossSiteScriptingScanRule extends AbstractAppParamPlugin
     }
 
     private static boolean isJavaScriptSchemeInjectionValid(HtmlContext ctx) {
+        String tag = ctx.getParentTag();
+        if ("link".equalsIgnoreCase(tag) || "object".equalsIgnoreCase(tag)) {
+            return false;
+        }
         return ctx.getTagAttributeValue().stripLeading().startsWith(ctx.getTarget());
     }
 
