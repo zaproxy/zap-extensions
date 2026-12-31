@@ -119,7 +119,8 @@ public class InPageBannerInfoLeakScanRule extends PluginPassiveScanner
 
     public enum BannerPattern {
         TOMCAT_PATTERN(Pattern.compile("Tomcat\\/\\d\\.\\d\\.\\d{1,2}", Pattern.CASE_INSENSITIVE)),
-        APACHE_PATTERN(Pattern.compile("Apache\\/\\d\\.\\d\\.\\d{1,2}", Pattern.CASE_INSENSITIVE)),
+        APACHE_PATTERN(
+                Pattern.compile("Apache\\/\\d\\.\\d(?:\\.\\d{1,2})?", Pattern.CASE_INSENSITIVE)),
         NGINX_PATTERN(
                 Pattern.compile("nginx\\/\\d\\.\\d{1,2}\\.\\d{1,2}", Pattern.CASE_INSENSITIVE)),
         JETTY_PATTERN(Pattern.compile("Jetty:\\/\\/\\d\\.\\d{1,2}", Pattern.CASE_INSENSITIVE)),

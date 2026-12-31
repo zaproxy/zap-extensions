@@ -208,6 +208,51 @@ class TimestampDisclosureScanRuleUnitTest extends PassiveScannerTest<TimestampDi
         assertEquals(now, alertsRaised.get(0).getEvidence());
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{\"date\":%s}",
+                "[1,%s,2]",
+                "?ts=%s",
+                "{\"expires\":%s}",
+                "createdAt=%s",
+                "/api/v1/items?x=1&timestamp=%s"
+            })
+    void shouldRaiseAlertOnMillisecondTimestamp(String template) throws Exception {
+        // Given
+        String now = String.valueOf(System.currentTimeMillis());
+        HttpMessage msg = createBodyMessage(template.formatted(now));
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertEquals(1, alertsRaised.size());
+        assertEquals(now, alertsRaised.get(0).getEvidence());
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"/img/logo-%s.png", "/files/%s/x", "id=%s", "v1.%s", "results=%s", "%s-abc"})
+    void shouldNotRaiseAlertOnMillisecondLikeIds(String template) throws Exception {
+        // Given
+        String now = String.valueOf(System.currentTimeMillis());
+        HttpMessage msg = createBodyMessage(template.formatted(now));
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertEquals(0, alertsRaised.size());
+    }
+
+    @Test
+    void shouldNotRaiseAlertOnMillisecondTimestampOutOfRange() throws Exception {
+        // Given
+        long twentyYearsAgo = ZonedDateTime.now().minusYears(20).toInstant().toEpochMilli();
+        HttpMessage msg = createMessage(String.valueOf(twentyYearsAgo));
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertEquals(0, alertsRaised.size());
+    }
+
     @Test
     void shouldRaiseAlertOnTimeStampWhenWithinPastYear() throws Exception {
         // Given
@@ -543,13 +588,16 @@ class TimestampDisclosureScanRuleUnitTest extends PassiveScannerTest<TimestampDi
     }
 
     private static HttpMessage createMessage(String timestamp) throws URIException {
+        return createBodyMessage("{\"date\":" + timestamp + "}");
+    }
+
+    private static HttpMessage createBodyMessage(String body) throws URIException {
         HttpRequestHeader requestHeader = new HttpRequestHeader();
         requestHeader.setURI(new URI("http://example.com", false));
 
         HttpMessage msg = new HttpMessage();
         msg.setRequestHeader(requestHeader);
 
-        String body = "{\"date\":" + timestamp + "}";
         msg.setResponseBody(body);
         return msg;
     }

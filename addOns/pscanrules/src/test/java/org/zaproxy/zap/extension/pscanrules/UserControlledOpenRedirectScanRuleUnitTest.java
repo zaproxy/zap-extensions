@@ -30,6 +30,7 @@ import org.apache.commons.httpclient.URI;
 import org.apache.commons.httpclient.URIException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.parosproxy.paros.core.scanner.Alert;
 import org.parosproxy.paros.network.HtmlParameter;
@@ -164,6 +165,45 @@ class UserControlledOpenRedirectScanRuleUnitTest
         // Then
         assertThat(alertsRaised.size(), equalTo(1));
         assertThat(alertsRaised.get(0).getParam(), equalTo("place"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "//evil.com, //evil.com",
+        "evil.com, //evil.com/path",
+        "//evil.com/x, //evil.com/x"
+    })
+    void shouldRaiseAlertIfResponseIsRedirectHasProtocolRelativeLocationHeaderBasedOnParam(
+            String paramValue, String location) {
+        // Given
+        HttpMessage msg = createMessage();
+        TreeSet<HtmlParameter> params = new TreeSet<>();
+        params.add(new HtmlParameter(HtmlParameter.Type.url, "place", paramValue));
+        msg.setGetParams(params);
+        msg.getResponseHeader().setStatusCode(HttpStatusCode.FOUND);
+        msg.getResponseHeader().setHeader(HttpHeader.LOCATION, location);
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised.size(), equalTo(1));
+        assertThat(alertsRaised.get(0).getParam(), equalTo("place"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"//example.com, //example.com/x", "example.com, //example.com/x"})
+    void shouldNotRaiseAlertIfResponseIsRedirectHasProtocolRelativeLocationHeaderSameAsOrigin(
+            String paramValue, String location) {
+        // Given
+        HttpMessage msg = createMessage();
+        TreeSet<HtmlParameter> params = new TreeSet<>();
+        params.add(new HtmlParameter(HtmlParameter.Type.url, "place", paramValue));
+        msg.setGetParams(params);
+        msg.getResponseHeader().setStatusCode(HttpStatusCode.FOUND);
+        msg.getResponseHeader().setHeader(HttpHeader.LOCATION, location);
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised.size(), equalTo(0));
     }
 
     @Test

@@ -30,6 +30,8 @@ import java.util.Map;
 import org.apache.commons.httpclient.URI;
 import org.apache.commons.httpclient.URIException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.parosproxy.paros.core.scanner.Alert;
 import org.parosproxy.paros.core.scanner.Plugin.AlertThreshold;
 import org.parosproxy.paros.network.HttpMessage;
@@ -71,11 +73,16 @@ class InPageBannerInfoLeakScanRuleUnitTest
         assertThat(alertsRaised.size(), equalTo(0));
     }
 
-    @Test
-    void shouldRaiseAlertIfResponseHasRelevantContent() throws URIException {
+    @ParameterizedTest
+    @CsvSource({
+        "Squid/2.5.STABLE4, Squid/2.5",
+        "Apache/2.4.17, Apache/2.4.17",
+        "Apache/2.4, Apache/2.4"
+    })
+    void shouldRaiseAlertIfResponseHasRelevantContent(String banner, String evidence)
+            throws URIException {
         // Given
-        String squidBanner = "Squid/2.5.STABLE4";
-        HttpMessage msg = createMessage(squidBanner);
+        HttpMessage msg = createMessage(banner);
         given(passiveScanData.isPage200(any())).willReturn(false);
         given(passiveScanData.isClientError(any())).willReturn(true);
         given(passiveScanData.isServerError(any())).willReturn(false);
@@ -83,7 +90,7 @@ class InPageBannerInfoLeakScanRuleUnitTest
         scanHttpResponseReceive(msg);
         // Then
         assertThat(alertsRaised.size(), equalTo(1));
-        assertThat(alertsRaised.get(0).getEvidence(), equalTo("Squid/2.5"));
+        assertThat(alertsRaised.get(0).getEvidence(), equalTo(evidence));
     }
 
     @Test
