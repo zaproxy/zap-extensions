@@ -23,6 +23,7 @@ import io.netty.channel.ChannelHandler.Sharable;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.handler.codec.DecoderException;
+import io.netty.handler.ssl.SslHandshakeTimeoutException;
 import io.netty.handler.timeout.ReadTimeoutException;
 import java.io.IOException;
 import javax.net.ssl.SSLException;
@@ -104,6 +105,13 @@ public class ServerExceptionHandler extends ChannelInboundHandlerAdapter {
     }
 
     private static boolean handleSslRelatedException(Throwable cause) {
+        if (cause instanceof SslHandshakeTimeoutException) {
+            LOGGER.debug(
+                    "Timed out while establishing secure connection, cause: {}",
+                    cause.getMessage());
+            return true;
+        }
+
         if (cause instanceof SSLHandshakeException
                 || (cause instanceof SSLException && isUnknownCa(cause))) {
             Level level = Level.WARN;
