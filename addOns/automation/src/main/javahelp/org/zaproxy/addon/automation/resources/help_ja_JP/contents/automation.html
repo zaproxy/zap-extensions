@@ -18,6 +18,7 @@
 <li>-autogenmax &lt;filename&gt;		すべてのパラメーターを含む自動化ファイルのテンプレートを生成する。
 <li>-autogenconf &lt;filename&gt;	現在の設定を使用した自動化ファイルのテンプレートを生成する。
 <li>-autocheck &lt;source&gt;	ファイルまたはURLで指定された自動化プランを検証します。
+<li>-autorundir &lt;dir&gt;	Run all of the automation plans (the <code>.yaml</code> and <code>.yml</code> files) in the directory. A new session is started before each plan is run.
 </ul>
 
 <H3><a name="exit-codes">終了コード</a></H3>
@@ -29,6 +30,12 @@
 </ul>
 これらの値は、<a href="job-exitstatus.html">exitStatus</a>ジョブによって上書きできます。<br>
 エラーまたは警告に遭遇した後にプランが完了するかどうかは、<a href="environment.html">environment</a>で使用される設定によって異なります。
+<p>
+The <code>-autorundir</code> option runs all of the plans in the directory, in alphabetical order, even if some of them fail, and then writes a summary of the plans to the standard output.
+When ZAP is started in desktop mode the plans are instead run through the Batch tab, without changing the directory saved for the tab.
+The exit value is set to 1 if any of the plans failed, that is it could not be loaded or it reported one or more errors, 2 if none failed but any reported warnings, and 0 otherwise.
+It is also 1 if the directory does not exist or has no plans.
+The <a href="job-exitstatus.html">exitStatus</a> job does not change the exit value when this option is used.
 
 <H3><a name="usage">使用方法</a></H3>
 自動化フレームワークを使用するには：
@@ -40,7 +47,8 @@
 
 <strong>注:</strong> ジョブはプラン内に記述された順序 (上から下) で実行されます。
 <p>
-ほとんどの場合、ZAP デスクトップが表示されず、ファイルで定義されたジョブの生成または実行が完了するとすぐにZAPが終了するように、 <code>-cmd</code>コマンドラインオプションも併用することを推奨します。ただし、問題のデバッグに役立てるため、ZAP デスクトップを使用して自動化フレームワークジョブを実行することもできます。
+ほとんどの場合、ZAP デスクトップが表示されず、ファイルで定義されたジョブの生成または実行が完了するとすぐにZAPが終了するように、 <code>-cmd</code>コマンドラインオプションも併用することを推奨します。
+ただし、問題のデバッグに役立てるため、ZAP デスクトップを使用して自動化フレームワークジョブを実行することもできます。
 
 <H2><a name="authentication">認証</a></H2>
 自動化フレームワークは、ZAPでサポートされているすべての<a href="authentication.html">認証</a>メカニズムをサポートしています。
@@ -67,7 +75,8 @@ ZAP デスクトップが使用されている場合、問題の診断を容易�
 ファイルの <a href="environment.html">environment</a> セクションでは、残りのジョブが操作できるアプリケーションを定義します。
 
 <H2><a name="file-paths">ファイルパス</a></H2>
-すべてのファイルおよびディレクトリパスは、絶対パスまたはプランを含むディレクトリからの相対パスのいずれかを使用できます。移植性のため、相対パスを推奨します。
+すべてのファイルおよびディレクトリパスは、絶対パスまたはプランを含むディレクトリからの相対パスのいずれかを使用できます。 
+ 移植性のため、相対パスを推奨します。
 
 <H2><a name="jobs">ジョブ</a></H2>
 <p>
