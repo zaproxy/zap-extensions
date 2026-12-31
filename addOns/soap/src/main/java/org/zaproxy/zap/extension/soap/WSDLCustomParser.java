@@ -25,6 +25,7 @@ import com.predic8.schema.ComplexContent;
 import com.predic8.schema.ComplexType;
 import com.predic8.schema.Element;
 import com.predic8.schema.Extension;
+import com.predic8.schema.Include;
 import com.predic8.schema.Sequence;
 import com.predic8.schema.SimpleType;
 import com.predic8.schema.restriction.BaseRestriction;
@@ -35,21 +36,26 @@ import com.predic8.wsdl.AbstractBinding;
 import com.predic8.wsdl.Binding;
 import com.predic8.wsdl.BindingOperation;
 import com.predic8.wsdl.Definitions;
+import com.predic8.wsdl.Import;
 import com.predic8.wsdl.Operation;
 import com.predic8.wsdl.Part;
 import com.predic8.wsdl.Port;
 import com.predic8.wsdl.PortType;
 import com.predic8.wsdl.Service;
 import com.predic8.wsdl.WSDLParser;
+import com.predic8.wsdl.WSDLParserContext;
 import com.predic8.wstool.creator.RequestCreator;
 import com.predic8.wstool.creator.SOARequestCreator;
+import com.predic8.xml.util.ExternalResolver;
 import com.predic8.xml.util.ResourceDownloadException;
+import com.predic8.xml.util.ResourceResolver;
 import groovy.xml.MarkupBuilder;
 import java.awt.EventQueue;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
@@ -59,7 +65,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TimeZone;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
 import org.apache.commons.httpclient.URI;
 import org.apache.commons.httpclient.URIException;
 import org.apache.logging.log4j.LogManager;
@@ -77,7 +89,9 @@ import org.parosproxy.paros.network.HttpRequestHeader;
 import org.parosproxy.paros.network.HttpSender;
 import org.parosproxy.paros.view.View;
 import org.zaproxy.addon.commonlib.ValueProvider;
+import org.zaproxy.zap.network.HttpRedirectionValidator;
 import org.zaproxy.zap.network.HttpRequestBody;
+import org.zaproxy.zap.network.HttpRequestConfig;
 import org.zaproxy.zap.users.User;
 import org.zaproxy.zap.utils.Stats;
 import org.zaproxy.zap.utils.ThreadUtils;
@@ -85,6 +99,7 @@ import org.zaproxy.zap.utils.ThreadUtils;
 public class WSDLCustomParser {
 
     private static final Logger LOGGER = LogManager.getLogger(WSDLCustomParser.class);
+    private static final String WSDL_NAMESPACE = "http://schemas.xmlsoap.org/wsdl/";
     private static int keyIndex = -1;
     private SOAPMsgConfig lastConfig; // Only used for unit testing purposes.
     private final Supplier<ValueProvider> valueProviderSupplier;
@@ -152,6 +167,20 @@ public class WSDLCustomParser {
     }
 
     /*
+     * Method called from external classes to import a WSDL file specifying content and the URI it
+     * was obtained from, which is used to resolve relative references.
+     */
+    public boolean extContentWSDLImport(
+            final String content, final URI contentUri, final boolean sendMessages) {
+        try {
+            return parseWSDLContent(content, getBaseDir(contentUri), sendMessages, 0, null);
+        } catch (URIException e) {
+            LOGGER.warn("Unable to determine the base location of the WSDL: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /*
      * Method called from external classes to import a WSDL file from a local file.
      */
     public void extFileWSDLImport(final File file, final String threadName, int maxMessages) {
@@ -166,21 +195,94 @@ public class WSDLCustomParser {
         t.start();
     }
 
+    /*
+     * Tells whether the content looks like a WSDL (1.1), based on its root element only, without
+     * parsing it fully or resolving any of its references.
+     */
     public boolean canBeWSDLparsed(String content) {
-        if (content == null || content.trim().length() <= 0) {
+        if (content == null || content.isBlank()) {
             return false;
-        } else {
-            // WSDL parsing.
-            WSDLParser parser = new WSDLParser();
+        }
+        XMLInputFactory factory = XMLInputFactory.newFactory();
+        factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+        factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        try {
+            XMLStreamReader reader = factory.createXMLStreamReader(new StringReader(content));
             try {
-                InputStream contentI =
-                        new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8));
-                parser.parse(contentI);
-                contentI.close();
-                return true;
-            } catch (Exception e) {
-                return false;
+                while (reader.hasNext()) {
+                    if (reader.next() == XMLStreamConstants.START_ELEMENT) {
+                        return WSDL_NAMESPACE.equals(reader.getNamespaceURI())
+                                && "definitions".equals(reader.getLocalName());
+                    }
+                }
+            } finally {
+                reader.close();
             }
+        } catch (XMLStreamException e) {
+            LOGGER.debug("The content is not a valid XML document: {}", e.getMessage());
+        }
+        return false;
+    }
+
+    private static HttpRequestConfig createRequestConfig(
+            AtomicBoolean requestValid, AtomicReference<URI> effectiveUri) {
+        return HttpRequestConfig.builder()
+                .setRedirectionValidator(
+                        new HttpRedirectionValidator() {
+                            @Override
+                            public void notifyMessageReceived(HttpMessage msg) {
+                                effectiveUri.set(msg.getRequestHeader().getURI());
+                            }
+
+                            @Override
+                            public boolean isValid(URI redirection) {
+                                requestValid.set(isValidForCurrentMode(redirection));
+                                return requestValid.get();
+                            }
+                        })
+                .build();
+    }
+
+    private static boolean send(HttpSender sender, HttpMessage message) throws IOException {
+        return send(sender, message, new AtomicReference<>());
+    }
+
+    private static boolean send(
+            HttpSender sender, HttpMessage message, AtomicReference<URI> effectiveUri)
+            throws IOException {
+        if (!isValidForCurrentMode(message.getRequestHeader().getURI())) {
+            return false;
+        }
+
+        AtomicBoolean requestValid = new AtomicBoolean(true);
+        effectiveUri.set(message.getRequestHeader().getURI());
+        sender.sendAndReceive(message, createRequestConfig(requestValid, effectiveUri));
+        return requestValid.get();
+    }
+
+    private static boolean isValidForCurrentMode(URI uri) {
+        boolean valid =
+                switch (Control.getSingleton().getMode()) {
+                    case safe -> false;
+                    case protect -> Model.getSingleton().getSession().isInScope(uri.toString());
+                    default -> true;
+                };
+        if (!valid) {
+            LOGGER.warn("Request to {} is not allowed in the current ZAP Mode.", uri);
+        }
+        return valid;
+    }
+
+    private static String getBaseDir(URI uri) throws URIException {
+        return new URI(uri, createUri(".")).toString();
+    }
+
+    /* Locations should be encoded, but unencoded ones (e.g. with spaces) are tolerated. */
+    private static URI createUri(String location) throws URIException {
+        try {
+            return new URI(location, true);
+        } catch (URIException e) {
+            return new URI(location, false);
         }
     }
 
@@ -197,7 +299,7 @@ public class WSDLCustomParser {
             }
 
             // WSDL file parsing.
-            WSDLParser parser = new WSDLParser();
+            WSDLParser parser = createWSDLParser(true);
             final String path = file.getAbsolutePath();
             Definitions wsdl = parser.parse(path);
             parseWSDL(wsdl, true, maxMessages, user);
@@ -244,8 +346,17 @@ public class WSDLCustomParser {
                 }
                 return;
             }
+            AtomicReference<URI> effectiveUri = new AtomicReference<>();
             try {
-                createSender(user).sendAndReceive(httpRequest, true);
+                if (!send(createSender(user), httpRequest, effectiveUri)) {
+                    if (View.isInitialised()) {
+                        View.getSingleton()
+                                .showWarningDialog(
+                                        Constant.messages.getString(
+                                                "soap.topmenu.import.importWSDL.mode.fail", url));
+                    }
+                    return;
+                }
             } catch (IOException e) {
                 LOGGER.error("Unable to send WSDL request.", e);
                 return;
@@ -255,7 +366,7 @@ public class WSDLCustomParser {
             if (content.trim().isEmpty()) {
                 LOGGER.debug("Response from WSDL file request has no body content, url: {}", url);
             } else {
-                parseWSDLContent(content, true, maxMessages, user);
+                parseWSDLContent(content, getBaseDir(effectiveUri.get()), true, maxMessages, user);
             }
         } catch (Exception e) {
             LOGGER.error("There was an error while parsing WSDL from URL. ", e);
@@ -264,15 +375,23 @@ public class WSDLCustomParser {
 
     private boolean parseWSDLContent(
             String content, boolean sendMessages, int maxMessages, User user) {
+        return parseWSDLContent(content, "", sendMessages, maxMessages, user);
+    }
+
+    private boolean parseWSDLContent(
+            String content, String baseDir, boolean sendMessages, int maxMessages, User user) {
         if (content == null || content.trim().length() <= 0) {
             return false;
         } else {
             // WSDL parsing.
-            WSDLParser parser = new WSDLParser();
+            WSDLParser parser = createWSDLParser(false);
             try {
                 InputStream contentI =
                         new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8));
-                Definitions wsdl = parser.parse(contentI);
+                WSDLParserContext context = new WSDLParserContext();
+                context.setInput(contentI);
+                context.setBaseDir(baseDir);
+                Definitions wsdl = parser.parse(context);
                 contentI.close();
                 parseWSDL(wsdl, sendMessages, maxMessages, user);
                 return true;
@@ -699,7 +818,11 @@ public class WSDLCustomParser {
         /* Connection. */
         /* Send request. */
         try {
-            createSender(user).sendAndReceive(httpRequest, true);
+            // A blocked redirect still has the response of the request actually sent.
+            if (!send(createSender(user), httpRequest)
+                    && httpRequest.getResponseHeader().isEmpty()) {
+                return;
+            }
         } catch (IOException e) {
             LOGGER.error("Unable to communicate with SOAP server. Server may be not available.", e);
         }
@@ -756,5 +879,95 @@ public class WSDLCustomParser {
 
     SOAPMsgConfig getLastConfig() {
         return lastConfig;
+    }
+
+    /*
+     * Creates a parser which retrieves HTTP(S) resources with ZAP, subject to the current Mode.
+     * Other resources (e.g. local files) are only resolved, by the library, if allowLocal is true.
+     */
+    private static WSDLParser createWSDLParser(boolean allowLocal) {
+        WSDLParser parser = new WSDLParser();
+        parser.setResourceResolver(
+                new ResourceResolver() {
+                    private final ExternalResolver localResolver = new ExternalResolver();
+
+                    public Object resolve(Object input, String baseDir) {
+                        if (input instanceof InputStream ipt) {
+                            try {
+                                return fixUtf(ipt);
+                            } catch (IOException e) {
+                                throw new IllegalStateException("Failed to read WSDL resource.", e);
+                            }
+                        }
+
+                        String location;
+                        if (input instanceof Import imp) {
+                            location = imp.getLocation();
+                        } else if (input instanceof com.predic8.schema.Import schImp) {
+                            location = schImp.getSchemaLocation();
+                        } else if (input instanceof Include incl) {
+                            location = incl.getSchemaLocation();
+                        } else if (input instanceof String loc) {
+                            location = loc;
+                        } else if (allowLocal) {
+                            return localResolver.resolve(input, baseDir);
+                        } else {
+                            throw new IllegalArgumentException(
+                                    "Unsupported WSDL resource: " + input);
+                        }
+
+                        if (location == null || location.isBlank()) {
+                            return null;
+                        }
+
+                        try {
+                            URI resourceUri = null;
+                            if (isHttp(location)) {
+                                resourceUri = createUri(location);
+                            } else if (isHttp(baseDir)) {
+                                resourceUri = new URI(createUri(baseDir), createUri(location));
+                            }
+
+                            if (resourceUri == null) {
+                                if (allowLocal) {
+                                    return localResolver.resolve(input, baseDir);
+                                }
+                                throw new IllegalArgumentException(
+                                        "Unable to resolve WSDL resource: " + location);
+                            }
+
+                            HttpMessage message = new HttpMessage(resourceUri);
+                            HttpSender sender = new HttpSender(HttpSender.MANUAL_REQUEST_INITIATOR);
+
+                            if (!send(sender, message)) {
+                                throw new IllegalStateException(
+                                        "WSDL resource blocked by current mode: " + resourceUri);
+                            }
+
+                            int status = message.getResponseHeader().getStatusCode();
+                            if (status != 200) {
+                                throw new IllegalStateException(
+                                        "Failed to retrieve WSDL resource: "
+                                                + resourceUri
+                                                + " (Status code: "
+                                                + status
+                                                + ")");
+                            }
+
+                            return fixUtf(
+                                    new ByteArrayInputStream(message.getResponseBody().getBytes()));
+                        } catch (IOException e) {
+                            throw new IllegalStateException(
+                                    "Failed to retrieve WSDL resource: " + location, e);
+                        }
+                    }
+
+                    private boolean isHttp(String value) {
+                        return value != null
+                                && (value.regionMatches(true, 0, "http:", 0, 5)
+                                        || value.regionMatches(true, 0, "https:", 0, 6));
+                    }
+                });
+        return parser;
     }
 }
