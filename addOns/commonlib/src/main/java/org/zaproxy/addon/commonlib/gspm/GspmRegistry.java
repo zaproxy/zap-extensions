@@ -32,6 +32,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.apache.logging.log4j.LogManager;
@@ -97,6 +98,40 @@ public class GspmRegistry {
         }
         rules.add(rule);
         notifyRegistered(rule);
+    }
+
+    /**
+     * Registers the given rules, the listeners are notified once, for all of them, see {@link
+     * RegistryListener#rulesRegistered(List)}.
+     *
+     * <p>Rule ids must be globally unique across all tools, none of the rules is registered if any
+     * of them is already registered, or is duplicated in the list.
+     *
+     * @param rules the rules to register.
+     * @throws NullPointerException if {@code rules} or any of the rules is {@code null}
+     * @throws IllegalArgumentException if a rule with the same id is already registered, or is also
+     *     in the list
+     * @since 1.46.0
+     */
+    public void registerRules(List<GspmRule> rules) {
+        Objects.requireNonNull(rules, "rules must not be null");
+        Set<Integer> ids =
+                this.rules.stream()
+                        .map(GspmRule::getId)
+                        .collect(Collectors.toCollection(HashSet::new));
+        for (GspmRule rule : rules) {
+            Objects.requireNonNull(rule, "rule must not be null");
+            if (!ids.add(rule.getId())) {
+                throw new IllegalArgumentException("Rule id already registered: " + rule.getId());
+            }
+        }
+        if (rules.isEmpty()) {
+            return;
+        }
+        List<GspmRule> registered = List.copyOf(rules);
+        this.rules.addAll(registered);
+        notifyListeners(
+                l -> l.rulesRegistered(registered), "registered " + registered.size() + " rules");
     }
 
     /**
@@ -236,10 +271,16 @@ public class GspmRegistry {
      */
     public void addPolicy(GspmPolicy policy) {
         Objects.requireNonNull(policy, "policy must not be null");
+        GspmPolicy replaced;
         synchronized (policies) {
             ensureUniqueFileName(policy);
-            policies.put(policy.getName(), policy);
+            replaced = policies.put(policy.getName(), policy);
         }
+        if (replaced != null && replaced != policy) {
+            replaced.setSaveListener(null);
+        }
+        policy.setSaveListener(this::notifyPolicySaved);
+        notifyListeners(l -> l.policyAdded(policy), "added policy " + policy.getName());
     }
 
     /**
@@ -278,9 +319,18 @@ public class GspmRegistry {
      */
     public void removePolicy(String policyName) {
         Objects.requireNonNull(policyName, "policyName must not be null");
-        policies.remove(policyName);
-        if (policyName.equals(currentPolicyName)) {
+        GspmPolicy removed = policies.remove(policyName);
+        if (removed == null) {
+            return;
+        }
+        removed.setSaveListener(null);
+        boolean wasCurrent = policyName.equals(currentPolicyName);
+        if (wasCurrent) {
             currentPolicyName = null;
+        }
+        notifyListeners(l -> l.policyRemoved(policyName), "removed policy " + policyName);
+        if (wasCurrent) {
+            notifyCurrentPolicyChanged(null);
         }
     }
 
@@ -326,8 +376,15 @@ public class GspmRegistry {
             ensureUniqueFileName(policy);
             policies.put(newName, policy);
         }
-        if (oldName.equals(currentPolicyName)) {
+        boolean wasCurrent = oldName.equals(currentPolicyName);
+        if (wasCurrent) {
             currentPolicyName = newName;
+        }
+        notifyListeners(
+                l -> l.policyRenamed(oldName, newName),
+                "renamed policy " + oldName + " to " + newName);
+        if (wasCurrent) {
+            notifyCurrentPolicyChanged(newName);
         }
     }
 
@@ -348,12 +405,20 @@ public class GspmRegistry {
         if (!policies.containsKey(policyName)) {
             throw new IllegalArgumentException("Unknown policy: " + policyName);
         }
+        if (policyName.equals(currentPolicyName)) {
+            return;
+        }
         this.currentPolicyName = policyName;
+        notifyCurrentPolicyChanged(policyName);
     }
 
     /** Clears the current policy so that rule queries return underlying rule values. */
     public void clearCurrentPolicy() {
+        if (currentPolicyName == null) {
+            return;
+        }
         this.currentPolicyName = null;
+        notifyCurrentPolicyChanged(null);
     }
 
     /** Returns the name of the current policy, or {@code null} if none is set. */
@@ -369,6 +434,35 @@ public class GspmRegistry {
     /** Removes a previously added listener. */
     public void removeListener(RegistryListener listener) {
         listeners.remove(listener);
+    }
+
+    private void notifyPolicySaved(GspmPolicy policy) {
+        notifyListeners(l -> l.policySaved(policy), "saved policy " + policy.getName());
+    }
+
+    /**
+     * Notifies that the current policy changed, skipping the listeners notified after it changed
+     * again by a listener, for them to not get a stale policy.
+     */
+    private void notifyCurrentPolicyChanged(String policyName) {
+        notifyListeners(
+                l -> {
+                    if (Objects.equals(policyName, currentPolicyName)) {
+                        l.currentPolicyChanged(policyName);
+                    }
+                },
+                policyName != null ? "current policy " + policyName : "current policy cleared");
+    }
+
+    private void notifyListeners(Consumer<RegistryListener> event, String description) {
+        listeners.forEach(
+                l -> {
+                    try {
+                        event.accept(l);
+                    } catch (Exception e) {
+                        LOGGER.error("Failed to notify {}", description, e);
+                    }
+                });
     }
 
     private void notifyRegistered(GspmRule rule) {
@@ -576,13 +670,70 @@ public class GspmRegistry {
         }
     }
 
-    /** Listener for changes to the registry. */
+    /**
+     * Listener for changes to the registry.
+     *
+     * <p>The listeners are notified on the thread that made the change, possibly while the policy
+     * involved is locked (e.g. when saved), so they should not block, for example, waiting on the
+     * EDT.
+     */
     public interface RegistryListener {
 
         /** Called after a rule has been registered. */
         void ruleRegistered(GspmRule rule);
 
+        /**
+         * Called after the given rules have been registered together, with {@link
+         * GspmRegistry#registerRules(List)}.
+         *
+         * <p>By default calls {@link #ruleRegistered(GspmRule)} for each rule, implementations can
+         * override to handle them all at once.
+         *
+         * @param rules the rules registered.
+         * @since 1.46.0
+         */
+        default void rulesRegistered(List<GspmRule> rules) {
+            rules.forEach(this::ruleRegistered);
+        }
+
         /** Called after a rule has been unregistered. */
         void ruleUnregistered(GspmRule rule);
+
+        /**
+         * Called after a policy has been added, or has replaced one with the same name.
+         *
+         * @since 1.46.0
+         */
+        default void policyAdded(GspmPolicy policy) {}
+
+        /**
+         * Called after a policy has been removed.
+         *
+         * @since 1.46.0
+         */
+        default void policyRemoved(String policyName) {}
+
+        /**
+         * Called after a policy has been renamed.
+         *
+         * @since 1.46.0
+         */
+        default void policyRenamed(String oldName, String newName) {}
+
+        /**
+         * Called after a registered policy has been saved.
+         *
+         * @since 1.46.0
+         */
+        default void policySaved(GspmPolicy policy) {}
+
+        /**
+         * Called after the current policy has been changed, set or cleared, including when it is
+         * renamed or removed.
+         *
+         * @param policyName the name of the current policy, {@code null} if cleared.
+         * @since 1.46.0
+         */
+        default void currentPolicyChanged(String policyName) {}
     }
 }

@@ -92,9 +92,9 @@ public class GspmScanRuleRegistrar implements GspmRuleSource, AddOnInstallationS
         this.registry = reg;
         reg.registerTool(new GspmTool(toolId, toolDisplayName.get(), phase));
         List<RuleOwner> owners = allRulesSupplier.get();
-        for (RuleOwner owner : owners) {
-            registerRule(owner.rule(), owner.addOn());
-        }
+        // All at once, for the listeners to handle them together.
+        reg.registerRules(owners.stream().map(RuleOwner::rule).toList());
+        owners.forEach(owner -> recordRule(owner.rule(), owner.addOn()));
         LOGGER.debug("GSPM: registered {} '{}' rules", owners.size(), toolId);
     }
 
@@ -173,18 +173,16 @@ public class GspmScanRuleRegistrar implements GspmRuleSource, AddOnInstallationS
         if (registry == null) {
             return;
         }
-        int count = 0;
-        for (GspmRule rule : rulesForAddOn.apply(addOn)) {
-            if (registry.isRegistered(rule.getId())) {
-                continue;
-            }
-            registerRule(rule, addOn);
-            count++;
-        }
-        if (count > 0) {
+        List<GspmRule> rules =
+                rulesForAddOn.apply(addOn).stream()
+                        .filter(rule -> !registry.isRegistered(rule.getId()))
+                        .toList();
+        if (!rules.isEmpty()) {
+            registry.registerRules(rules);
+            rules.forEach(rule -> recordRule(rule, addOn));
             LOGGER.debug(
                     "GSPM: registered {} '{}' rules for installed add-on {}",
-                    count,
+                    rules.size(),
                     toolId,
                     addOn.getName());
         }
@@ -217,6 +215,11 @@ public class GspmScanRuleRegistrar implements GspmRuleSource, AddOnInstallationS
 
     private void registerRule(GspmRule rule, AddOn addOn) {
         registry.registerRule(rule);
+        recordRule(rule, addOn);
+    }
+
+    /** Records the given rule as registered by this registrar, for the given add-on, if any. */
+    private void recordRule(GspmRule rule, AddOn addOn) {
         registeredRules.put(rule.getId(), rule);
         if (addOn != null) {
             rulesByAddOn.computeIfAbsent(addOn, a -> new ArrayList<>()).add(rule);

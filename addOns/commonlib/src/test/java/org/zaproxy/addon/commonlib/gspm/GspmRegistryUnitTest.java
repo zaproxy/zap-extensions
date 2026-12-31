@@ -120,6 +120,37 @@ class GspmRegistryUnitTest extends TestUtils {
         }
 
         @Test
+        void shouldRegisterRulesTogether() {
+            GspmRule rule1 = rule("pscan", 10020);
+            GspmRule rule2 = rule("pscan", 10021);
+
+            registry.registerRules(List.of(rule1, rule2));
+
+            assertThat(registry.getAllRules(), contains(rule1, rule2));
+        }
+
+        @Test
+        void shouldRegisterNoneOfRulesIfOneAlreadyRegistered() {
+            registry.registerRule(rule("pscan", 10020));
+            GspmRule rule = rule("pscan", 10021);
+
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> registry.registerRules(List.of(rule, rule("ascan", 10020))));
+            assertThat(registry.getAllRules(), hasSize(1));
+        }
+
+        @Test
+        void shouldRegisterNoneOfRulesIfDuplicatedInList() {
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () ->
+                            registry.registerRules(
+                                    List.of(rule("pscan", 10020), rule("ascan", 10020))));
+            assertThat(registry.getAllRules(), is(empty()));
+        }
+
+        @Test
         void shouldRejectNullRule() {
             assertThrows(NullPointerException.class, () -> registry.registerRule(null));
         }
@@ -244,6 +275,36 @@ class GspmRegistryUnitTest extends TestUtils {
 
             assertThat(listener.registered, contains(rule));
             assertThat(listener.unregistered, is(empty()));
+        }
+
+        @Test
+        void shouldNotifyListenerOnceOnRegisterOfRulesTogether() {
+            List<List<GspmRule>> notified = new ArrayList<>();
+            registry.addListener(
+                    new RecordingListener() {
+                        @Override
+                        public void rulesRegistered(List<GspmRule> rules) {
+                            notified.add(rules);
+                        }
+                    });
+            GspmRule rule1 = rule("pscan", 10020);
+            GspmRule rule2 = rule("pscan", 10021);
+
+            registry.registerRules(List.of(rule1, rule2));
+
+            assertThat(notified, contains(List.of(rule1, rule2)));
+        }
+
+        @Test
+        void shouldNotifyEachRuleByDefaultOnRegisterOfRulesTogether() {
+            RecordingListener listener = new RecordingListener();
+            registry.addListener(listener);
+            GspmRule rule1 = rule("pscan", 10020);
+            GspmRule rule2 = rule("pscan", 10021);
+
+            registry.registerRules(List.of(rule1, rule2));
+
+            assertThat(listener.registered, contains(rule1, rule2));
         }
 
         @Test
@@ -1127,9 +1188,134 @@ class GspmRegistryUnitTest extends TestUtils {
         }
     }
 
+    @Nested
+    class PolicyEvents {
+
+        private RecordingListener listener;
+
+        @BeforeEach
+        void setUp() {
+            listener = new RecordingListener();
+            registry.addListener(listener);
+        }
+
+        @Test
+        void shouldNotifyPolicyAddedRemovedAndRenamed() {
+            GspmPolicy policy = new GspmPolicy("A");
+
+            registry.addPolicy(policy);
+            registry.renamePolicy(policy, "B");
+            registry.removePolicy("B");
+            registry.removePolicy("B");
+
+            assertThat(listener.events, contains("added A", "renamed A B", "removed B"));
+        }
+
+        @Test
+        void shouldNotifyCurrentPolicyRenamedAndRemoved() {
+            GspmPolicy policy = new GspmPolicy("A");
+            registry.addPolicy(policy);
+            registry.setCurrentPolicy("A");
+            listener.events.clear();
+
+            registry.renamePolicy(policy, "B");
+            registry.removePolicy("B");
+
+            assertThat(
+                    listener.events,
+                    contains("renamed A B", "current B", "removed B", "current null"));
+        }
+
+        @Test
+        void shouldNotNotifyStaleCurrentPolicyIfChangedByPreviousListener() {
+            registry.addPolicy(new GspmPolicy("A"));
+            registry.addPolicy(new GspmPolicy("B"));
+            registry.setCurrentPolicy("B");
+            registry.removeListener(listener);
+            registry.addListener(
+                    new RecordingListener() {
+                        @Override
+                        public void currentPolicyChanged(String policyName) {
+                            if (policyName == null) {
+                                registry.setCurrentPolicy("A");
+                            }
+                        }
+                    });
+            registry.addListener(listener);
+            listener.events.clear();
+
+            registry.removePolicy("B");
+
+            assertThat(listener.events, contains("removed B", "current A"));
+            assertThat(registry.getCurrentPolicy(), is("A"));
+        }
+
+        @Test
+        void shouldNotifyCurrentPolicyChangesOnlyIfChanged() {
+            registry.addPolicy(new GspmPolicy("A"));
+            listener.events.clear();
+
+            registry.setCurrentPolicy("A");
+            registry.setCurrentPolicy("A");
+            registry.clearCurrentPolicy();
+            registry.clearCurrentPolicy();
+
+            assertThat(listener.events, contains("current A", "current null"));
+        }
+
+        @Test
+        void shouldNotifyRegisteredPolicySaved(@TempDir Path dir) throws Exception {
+            GspmPolicy policy = new GspmPolicy("A");
+            registry.addPolicy(policy);
+            listener.events.clear();
+
+            policy.save(dir);
+
+            assertThat(listener.events, contains("saved A"));
+        }
+
+        @Test
+        void shouldNotNotifyRemovedPolicySaved(@TempDir Path dir) throws Exception {
+            GspmPolicy policy = new GspmPolicy("A");
+            registry.addPolicy(policy);
+            registry.removePolicy("A");
+            listener.events.clear();
+
+            policy.save(dir);
+
+            assertThat(listener.events, is(empty()));
+        }
+    }
+
     private static class RecordingListener implements RegistryListener {
         final List<GspmRule> registered = new ArrayList<>();
         final List<GspmRule> unregistered = new ArrayList<>();
+        final List<String> events = new ArrayList<>();
+
+        @Override
+        public void policyAdded(GspmPolicy policy) {
+            events.add("added " + policy.getName());
+        }
+
+        @Override
+        public void policyRemoved(String policyName) {
+            events.add("removed " + policyName);
+        }
+
+        @Override
+        public void policyRenamed(String oldName, String newName) {
+            events.add("renamed " + oldName + " " + newName);
+        }
+
+        @Override
+        public void policySaved(GspmPolicy policy) {
+            events.add("saved " + policy.getName());
+        }
+
+        @Override
+        public void currentPolicyChanged(String policyName) {
+            events.add("current " + policyName);
+        }
 
         @Override
         public void ruleRegistered(GspmRule rule) {

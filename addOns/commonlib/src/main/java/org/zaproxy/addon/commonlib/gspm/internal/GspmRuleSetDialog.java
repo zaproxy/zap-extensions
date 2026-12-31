@@ -23,7 +23,6 @@ import java.awt.Window;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 import org.parosproxy.paros.Constant;
@@ -192,7 +191,7 @@ public class GspmRuleSetDialog extends StandardFieldsDialog {
         thresholdLabels.add(noOverride);
         for (AlertThreshold t : AlertThreshold.values()) {
             if (t != AlertThreshold.DEFAULT) {
-                thresholdLabels.add(levelLabel(t.name()));
+                thresholdLabels.add(GspmRulesPanel.levelLabel(t.name()));
             }
         }
         // Initialise from the raw nullable fields: null means "no override", not MEDIUM.
@@ -200,23 +199,23 @@ public class GspmRuleSetDialog extends StandardFieldsDialog {
                 ruleSet != null
                         ? (ruleSet.getThreshold() == null
                                 ? noOverride
-                                : levelLabel(ruleSet.getThresholdEnum().name()))
-                        : levelLabel(AlertThreshold.MEDIUM.name());
+                                : GspmRulesPanel.levelLabel(ruleSet.getThresholdEnum().name()))
+                        : GspmRulesPanel.levelLabel(AlertThreshold.MEDIUM.name());
         addComboField(TAB_GENERAL, THRESHOLD_PARAM, thresholdLabels, currentThreshold);
 
         List<String> strengthLabels = new ArrayList<>();
         strengthLabels.add(noOverride);
         for (AttackStrength s : AttackStrength.values()) {
             if (s != AttackStrength.DEFAULT) {
-                strengthLabels.add(levelLabel(s.name()));
+                strengthLabels.add(GspmRulesPanel.levelLabel(s.name()));
             }
         }
         String currentStrength =
                 ruleSet != null
                         ? (ruleSet.getStrength() == null
                                 ? noOverride
-                                : levelLabel(ruleSet.getStrengthEnum().name()))
-                        : levelLabel(AttackStrength.MEDIUM.name());
+                                : GspmRulesPanel.levelLabel(ruleSet.getStrengthEnum().name()))
+                        : GspmRulesPanel.levelLabel(AttackStrength.MEDIUM.name());
         addComboField(TAB_GENERAL, STRENGTH_PARAM, strengthLabels, currentStrength);
 
         // Plain JLabels have HTML rendering disabled globally (see ZapLookAndFeel); ZapHtmlLabel
@@ -304,14 +303,9 @@ public class GspmRuleSetDialog extends StandardFieldsDialog {
         return GspmRuleSetTableModel.parseStatus(ruleSet.getStatus());
     }
 
-    private static String levelLabel(String enumName) {
-        return Constant.messages.getString(
-                "ascan.policy.level." + enumName.toLowerCase(Locale.ROOT));
-    }
-
     private static AlertThreshold labelToThreshold(String label) {
         for (AlertThreshold t : AlertThreshold.values()) {
-            if (levelLabel(t.name()).equals(label)) {
+            if (GspmRulesPanel.levelLabel(t.name()).equals(label)) {
                 return t;
             }
         }
@@ -320,7 +314,7 @@ public class GspmRuleSetDialog extends StandardFieldsDialog {
 
     private static AttackStrength labelToStrength(String label) {
         for (AttackStrength s : AttackStrength.values()) {
-            if (levelLabel(s.name()).equals(label)) {
+            if (GspmRulesPanel.levelLabel(s.name()).equals(label)) {
                 return s;
             }
         }

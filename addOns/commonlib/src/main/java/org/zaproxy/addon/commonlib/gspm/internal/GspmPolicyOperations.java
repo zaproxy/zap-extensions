@@ -19,6 +19,7 @@
  */
 package org.zaproxy.addon.commonlib.gspm.internal;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -33,6 +34,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.parosproxy.paros.Constant;
 import org.parosproxy.paros.core.scanner.Plugin.AlertThreshold;
 import org.parosproxy.paros.core.scanner.Plugin.AttackStrength;
@@ -58,6 +61,8 @@ import org.zaproxy.addon.commonlib.gspm.GspmRuleSet;
  * are for use by other add-ons.
  */
 public final class GspmPolicyOperations {
+
+    private static final Logger LOGGER = LogManager.getLogger(GspmPolicyOperations.class);
 
     private static final String LEGACY_EXTENSION = ".policy";
 
@@ -145,7 +150,14 @@ public final class GspmPolicyOperations {
      * @return the threshold, {@code null} if not defined.
      */
     static AlertThreshold getDefaultThreshold(GspmRegistry registry, String name, GspmPhase phase) {
-        GspmPolicy policy = getPolicy(registry, name);
+        return getDefaultThreshold(getPolicy(registry, name), phase);
+    }
+
+    /**
+     * Same as {@link #getDefaultThreshold(GspmRegistry, String, GspmPhase)}, for the given policy,
+     * which does not need to be in the registry.
+     */
+    static AlertThreshold getDefaultThreshold(GspmPolicy policy, GspmPhase phase) {
         synchronized (policy) {
             if (phase == null) {
                 return policy.getDefaultThreshold().orElse(null);
@@ -163,7 +175,14 @@ public final class GspmPolicyOperations {
      * @return the strength, {@code null} if not defined.
      */
     static AttackStrength getDefaultStrength(GspmRegistry registry, String name, GspmPhase phase) {
-        GspmPolicy policy = getPolicy(registry, name);
+        return getDefaultStrength(getPolicy(registry, name), phase);
+    }
+
+    /**
+     * Same as {@link #getDefaultStrength(GspmRegistry, String, GspmPhase)}, for the given policy,
+     * which does not need to be in the registry.
+     */
+    static AttackStrength getDefaultStrength(GspmPolicy policy, GspmPhase phase) {
         synchronized (policy) {
             if (phase == null) {
                 return policy.getDefaultStrength().orElse(null);
@@ -595,20 +614,62 @@ public final class GspmPolicyOperations {
     }
 
     /**
-     * Changes the policy and saves it, while holding its lock. The change is undone if it fails or
+     * Changes the policy, while holding its lock, and saves it. The change is undone if it fails or
      * the policy could not be saved.
+     *
+     * <p>Saved after releasing the lock, for the listeners notified of the save to not run with it
+     * held, as they might call other add-ons. If the save fails the change is undone only if the
+     * policy was not changed meanwhile, to not discard the other change, saved by whoever made it.
      */
     private static void change(GspmRegistry registry, String name, Consumer<GspmPolicy> change) {
         GspmPolicy policy = getPolicy(registry, name);
+        List<GspmRuleSet> original;
+        String changed;
         synchronized (policy) {
-            List<GspmRuleSet> original = policy.copyRuleSets();
+            original = policy.copyRuleSets();
             try {
                 change.accept(policy);
-                save(policy);
             } catch (RuntimeException e) {
                 policy.setRuleSets(original);
                 throw e;
             }
+            changed = ruleSetsAsString(policy);
+        }
+        try {
+            save(policy);
+        } catch (RuntimeException e) {
+            synchronized (policy) {
+                if (changed != null && changed.equals(ruleSetsAsString(policy))) {
+                    policy.setRuleSets(original);
+                }
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * Creates a copy of the given policy, with the same name and rule sets, not added to the
+     * registry, to be edited without changing the policy.
+     */
+    static GspmPolicy createWorkingCopy(GspmPolicy policy) {
+        synchronized (policy) {
+            GspmPolicy copy = new GspmPolicy(policy.getName());
+            copy.setRuleSets(policy.copyRuleSets());
+            return copy;
+        }
+    }
+
+    /**
+     * Gets the rule sets of the given policy as a string, to know if they changed.
+     *
+     * @return the rule sets, {@code null} if they could not be serialised.
+     */
+    static String ruleSetsAsString(GspmPolicy policy) {
+        try {
+            return GspmPolicy.YAML_MAPPER.writeValueAsString(policy.getRuleSets());
+        } catch (JsonProcessingException e) {
+            LOGGER.warn("Failed to serialise the rule sets of the policy:", e);
+            return null;
         }
     }
 
