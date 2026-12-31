@@ -40,6 +40,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,6 +49,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -57,6 +59,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.quality.Strictness;
 import org.parosproxy.paros.network.HttpMessage;
+import org.w3c.dom.Element;
 import org.zaproxy.addon.commonlib.ValueProvider;
 import org.zaproxy.zap.testutils.TestUtils;
 
@@ -404,7 +407,8 @@ class WSDLCustomParserTestCase extends TestUtils {
         // Then
         assertThat(params, hasEntry("xpath:/Request/attrRefWrapper/@inlineKey", MOCK_FILL_VALUE));
         assertThat(
-                params, hasEntry("xpath:/Request/attrRefWrapper/@globalRefKey", MOCK_FILL_VALUE));
+                params,
+                hasEntry("xpath:/Request/attrRefWrapper/@zapns0:globalRefKey", MOCK_FILL_VALUE));
     }
 
     @Test
@@ -417,7 +421,7 @@ class WSDLCustomParserTestCase extends TestUtils {
         assertThat(
                 params,
                 hasEntry(
-                        "xpath:/Request/attrRefLocalFixedWrapper/@globalRefKeyWithDefault",
+                        "xpath:/Request/attrRefLocalFixedWrapper/@zapns0:globalRefKeyWithDefault",
                         "LOCAL-FIXED-VAL"));
         assertThat(
                 params,
@@ -460,7 +464,7 @@ class WSDLCustomParserTestCase extends TestUtils {
         assertThat(
                 params,
                 hasEntry(
-                        "xpath:/Request/attrRefGlobalFixedWrapper/@globalRefKeyWithFixed",
+                        "xpath:/Request/attrRefGlobalFixedWrapper/@zapns0:globalRefKeyWithFixed",
                         "GLOBAL-FIXED-VAL"));
     }
 
@@ -473,7 +477,7 @@ class WSDLCustomParserTestCase extends TestUtils {
         assertThat(
                 params,
                 hasEntry(
-                        "xpath:/Request/attrRefGlobalEnumWrapper/@globalRefKeyWithEnum",
+                        "xpath:/Request/attrRefGlobalEnumWrapper/@zapns0:globalRefKeyWithEnum",
                         "ENUM-VAL-1"));
     }
 
@@ -486,7 +490,7 @@ class WSDLCustomParserTestCase extends TestUtils {
         assertThat(
                 params,
                 hasEntry(
-                        "xpath:/Request/attrRefGlobalDefaultWrapper/@globalRefKeyWithDefault",
+                        "xpath:/Request/attrRefGlobalDefaultWrapper/@zapns0:globalRefKeyWithDefault",
                         "GLOBAL-DEFAULT-VAL"));
     }
 
@@ -498,7 +502,7 @@ class WSDLCustomParserTestCase extends TestUtils {
         assertThat(
                 params,
                 hasEntry(
-                        "xpath:/Request/attrRefLocalDefaultWrapper/@globalRefKeyWithDefault",
+                        "xpath:/Request/attrRefLocalDefaultWrapper/@zapns0:globalRefKeyWithDefault",
                         "LOCAL-DEFAULT-VAL"));
     }
 
@@ -510,7 +514,7 @@ class WSDLCustomParserTestCase extends TestUtils {
         assertThat(
                 params,
                 hasEntry(
-                        "xpath:/Request/attrRefNamedEnumWrapper/@globalRefKeyWithNamedEnum",
+                        "xpath:/Request/attrRefNamedEnumWrapper/@zapns0:globalRefKeyWithNamedEnum",
                         "RED"));
     }
 
@@ -567,6 +571,44 @@ class WSDLCustomParserTestCase extends TestUtils {
         assertThat(
                 params, hasEntry("xpath:/Request/restrictedAttrOuter/@keptAttr", MOCK_FILL_VALUE));
         assertThat(params, not(hasKey("xpath:/Request/restrictedAttrOuter/@removedAttr")));
+    }
+
+    @Test
+    void shouldIncludeAttributesDeclaredByRefInRequestBody() throws Exception {
+        // Given
+        importWsdl(FILL_PARAMETERS_WSDL);
+        // When
+        Element body = createRequestBody();
+        // Then
+        Element wrapper = getElement(body, "attrRefWrapper");
+        assertThat(wrapper.getAttribute("inlineKey"), is(equalTo(MOCK_FILL_VALUE)));
+        assertThat(
+                wrapper.getAttributeNS("http://example.org/main", "globalRefKey"),
+                is(equalTo(MOCK_FILL_VALUE)));
+    }
+
+    @Test
+    void shouldStillCreateRequestWhenRefAttributeParameterCannotBeUsed() throws Exception {
+        // Given
+        importWsdl("simple-content-ref.wsdl");
+        // When
+        Element body = createRequestBody();
+        // Then
+        assertThat(getElement(body, "name").getTextContent(), is(equalTo(MOCK_FILL_VALUE)));
+    }
+
+    private Element createRequestBody() throws Exception {
+        HttpMessage message = parser.createSoapRequest(parser.getLastConfig());
+        assertNotNull(message);
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(true);
+        return factory.newDocumentBuilder()
+                .parse(new ByteArrayInputStream(message.getRequestBody().getBytes()))
+                .getDocumentElement();
+    }
+
+    private static Element getElement(Element parent, String localName) {
+        return (Element) parent.getElementsByTagNameNS("*", localName).item(0);
     }
 
     private Map<String, String> parseWsdlParams() throws Exception {
