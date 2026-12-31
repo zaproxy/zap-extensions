@@ -1,0 +1,57 @@
+<?xml version='1.0' encoding='utf-8'?>
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+                  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+                  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+                  xmlns:tns="http://example.org/main"
+                  targetNamespace="http://example.org/main"
+                  name="SimpleContentRefService">
+  <wsdl:types>
+    <xs:schema targetNamespace="http://example.org/main" elementFormDefault="qualified">
+
+      <xs:attribute name="currency" type="xs:string"/>
+
+      <xs:element name="Request">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="name" type="xs:string"/>
+            <!-- The request creator fails on this element if it has any parameters -->
+            <xs:element name="amount" minOccurs="0">
+              <xs:complexType>
+                <xs:simpleContent>
+                  <xs:extension base="xs:string">
+                    <xs:attribute ref="tns:currency"/>
+                  </xs:extension>
+                </xs:simpleContent>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+
+    </xs:schema>
+  </wsdl:types>
+
+  <wsdl:message name="RequestMsg">
+    <wsdl:part name="parameters" element="tns:Request"/>
+  </wsdl:message>
+
+  <wsdl:portType name="SimpleContentRefPortType">
+    <wsdl:operation name="Invoke">
+      <wsdl:input message="tns:RequestMsg"/>
+    </wsdl:operation>
+  </wsdl:portType>
+
+  <wsdl:binding name="SimpleContentRefBinding" type="tns:SimpleContentRefPortType">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="Invoke">
+      <soap:operation soapAction="Invoke"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+    </wsdl:operation>
+  </wsdl:binding>
+
+  <wsdl:service name="SimpleContentRefService">
+    <wsdl:port name="SimpleContentRefPort" binding="tns:SimpleContentRefBinding">
+      <soap:address location="http://localhost:8080/simple-content-ref"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

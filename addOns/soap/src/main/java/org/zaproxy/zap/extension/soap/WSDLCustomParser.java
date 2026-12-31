@@ -56,10 +56,15 @@ import java.text.SimpleDateFormat;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import javax.xml.XMLConstants;
 import org.apache.commons.httpclient.URI;
 import org.apache.commons.httpclient.URIException;
 import org.apache.logging.log4j.LogManager;
@@ -87,6 +92,8 @@ public class WSDLCustomParser {
     private static final Logger LOGGER = LogManager.getLogger(WSDLCustomParser.class);
     private static int keyIndex = -1;
     private SOAPMsgConfig lastConfig; // Only used for unit testing purposes.
+    private final Map<String, String> attributePrefixes = new LinkedHashMap<>();
+    private final Set<String> refAttributeParams = new HashSet<>();
     private final Supplier<ValueProvider> valueProviderSupplier;
     private final TableWsdl table;
     private final Supplier<Date> dateSupplier;
@@ -485,18 +492,109 @@ public class WSDLCustomParser {
         }
         List<Attribute> attrs = ct.getAllAttributes();
         if (attrs != null) {
+            // getAllAttributes() also contains the inherited attributes, so a prohibited attribute
+            // (from a restriction) has to remove the inherited attribute with the same QName.
+            Set<String> prohibited = new HashSet<>();
             for (Attribute attr : attrs) {
-                String attrName = attr.getName();
-                if (attrName == null) {
+                if ("prohibited".equals(attr.getUse())) {
+                    prohibited.add(attributeKey(attr));
+                }
+            }
+            for (Attribute attr : attrs) {
+                if ("prohibited".equals(attr.getUse()) || prohibited.contains(attributeKey(attr))) {
                     continue;
                 }
-                String attrType = attr.getType() != null ? attr.getType().getLocalPart() : "string";
-                String attrValue = resolveAttributeValue(attr);
-                formParams.putAll(
-                        addParameter(xpath + "/@" + attrName, attrType, attrName, attrValue));
+                Attribute resolved = resolveAttribute(attr);
+                if (resolved == null) {
+                    continue;
+                }
+                String attrName = resolved.getName();
+                String attrPath = xpath + "/@" + attrName;
+                if (attr.getRef() != null) {
+                    // The request creator looks attributes up by the name of the ref itself.
+                    String qualifiedName = qualifyName(resolved);
+                    attr.setName(qualifiedName);
+                    attrPath = xpath + "/@" + qualifiedName;
+                    refAttributeParams.add("xpath:/" + attrPath);
+                }
+                String attrType = resolveAttributeType(resolved);
+                String attrValue = resolveAttributeValue(attr, resolved);
+                formParams.putAll(addParameter(attrPath, attrType, attrName, attrValue));
             }
         }
         return formParams;
+    }
+
+    private static String attributeKey(Attribute attr) {
+        if (attr.getRef() != null) {
+            return attr.getRef().getNamespaceURI() + "|" + attr.getRef().getLocalPart();
+        }
+        return "|" + attr.getName();
+    }
+
+    private static Attribute resolveAttribute(Attribute attr) {
+        // Check the ref first, as a ref already processed has been given a name.
+        if (attr.getRef() == null) {
+            return attr.getName() != null ? attr : null;
+        }
+        try {
+            Attribute resolved = attr.getSchema().getAttribute(attr.getRef());
+            if (resolved == null || resolved.getName() == null) {
+                LOGGER.warn("Could not resolve ref attribute {} from WSDL file.", attr.getRef());
+                return null;
+            }
+            return resolved;
+        } catch (RuntimeException e) {
+            LOGGER.warn("Could not resolve ref attribute {} from WSDL file.", attr.getRef(), e);
+            return null;
+        }
+    }
+
+    /* Globally declared attributes have to be qualified with their namespace. */
+    private String qualifyName(Attribute global) {
+        String namespace = global.getSchema().getTargetNamespace();
+        if (namespace == null || namespace.isEmpty()) {
+            return global.getName();
+        }
+        if (XMLConstants.XML_NS_URI.equals(namespace)) {
+            return XMLConstants.XML_NS_PREFIX + ":" + global.getName();
+        }
+        String prefix =
+                attributePrefixes.computeIfAbsent(
+                        namespace, k -> "zapns" + attributePrefixes.size());
+        return prefix + ":" + global.getName();
+    }
+
+    private String declareAttributeNamespaces(String envelope) {
+        StringBuilder declarations = new StringBuilder();
+        attributePrefixes.forEach(
+                (namespace, prefix) -> {
+                    if (envelope.contains(" " + prefix + ":")) {
+                        declarations
+                                .append(" xmlns:")
+                                .append(prefix)
+                                .append("='")
+                                .append(namespace.replace("&", "&amp;").replace("'", "&apos;"))
+                                .append('\'');
+                    }
+                });
+        // The first occurrence is the start tag of the root element.
+        return envelope.replaceFirst(
+                "Envelope", "Envelope" + Matcher.quoteReplacement(declarations.toString()));
+    }
+
+    private static String resolveAttributeType(Attribute resolved) {
+        if (resolved.getType() != null) {
+            return resolved.getType().getLocalPart();
+        }
+        SimpleType st = resolved.getSimpleType();
+        if (st != null && st.getRestriction() != null) {
+            String baseType = st.getRestriction().getBuildInTypeName();
+            if (baseType != null && !baseType.isEmpty()) {
+                return baseType;
+            }
+        }
+        return "string";
     }
 
     private Map<String, String> fillFromSequence(Sequence seq, String xpath) {
@@ -547,11 +645,34 @@ public class WSDLCustomParser {
         return addParameter(xpath, "string", element.getName(), null);
     }
 
-    private static String resolveAttributeValue(Attribute attr) {
-        if (attr.getFixedValue() != null) {
-            return attr.getFixedValue();
+    private static String resolveAttributeValue(Attribute original, Attribute resolved) {
+        if (original.getFixedValue() != null) {
+            return original.getFixedValue();
         }
-        SimpleType st = attr.getSimpleType();
+        if (resolved.getFixedValue() != null) {
+            return resolved.getFixedValue();
+        }
+        if (original.getDefaultValue() != null) {
+            return original.getDefaultValue();
+        }
+        if (resolved.getDefaultValue() != null) {
+            return resolved.getDefaultValue();
+        }
+        SimpleType st = resolved.getSimpleType();
+        if (st == null && resolved.getType() != null) {
+            try {
+                Object type = resolved.getSchema().getType(resolved.getType());
+                if (type instanceof SimpleType) {
+                    st = (SimpleType) type;
+                }
+            } catch (RuntimeException e) {
+                LOGGER.warn(
+                        "Could not resolve type {} of attribute {} from WSDL file.",
+                        resolved.getType(),
+                        resolved.getName(),
+                        e);
+            }
+        }
         if (st != null) {
             BaseRestriction br = st.getRestriction();
             if (br != null) {
@@ -639,22 +760,8 @@ public class WSDLCustomParser {
         int soapVersion = soapConfig.getSoapVersion();
         BindingOperation bindOp = soapConfig.getBindOp();
 
-        /* Start message crafting. */
-        StringWriter writerSOAPReq = new StringWriter();
-
-        SOARequestCreator creator =
-                new SOARequestCreator(wsdl, new RequestCreator(), new MarkupBuilder(writerSOAPReq));
-        creator.setBuilder(new MarkupBuilder(writerSOAPReq));
-        creator.setDefinitions(wsdl);
-        creator.setFormParams(formParams);
-        creator.setCreator(new RequestCreator());
-
         try {
-            Binding binding = port.getBinding();
-            creator.createRequest(
-                    binding.getPortType().getName(), bindOp.getName(), binding.getName());
-
-            // LOGGER.info("[ExtensionImportWSDL] {}", writerSOAPReq);
+            String envelope = createEnvelope(wsdl, port, bindOp, formParams);
             /* HTTP Request. */
             String endpointLocation = port.getAddress().getLocation();
             HttpMessage httpRequest = new HttpMessage(new URI(endpointLocation, true));
@@ -673,8 +780,7 @@ public class WSDLCustomParser {
             }
             httpRequest.setRequestHeader(httpReqHeader);
             httpRequest.setRequestBody(
-                    "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\r\n"
-                            + writerSOAPReq.getBuffer().toString());
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\r\n" + envelope);
             httpRequest.getRequestHeader().setContentLength(httpRequest.getRequestBody().length());
             return httpRequest;
         } catch (Exception e) {
@@ -685,6 +791,41 @@ public class WSDLCustomParser {
                     e);
             return null;
         }
+    }
+
+    private String createEnvelope(
+            Definitions wsdl, Port port, BindingOperation bindOp, Map<String, String> formParams) {
+        try {
+            return buildEnvelope(wsdl, port, bindOp, formParams);
+        } catch (Exception e) {
+            Map<String, String> reducedParams = new HashMap<>(formParams);
+            if (!reducedParams.keySet().removeAll(refAttributeParams)) {
+                throw e;
+            }
+            // The parameters can make the library expand elements which it fails to create.
+            LOGGER.warn(
+                    "Unable to generate request for operation '{}' with referenced attributes,"
+                            + " leaving them out: {}",
+                    bindOp.getName(),
+                    e.getMessage());
+            return buildEnvelope(wsdl, port, bindOp, reducedParams);
+        }
+    }
+
+    private String buildEnvelope(
+            Definitions wsdl, Port port, BindingOperation bindOp, Map<String, String> formParams) {
+        StringWriter writerSOAPReq = new StringWriter();
+
+        SOARequestCreator creator =
+                new SOARequestCreator(wsdl, new RequestCreator(), new MarkupBuilder(writerSOAPReq));
+        creator.setBuilder(new MarkupBuilder(writerSOAPReq));
+        creator.setDefinitions(wsdl);
+        creator.setFormParams(new HashMap<>(formParams));
+        creator.setCreator(new RequestCreator());
+
+        Binding binding = port.getBinding();
+        creator.createRequest(binding.getPortType().getName(), bindOp.getName(), binding.getName());
+        return declareAttributeNamespaces(writerSOAPReq.toString());
     }
 
     /*

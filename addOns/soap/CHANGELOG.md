@@ -4,7 +4,9 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
-
+### Fixed
+- Resolve attribute references (`ref`) when importing WSDLs, skipping prohibited attributes and handling unresolvable references gracefully.
+- Use the `default` value of attributes (when declared) instead of generating one.
 
 ## [33] - 2026-12-30
 ### Added

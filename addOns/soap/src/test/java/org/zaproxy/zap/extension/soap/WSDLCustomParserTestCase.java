@@ -40,6 +40,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,6 +49,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -57,6 +59,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.quality.Strictness;
 import org.parosproxy.paros.network.HttpMessage;
+import org.w3c.dom.Element;
 import org.zaproxy.addon.commonlib.ValueProvider;
 import org.zaproxy.zap.testutils.TestUtils;
 
@@ -397,13 +400,215 @@ class WSDLCustomParserTestCase extends TestUtils {
     }
 
     @Test
-    void shouldSkipAttributeDeclaredByRefWithNullName() throws Exception {
+    void shouldPopulateAttributeDeclaredByRef() throws Exception {
         // Given / When – valid XSD uses <xs:attribute ref="tns:globalRefKey"/>; predic8 leaves
-        // Attribute.getName() null until resolved, and fillFromComplexType skips it
+        // Attribute.getName() null until the ref is resolved
         Map<String, String> params = parseWsdlParams();
         // Then
         assertThat(params, hasEntry("xpath:/Request/attrRefWrapper/@inlineKey", MOCK_FILL_VALUE));
-        assertThat(params, not(hasKey("xpath:/Request/attrRefWrapper/@globalRefKey")));
+        assertThat(
+                params,
+                hasEntry("xpath:/Request/attrRefWrapper/@zapns0:globalRefKey", MOCK_FILL_VALUE));
+    }
+
+    @Test
+    void shouldUseLocalFixedValueWhenAttributeRefHasOwnFixed() throws Exception {
+        // Given / When – attribute ref use can specify its own fixed value, which is used
+        // instead of the global declaration's default:
+        // <xs:attribute ref="tns:globalRefKeyWithDefault" fixed="LOCAL-FIXED-VAL"/>
+        Map<String, String> params = parseWsdlParams();
+        // Then – local fixed value is used, not the global default
+        assertThat(
+                params,
+                hasEntry(
+                        "xpath:/Request/attrRefLocalFixedWrapper/@zapns0:globalRefKeyWithDefault",
+                        "LOCAL-FIXED-VAL"));
+        assertThat(
+                params,
+                hasEntry("xpath:/Request/attrRefLocalFixedWrapper/@siblingKey", MOCK_FILL_VALUE));
+    }
+
+    @Test
+    void shouldContinueWhenAttributeRefCannotBeResolved() throws Exception {
+        // Given / When – an unresolvable attribute ref should not stop processing sibling
+        // attributes or elements, just like unresolvable element refs don't
+        Map<String, String> params = parseWsdlParams(DEGRADED_PARAMETERS_WSDL);
+        // Then
+        assertThat(params, hasEntry("xpath:/Request/controlField", MOCK_FILL_VALUE));
+        assertThat(params, hasEntry("xpath:/Request/badAttrRefOuter/innerField", MOCK_FILL_VALUE));
+        assertThat(
+                params,
+                hasEntry("xpath:/Request/badAttrRefOuter/@attrSiblingField", MOCK_FILL_VALUE));
+        assertThat(params, not(hasKey("xpath:/Request/badAttrRefOuter/@missingAttr")));
+    }
+
+    @Test
+    void shouldSkipProhibitedAttributes() throws Exception {
+        // Given / When – XSD attributes can be marked use="prohibited" to exclude them;
+        // the parser must skip prohibited attributes and continue with other fields
+        Map<String, String> params = parseWsdlParams(DEGRADED_PARAMETERS_WSDL);
+        // Then – normal attributes are populated but prohibited ones are skipped
+        assertThat(params, hasEntry("xpath:/Request/prohibitedAttrOuter/field", MOCK_FILL_VALUE));
+        assertThat(
+                params,
+                hasEntry("xpath:/Request/prohibitedAttrOuter/@normalAttr", MOCK_FILL_VALUE));
+        assertThat(params, not(hasKey("xpath:/Request/prohibitedAttrOuter/@prohibitedAttr")));
+    }
+
+    @Test
+    void shouldUseGlobalFixedValueFromResolvedAttribute() throws Exception {
+        // Given / When – when an attribute ref targets a global declaration with a fixed value,
+        // resolveAttributeValue should use the global fixed value as fallback
+        Map<String, String> params = parseWsdlParams();
+        // Then
+        assertThat(
+                params,
+                hasEntry(
+                        "xpath:/Request/attrRefGlobalFixedWrapper/@zapns0:globalRefKeyWithFixed",
+                        "GLOBAL-FIXED-VAL"));
+    }
+
+    @Test
+    void shouldUseGlobalEnumValueFromResolvedAttribute() throws Exception {
+        // Given / When – when an attribute ref targets a global declaration with an enumerated
+        // simple type, resolveAttributeValue should use the first enumeration value as fallback
+        Map<String, String> params = parseWsdlParams();
+        // Then
+        assertThat(
+                params,
+                hasEntry(
+                        "xpath:/Request/attrRefGlobalEnumWrapper/@zapns0:globalRefKeyWithEnum",
+                        "ENUM-VAL-1"));
+    }
+
+    @Test
+    void shouldUseGlobalDefaultValueFromResolvedAttribute() throws Exception {
+        // Given / When – attribute ref without local value targets a global declaration with a
+        // default
+        Map<String, String> params = parseWsdlParams();
+        // Then
+        assertThat(
+                params,
+                hasEntry(
+                        "xpath:/Request/attrRefGlobalDefaultWrapper/@zapns0:globalRefKeyWithDefault",
+                        "GLOBAL-DEFAULT-VAL"));
+    }
+
+    @Test
+    void shouldPreferLocalDefaultValueOverGlobalDefault() throws Exception {
+        // Given / When – attribute ref has its own default, the global one also has a default
+        Map<String, String> params = parseWsdlParams();
+        // Then
+        assertThat(
+                params,
+                hasEntry(
+                        "xpath:/Request/attrRefLocalDefaultWrapper/@zapns0:globalRefKeyWithDefault",
+                        "LOCAL-DEFAULT-VAL"));
+    }
+
+    @Test
+    void shouldUseEnumerationValueFromNamedAttributeType() throws Exception {
+        // Given / When – the resolved attribute uses a named simpleType with enumerations
+        Map<String, String> params = parseWsdlParams();
+        // Then
+        assertThat(
+                params,
+                hasEntry(
+                        "xpath:/Request/attrRefNamedEnumWrapper/@zapns0:globalRefKeyWithNamedEnum",
+                        "RED"));
+    }
+
+    @Test
+    void shouldUseInlineSimpleTypeBaseForAttributeWithoutType() throws Exception {
+        // Given / When – attribute has no type attribute, only an inline restriction of xs:int
+        Map<String, String> params = parseWsdlParams();
+        // Then – the base type is used to pick the default passed to the value provider
+        assertThat(
+                params,
+                hasEntry("xpath:/Request/attrInlineBaseWrapper/@boundedAttr", MOCK_FILL_VALUE));
+        verify(valueProvider)
+                .getValue(any(), any(), eq("boundedAttr"), eq("0"), any(), any(), any());
+    }
+
+    @Test
+    void shouldMaskProhibitedAttributesAcrossMultipleEntries() throws Exception {
+        // Given / When – a complex type has multiple prohibited attributes mixed with normal ones;
+        // the parser must collect all prohibited names and filter them out consistently
+        Map<String, String> params = parseWsdlParams(DEGRADED_PARAMETERS_WSDL);
+        // Then – normal attributes are populated but all prohibited ones are excluded
+        assertThat(
+                params, hasEntry("xpath:/Request/multiProhibitedAttrOuter/field", MOCK_FILL_VALUE));
+        assertThat(
+                params,
+                hasEntry("xpath:/Request/multiProhibitedAttrOuter/@attr1", MOCK_FILL_VALUE));
+        assertThat(
+                params,
+                hasEntry("xpath:/Request/multiProhibitedAttrOuter/@attr2", MOCK_FILL_VALUE));
+        assertThat(params, not(hasKey("xpath:/Request/multiProhibitedAttrOuter/@prohibitedAttr1")));
+        assertThat(params, not(hasKey("xpath:/Request/multiProhibitedAttrOuter/@prohibitedAttr2")));
+    }
+
+    @Test
+    void shouldContinueWhenAttributeTypeCannotBeResolved() throws Exception {
+        // Given / When – an attribute whose type cannot be resolved should not drop the other
+        // attributes or child elements of its complex type
+        Map<String, String> params = parseWsdlParams(DEGRADED_PARAMETERS_WSDL);
+        // Then
+        assertThat(
+                params, hasEntry("xpath:/Request/badAttrTypeOuter/badTypeInner", MOCK_FILL_VALUE));
+        assertThat(
+                params, hasEntry("xpath:/Request/badAttrTypeOuter/@badTypeAttr", MOCK_FILL_VALUE));
+        assertThat(
+                params,
+                hasEntry("xpath:/Request/badAttrTypeOuter/@badTypeSibling", MOCK_FILL_VALUE));
+    }
+
+    @Test
+    void shouldRemoveInheritedAttributeProhibitedByRestriction() throws Exception {
+        // Given / When – a restriction prohibits an attribute declared by its base type
+        Map<String, String> params = parseWsdlParams(DEGRADED_PARAMETERS_WSDL);
+        // Then – the inherited attribute is kept, the prohibited one is removed
+        assertThat(
+                params, hasEntry("xpath:/Request/restrictedAttrOuter/@keptAttr", MOCK_FILL_VALUE));
+        assertThat(params, not(hasKey("xpath:/Request/restrictedAttrOuter/@removedAttr")));
+    }
+
+    @Test
+    void shouldIncludeAttributesDeclaredByRefInRequestBody() throws Exception {
+        // Given
+        importWsdl(FILL_PARAMETERS_WSDL);
+        // When
+        Element body = createRequestBody();
+        // Then
+        Element wrapper = getElement(body, "attrRefWrapper");
+        assertThat(wrapper.getAttribute("inlineKey"), is(equalTo(MOCK_FILL_VALUE)));
+        assertThat(
+                wrapper.getAttributeNS("http://example.org/main", "globalRefKey"),
+                is(equalTo(MOCK_FILL_VALUE)));
+    }
+
+    @Test
+    void shouldStillCreateRequestWhenRefAttributeParameterCannotBeUsed() throws Exception {
+        // Given
+        importWsdl("simple-content-ref.wsdl");
+        // When
+        Element body = createRequestBody();
+        // Then
+        assertThat(getElement(body, "name").getTextContent(), is(equalTo(MOCK_FILL_VALUE)));
+    }
+
+    private Element createRequestBody() throws Exception {
+        HttpMessage message = parser.createSoapRequest(parser.getLastConfig());
+        assertNotNull(message);
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(true);
+        return factory.newDocumentBuilder()
+                .parse(new ByteArrayInputStream(message.getRequestBody().getBytes()))
+                .getDocumentElement();
+    }
+
+    private static Element getElement(Element parent, String localName) {
+        return (Element) parent.getElementsByTagNameNS("*", localName).item(0);
     }
 
     private Map<String, String> parseWsdlParams() throws Exception {
