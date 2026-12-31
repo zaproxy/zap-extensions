@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
 
+### Added
+- Passive scan rule which checks the session ID assigned by MCP servers (Issue 9288).
 
 ## [0.5.0] - 2026-12-02
 

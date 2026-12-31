@@ -15,6 +15,7 @@
 				<tocitem text="Tools" target="addon.mcp.tools"/>
 				<tocitem text="Prompts" target="addon.mcp.prompts"/>
 				<tocitem text="Resources" target="addon.mcp.resources"/>
+				<tocitem text="Alerts" target="addon.mcp.alerts"/>
 			</tocitem>
 		</tocitem>
 	</tocitem>

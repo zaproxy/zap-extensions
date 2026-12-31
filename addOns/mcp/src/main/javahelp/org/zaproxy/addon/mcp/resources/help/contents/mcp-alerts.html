@@ -1,0 +1,35 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<TITLE>
+MCP Alerts
+</TITLE>
+</HEAD>
+<BODY>
+<H1>MCP Alerts</H1>
+
+The following alerts are raised by the MCP Integration add-on.
+
+<table>
+    <tr>
+        <th>Alert Reference
+        <th>Name
+        <th>Description
+        <th>Latest Code
+    <tr id="id-10118">
+        <td><a href="https://www.zaproxy.org/docs/alerts/10118/">10118</a>
+        <td>MCP Weak Session ID
+        <td>A passive scan rule which checks the session ID an MCP server assigns in the <code>Mcp-Session-Id</code> response header.
+        It raises an alert if the ID is too short to hold 64 bits of entropy, whatever generated it, or if it is a time-based (version 1) UUID.
+        In both cases the ID of another client is easier to guess than it should be, and whoever has it can send requests in that session.
+        <td><a href="https://github.com/zaproxy/zap-extensions/blob/main/addOns/mcp/src/main/java/org/zaproxy/addon/mcp/McpSessionIdScanRule.java">McpSessionIdScanRule.java</a>
+</table>
+
+<H2>See Also</H2>
+
+<ul>
+<li><a href="mcp.html">MCP Integration</a> - Overview of the add-on
+</ul>
+
+</BODY>
+</HTML>
