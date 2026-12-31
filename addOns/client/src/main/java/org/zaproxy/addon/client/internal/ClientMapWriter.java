@@ -24,15 +24,11 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.fasterxml.jackson.dataformat.yaml.YAMLGenerator.Feature;
 import java.io.BufferedWriter;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.util.List;
 import java.util.Set;
 import java.util.SortedSet;
-import java.util.Spliterator;
-import java.util.Spliterators;
 import java.util.TreeSet;
-import java.util.stream.StreamSupport;
 import org.zaproxy.addon.client.ExtensionClientIntegration;
 import org.zaproxy.zap.model.Context;
 import org.zaproxy.zap.utils.Stats;
@@ -93,12 +89,10 @@ public final class ClientMapWriter {
             return true;
         }
 
-        return StreamSupport.stream(
-                        Spliterators.spliteratorUnknownSize(
-                                node.depthFirstEnumeration().asIterator(), Spliterator.ORDERED),
-                        false)
-                .map(ClientNode.class::cast)
-                .anyMatch(child -> isInScope(child, context));
+        if (isInScope(node, context)) {
+            return true;
+        }
+        return node.getChildren().stream().anyMatch(child -> isAnyChildInScope(child, context));
     }
 
     private static int outputNodeNoComponents(
@@ -139,9 +133,8 @@ public final class ClientMapWriter {
             fw.write(CHILDREN_KEY);
             fw.write(":");
             fw.write('\n');
-            var it = node.children().asIterator();
-            while (it.hasNext()) {
-                count += outputNodeNoComponents(fw, (ClientNode) it.next(), level + 1, context);
+            for (ClientNode child : node.getChildren()) {
+                count += outputNodeNoComponents(fw, child, level + 1, context);
             }
         }
         return count;
@@ -217,16 +210,9 @@ public final class ClientMapWriter {
             fw.write(CHILDREN_KEY);
             fw.write(":");
             fw.write('\n');
-            node.children()
-                    .asIterator()
-                    .forEachRemaining(
-                            c -> {
-                                try {
-                                    outputNode(fw, (ClientNode) c, level + 1);
-                                } catch (IOException e) {
-                                    throw new UncheckedIOException(e);
-                                }
-                            });
+            for (ClientNode child : node.getChildren()) {
+                outputNode(fw, child, level + 1);
+            }
         }
     }
 

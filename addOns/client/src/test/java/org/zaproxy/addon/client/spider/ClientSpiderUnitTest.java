@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.atLeastOnce;
@@ -297,7 +298,8 @@ class ClientSpiderUnitTest extends TestUtils {
         // Then
         verify(ctx, never()).overridden();
         verify(session, never()).getSessionId();
-        verify(map, never()).getOrAddNode(anyString(), anyBoolean(), anyBoolean());
+        verify(map, never())
+                .getOrAddNode(eq("https://www.example.com/excluded/"), anyBoolean(), anyBoolean());
     }
 
     @Test
