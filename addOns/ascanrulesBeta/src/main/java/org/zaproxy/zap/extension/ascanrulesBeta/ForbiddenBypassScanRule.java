@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 import org.apache.commons.httpclient.URI;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -36,6 +37,7 @@ import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpStatusCode;
 import org.zaproxy.addon.commonlib.CommonAlertTag;
 import org.zaproxy.addon.commonlib.PolicyTag;
+import org.zaproxy.addon.commonlib.http.ComparableResponse;
 import org.zaproxy.addon.commonlib.http.HttpFieldsNames;
 
 /**
@@ -48,6 +50,12 @@ public class ForbiddenBypassScanRule extends AbstractAppPlugin {
     private static final String MESSAGE_PREFIX = "ascanbeta.forbiddenBypass.";
     private static final Logger LOGGER = LogManager.getLogger(ForbiddenBypassScanRule.class);
     private static final Map<String, String> ALERT_TAGS;
+
+    /**
+     * The similarity (0 to 1) at or above which a response is considered to be the same as a
+     * control response.
+     */
+    private static final float SIMILARITY_THRESHOLD = 0.9f;
 
     static {
         Map<String, String> alertTags =
@@ -89,7 +97,8 @@ public class ForbiddenBypassScanRule extends AbstractAppPlugin {
             String host = uri.getEscapedAuthority();
             String path = uri.getEscapedPath();
             String schema = uri.getScheme();
-            if (sendPathPayloads(path, host, schema, uri)) {
+            ComparableResponse notFoundResponse = sendNonExistentPathRequest(path, host, schema);
+            if (sendPathPayloads(path, host, schema, uri, notFoundResponse)) {
                 return;
             }
             if (sendHeaderPayloads(path, host, schema, uri)) {
@@ -101,7 +110,32 @@ public class ForbiddenBypassScanRule extends AbstractAppPlugin {
         }
     }
 
-    private boolean sendPathPayloads(String path, String host, String schema, URI uri)
+    /**
+     * Sends a request to a random path, next to the target, that is not expected to exist. It's
+     * used to identify servers (e.g. single-page applications) that answer with the same successful
+     * response to any path.
+     */
+    private ComparableResponse sendNonExistentPathRequest(String path, String host, String schema)
+            throws IOException {
+        String parentPath = path.substring(0, path.lastIndexOf('/') + 1);
+        String randomPath =
+                parentPath + "zap" + ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
+        return sendAndCompare(new HttpMessage(new URI(schema + "://" + host + randomPath, true)));
+    }
+
+    private ComparableResponse sendAndCompare(HttpMessage msg) throws IOException {
+        msg.getRequestHeader().setVersion(getBaseMsg().getRequestHeader().getVersion());
+        sendAndReceive(msg);
+        return new ComparableResponse(msg, null);
+    }
+
+    private static boolean isSameResponse(HttpMessage msg, ComparableResponse controlResponse) {
+        return new ComparableResponse(msg, null).compareWith(controlResponse)
+                >= SIMILARITY_THRESHOLD;
+    }
+
+    private boolean sendPathPayloads(
+            String path, String host, String schema, URI uri, ComparableResponse notFoundResponse)
             throws IOException {
         String[] pathPayloads = {
             "/%2e" + path,
@@ -128,6 +162,10 @@ public class ForbiddenBypassScanRule extends AbstractAppPlugin {
                     .setVersion(getBaseMsg().getRequestHeader().getVersion());
             sendAndReceive(reqWithPayload);
             if (reqWithPayload.getResponseHeader().getStatusCode() == HttpStatusCode.OK) {
+                if (isSameResponse(reqWithPayload, notFoundResponse)) {
+                    // The server answers the same to paths that do not exist, not a bypass.
+                    continue;
+                }
                 createAlert(uri.toString(), reqWithPayload, pathPayload).raise();
                 return true;
             }
@@ -150,6 +188,7 @@ public class ForbiddenBypassScanRule extends AbstractAppPlugin {
             "x-forwarded-host: 127.0.0.1"
         };
 
+        Map<String, ComparableResponse> noHeaderResponses = new HashMap<>();
         for (String header : headerPayloads) {
             String tmpUri = schema + "://" + host;
 
@@ -173,6 +212,15 @@ public class ForbiddenBypassScanRule extends AbstractAppPlugin {
             sendAndReceive(reqWithPayload);
 
             if (reqWithPayload.getResponseHeader().getStatusCode() == HttpStatusCode.OK) {
+                // The same request, without the header, to check that the header made a difference.
+                ComparableResponse noHeaderResponse = noHeaderResponses.get(tmpUri);
+                if (noHeaderResponse == null) {
+                    noHeaderResponse = sendAndCompare(new HttpMessage(new URI(tmpUri, true)));
+                    noHeaderResponses.put(tmpUri, noHeaderResponse);
+                }
+                if (isSameResponse(reqWithPayload, noHeaderResponse)) {
+                    continue;
+                }
                 createAlert(uri.toString(), reqWithPayload, header).raise();
                 return true;
             }

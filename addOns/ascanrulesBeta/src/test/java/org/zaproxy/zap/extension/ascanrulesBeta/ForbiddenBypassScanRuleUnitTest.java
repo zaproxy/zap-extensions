@@ -181,6 +181,50 @@ class ForbiddenBypassScanRuleUnitTest extends ActiveScannerTest<ForbiddenBypassS
     }
 
     @Test
+    void shouldNotAlertIfServerAnswersOkToAnyUnknownPath() throws Exception {
+        // Given - single page application style catch-all, only the protected path is forbidden
+        nano.addHandler(new ForbiddenResponse(PROTECTED_PATH));
+        nano.setHandler404(new OkResponse("/"));
+        HttpMessage msg = this.getHttpMessage(PROTECTED_PATH);
+        rule.init(msg, this.parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(0));
+    }
+
+    @Test
+    void shouldNotAlertIfHeaderPayloadUrlIsAlreadyOkWithoutTheHeader() throws Exception {
+        // Given
+        nano.addHandler(new ForbiddenResponse(PROTECTED_PATH));
+        nano.addHandler(new OkResponse("/anything"));
+        nano.addHandler(new OkResponse("/"));
+        HttpMessage msg = this.getHttpMessage(PROTECTED_PATH);
+        rule.init(msg, this.parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(0));
+    }
+
+    @Test
+    void shouldAlertIfBypassResponseDiffersFromCatchAllResponse() throws Exception {
+        // Given - the catch-all response is the SPA index page, the bypass returns real content
+        nano.addHandler(new OkResponse(PROTECTED_PATH + "/"));
+        nano.addHandler(new ForbiddenResponse(PROTECTED_PATH));
+        nano.setHandler404(new SpaIndexResponse());
+        HttpMessage msg = this.getHttpMessage(PROTECTED_PATH);
+        rule.init(msg, this.parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+        Alert alert = alertsRaised.get(0);
+        assertAlert(alert);
+        assertEquals(PROTECTED_PATH + "/./", alert.getAttack());
+    }
+
+    @Test
     void shouldReturnExpectedMappings() {
         // Given / When
         Map<String, String> tags = rule.getAlertTags();
@@ -229,6 +273,37 @@ class ForbiddenBypassScanRuleUnitTest extends ActiveScannerTest<ForbiddenBypassS
         @Override
         protected Response serve(IHTTPSession session) {
             return newFixedLengthResponse(Response.Status.OK, "text/html", GENERIC_RESPONSE);
+        }
+    }
+
+    private static class SpaIndexResponse extends NanoServerHandler {
+
+        private static final String BODY =
+                """
+                <!DOCTYPE html>
+                <html lang="en">
+                  <head>
+                    <meta charset="utf-8">
+                    <title>Single Page App</title>
+                    <link rel="stylesheet" href="/static/app.css">
+                    <script src="/static/app.js"></script>
+                  </head>
+                  <body>
+                    <header><nav><ul><li>Home</li><li>Pricing</li><li>Docs</li></ul></nav></header>
+                    <main><div id="root"></div></main>
+                    <noscript>You need to enable JavaScript to run this application.</noscript>
+                    <footer><p>Copyright Example Corp. All rights reserved.</p></footer>
+                  </body>
+                </html>
+                """;
+
+        public SpaIndexResponse() {
+            super("/");
+        }
+
+        @Override
+        protected Response serve(IHTTPSession session) {
+            return newFixedLengthResponse(Response.Status.OK, "text/html", BODY);
         }
     }
 
