@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## Unreleased
 
+### Fixed
+
+- Report failures that occur while sending requests during schema imports (Issue 9407).
 
 ## [0.36.0] - 2026-12-30
 ### Added
