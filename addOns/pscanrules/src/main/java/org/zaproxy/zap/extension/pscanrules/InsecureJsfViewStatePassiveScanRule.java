@@ -32,6 +32,7 @@ import net.htmlparser.jericho.Element;
 import net.htmlparser.jericho.HTMLElementName;
 import net.htmlparser.jericho.Source;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.Strings;
 import org.parosproxy.paros.Constant;
 import org.parosproxy.paros.core.scanner.Alert;
 import org.parosproxy.paros.network.HttpMessage;
@@ -99,8 +100,6 @@ public class InsecureJsfViewStatePassiveScanRule extends PluginPassiveScanner
             if (sourceElements != null) {
                 for (Element sourceElement : sourceElements) {
 
-                    // Find ones where id="javax.faces.ViewState"
-                    //
                     // TODO: Other possible field names include:
                     // jsf_state_64
                     // jsf_sequence
@@ -109,7 +108,8 @@ public class InsecureJsfViewStatePassiveScanRule extends PluginPassiveScanner
                     // jsf_viewid
                     // jsf_state
                     String src = sourceElement.getAttributeValue("id");
-                    if (src != null && src.toLowerCase().contains("javax.faces.viewstate")) {
+                    if (Strings.CI.containsAny(
+                            src, "javax.faces.ViewState", "jakarta.faces.ViewState")) {
                         // Get the ViewState value
                         String val = sourceElement.getAttributeValue("value");
                         // Server-side ViewState usually comes down as an ID
