@@ -53,7 +53,4 @@ public class ParamsRow {
 
     @Column(name = "FLAGS", length = 32768)
     private String flags;
-
-    @Column(name = "VALS", length = 8388608)
-    private String vals;
 }

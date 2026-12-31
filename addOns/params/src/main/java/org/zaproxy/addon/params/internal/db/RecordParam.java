@@ -19,6 +19,8 @@
  */
 package org.zaproxy.addon.params.internal.db;
 
+import java.util.List;
+
 public record RecordParam(
         long paramId,
         String site,
@@ -26,4 +28,4 @@ public record RecordParam(
         String name,
         int used,
         String flags,
-        String values) {}
+        List<String> values) {}

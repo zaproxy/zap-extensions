@@ -22,6 +22,7 @@ package org.zaproxy.addon.params;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -218,7 +219,7 @@ public class SiteParameters {
                         param.name(),
                         param.type(),
                         param.used(),
-                        stringToSet(param.values()),
+                        new LinkedHashSet<>(param.values()),
                         stringToSet(param.flags()));
         if (params != null) {
             params.put(param.name(), p);

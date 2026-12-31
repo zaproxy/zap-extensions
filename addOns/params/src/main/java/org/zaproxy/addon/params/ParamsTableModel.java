@@ -112,7 +112,7 @@ public class ParamsTableModel extends AbstractTableModel {
         if (param.getValues().size() == 1) {
             return 0;
         }
-        return (param.getValues().size() * 100 / param.getTimesUsed());
+        return Math.min(100, param.getValues().size() * 100 / param.getTimesUsed());
     }
 
     public HtmlParameterStats getHtmlParameterStatsAtRow(int row) {

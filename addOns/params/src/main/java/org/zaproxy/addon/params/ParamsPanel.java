@@ -23,12 +23,14 @@ import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.GridBagConstraints;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 import javax.swing.ImageIcon;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JToolBar;
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableColumnModel;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
@@ -256,6 +258,18 @@ public class ParamsPanel extends AbstractPanel {
             paramsTable.setDoubleBuffered(true);
             paramsTable.addMouseListener(
                     new java.awt.event.MouseAdapter() {
+                        @Override
+                        public void mouseClicked(MouseEvent e) {
+                            if (e.getClickCount() == 2
+                                    && SwingUtilities.isLeftMouseButton(e)
+                                    && paramsTable.rowAtPoint(e.getPoint()) >= 0) {
+                                HtmlParameterStats param = getSelectedParam();
+                                if (param != null) {
+                                    new ParamValuesDialog(param).setVisible(true);
+                                }
+                            }
+                        }
+
                         @Override
                         public void mousePressed(java.awt.event.MouseEvent e) {
                             showPopupMenuIfTriggered(e);

@@ -19,10 +19,14 @@
  */
 package org.zaproxy.addon.params;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import org.parosproxy.paros.network.HtmlParameter;
+import org.zaproxy.addon.params.internal.db.ParamsDao;
 
 public class HtmlParameterStats implements Comparable<HtmlParameterStats> {
     private long id = -1;
@@ -31,7 +35,10 @@ public class HtmlParameterStats implements Comparable<HtmlParameterStats> {
     private HtmlParameter.Type type;
     private int timesUsed = 0;
     private Set<String> flags = Collections.synchronizedSet(new HashSet<>());
-    private Set<String> values = Collections.synchronizedSet(new HashSet<>());
+    private Set<String> values = Collections.synchronizedSet(new LinkedHashSet<>());
+
+    /** New values not yet written to the database. */
+    private final List<String> pendingValues = new ArrayList<>();
 
     public HtmlParameterStats(
             String site, String name, HtmlParameter.Type type, String value, Set<String> flags) {
@@ -56,7 +63,7 @@ public class HtmlParameterStats implements Comparable<HtmlParameterStats> {
         this.name = name;
         this.type = HtmlParameter.Type.valueOf(type);
         this.timesUsed = timesUsed;
-        this.values = values;
+        this.values = Collections.synchronizedSet(new LinkedHashSet<>(values));
         this.flags = flags;
     }
 
@@ -100,11 +107,47 @@ public class HtmlParameterStats implements Comparable<HtmlParameterStats> {
         return values;
     }
 
-    public void addValue(String value) {
+    /**
+     * Adds the given value, unless already present or the {@link ParamsDao#MAX_VALUES} cap was
+     * reached.
+     *
+     * @return {@code true} if the value was added, {@code false} otherwise.
+     */
+    public boolean addValue(String value) {
         if (value == null) {
             value = "";
         }
-        this.values.add(value);
+        if (value.length() > ParamsDao.MAX_VALUE_LENGTH) {
+            value = value.substring(0, ParamsDao.MAX_VALUE_LENGTH);
+        }
+        synchronized (values) {
+            if (values.size() >= ParamsDao.MAX_VALUES || !values.add(value)) {
+                return false;
+            }
+        }
+        synchronized (this) {
+            pendingValues.add(value);
+        }
+        return true;
+    }
+
+    /** Tells whether the cap was reached, in which case further values are not retained. */
+    public boolean isValuesCapped() {
+        return values.size() >= ParamsDao.MAX_VALUES;
+    }
+
+    /** Gets a snapshot of the retained values, in the order they were seen. */
+    public List<String> getValuesList() {
+        synchronized (values) {
+            return new ArrayList<>(values);
+        }
+    }
+
+    /** Gets (and forgets) the values that still need to be written to the database. */
+    public synchronized List<String> drainPendingValues() {
+        List<String> drained = new ArrayList<>(pendingValues);
+        pendingValues.clear();
+        return drained;
     }
 
     public String getValuesSummary() {

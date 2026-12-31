@@ -358,6 +358,7 @@ public class ExtensionParams2 extends ExtensionAdaptor {
             return;
         }
         try {
+            List<String> newValues = param.drainPendingValues();
             if (param.getId() < 0) {
                 RecordParam rp =
                         ParamsDao.insert(
@@ -366,17 +367,13 @@ public class ExtensionParams2 extends ExtensionAdaptor {
                                 param.getType().name(),
                                 param.getName(),
                                 param.getTimesUsed(),
-                                setToString(param.getFlags()),
-                                setToString(param.getValues()));
+                                setToString(param.getFlags()));
                 param.setId(rp.paramId());
             } else {
                 ParamsDao.update(
-                        pmf,
-                        param.getId(),
-                        param.getTimesUsed(),
-                        setToString(param.getFlags()),
-                        setToString(param.getValues()));
+                        pmf, param.getId(), param.getTimesUsed(), setToString(param.getFlags()));
             }
+            ParamsDao.insertValues(pmf, param.getId(), newValues);
         } catch (Exception e) {
             if (!ErrorUtils.handleDiskSpaceException(e)) {
                 LOGGER.error(e.getMessage(), e);
