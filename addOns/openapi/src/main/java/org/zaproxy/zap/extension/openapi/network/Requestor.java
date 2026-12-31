@@ -72,6 +72,7 @@ public class Requestor {
                 try {
 
                     sender.sendAndReceive(httpRequest, requestConfig);
+                    notifyRequestCompleted(httpRequest);
                 } catch (IOException e) {
                     errors.add(
                             Constant.messages.getString(
@@ -113,6 +114,16 @@ public class Requestor {
 
     public void setUser(User user) {
         sender.setUser(user);
+    }
+
+    private void notifyRequestCompleted(HttpMessage message) {
+        for (RequesterListener listener : listeners) {
+            try {
+                listener.requestCompleted(message, initiator);
+            } catch (Exception e) {
+                LOGGER.error(e.getMessage(), e);
+            }
+        }
     }
 
     /** Notifies the {@link #listeners} of the messages sent. */

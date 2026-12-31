@@ -24,4 +24,13 @@ import org.parosproxy.paros.network.HttpMessage;
 public interface RequesterListener {
 
     void handleMessage(HttpMessage message, int initiator);
+
+    /**
+     * Called once a request has been sent and its response, after any redirections, received. Not
+     * called if sending the request failed, for example, because of a timeout.
+     *
+     * @param message the message of the request that completed.
+     * @param initiator the initiator of the request.
+     */
+    default void requestCompleted(HttpMessage message, int initiator) {}
 }
