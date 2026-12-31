@@ -82,6 +82,7 @@ public class ExtensionOast extends ExtensionAdaptor {
     private CallbackService callbackService;
     private InteractshService interactshService;
     private OastPermanentDatabase permanentDatabase;
+    private boolean permanentDatabaseInitFailed;
     private boolean wasUsePermanentDatabase;
 
     public ExtensionOast() {
@@ -164,11 +165,17 @@ public class ExtensionOast extends ExtensionAdaptor {
     }
 
     public void trimDatabase(int days) {
-        getPermanentDatabase().trim(days);
+        OastPermanentDatabase db = getPermanentDatabase();
+        if (db != null) {
+            db.trim(days);
+        }
     }
 
     public void clearAllRecords() {
-        getPermanentDatabase().clearAllRecords();
+        OastPermanentDatabase db = getPermanentDatabase();
+        if (db != null) {
+            db.clearAllRecords();
+        }
         boastService.clearRegisteredServers();
         if (hasView()) {
             ThreadUtils.invokeAndWaitHandled(() -> getBoastOptionsPanelTab().resetBoastServers());
@@ -239,12 +246,21 @@ public class ExtensionOast extends ExtensionAdaptor {
     }
 
     private OastPermanentDatabase getPermanentDatabase() {
-        if (permanentDatabase == null) {
-            permanentDatabase =
-                    new OastPermanentDatabase(
-                            OAST_PERSISTENCE_UNIT_NAME, getClass().getClassLoader());
+        if (permanentDatabase == null && !permanentDatabaseInitFailed) {
+            try {
+                permanentDatabase = createPermanentDatabase();
+            } catch (Exception e) {
+                permanentDatabaseInitFailed = true;
+                LOGGER.error(
+                        "Failed to load OAST permanent database, permanent database features will be disabled.",
+                        e);
+            }
         }
         return permanentDatabase;
+    }
+
+    OastPermanentDatabase createPermanentDatabase() {
+        return new OastPermanentDatabase(OAST_PERSISTENCE_UNIT_NAME, getClass().getClassLoader());
     }
 
     private OastOptionsPanel getOastOptionsPanel() {
@@ -311,8 +327,11 @@ public class ExtensionOast extends ExtensionAdaptor {
     }
 
     private void persistAlert(String payload, Alert alert) {
-        var messageEntity = new MessageEntity(alert.getMessage());
-        getPermanentDatabase().persistEntity(new AlertEntity(payload, messageEntity, alert));
+        OastPermanentDatabase db = getPermanentDatabase();
+        if (db != null) {
+            db.persistEntity(
+                    new AlertEntity(payload, new MessageEntity(alert.getMessage()), alert));
+        }
     }
 
     private void activeScanAlertOastRequestHandler(OastRequest request) {
@@ -320,7 +339,11 @@ public class ExtensionOast extends ExtensionAdaptor {
             HttpMessage oastReceivedMsg = request.getHistoryReference().getHttpMessage();
             String uri = oastReceivedMsg.getRequestHeader().getURI().toString();
 
-            AlertEntity alertEntity = getPermanentDatabase().getAlertForPayload(uri);
+            OastPermanentDatabase db = getPermanentDatabase();
+            if (db == null) {
+                return;
+            }
+            AlertEntity alertEntity = db.getAlertForPayload(uri);
             if (alertEntity == null) {
                 LOGGER.warn(
                         "Not raising alert, the interaction {} through '{}' from {} was not found.",
@@ -389,7 +412,9 @@ public class ExtensionOast extends ExtensionAdaptor {
         unregisterOastService(boastService);
         unregisterOastService(callbackService);
         unregisterOastService(interactshService);
-        getPermanentDatabase().close();
+        if (permanentDatabase != null) {
+            permanentDatabase.close();
+        }
     }
 
     @Override
@@ -408,7 +433,10 @@ public class ExtensionOast extends ExtensionAdaptor {
             return;
         }
         if (boastService.getName().equals(state.getServiceName())) {
-            getPermanentDatabase().persistEntity(boastService.getLastRegisteredServerEntity());
+            OastPermanentDatabase db = getPermanentDatabase();
+            if (db != null) {
+                db.persistEntity(boastService.getLastRegisteredServerEntity());
+            }
         }
     }
 
@@ -455,8 +483,10 @@ public class ExtensionOast extends ExtensionAdaptor {
         }
 
         private void addRegisteredServersFromPermanentDatabase() {
-            List<BoastEntity> boastEntities = getPermanentDatabase().getAll(BoastEntity.class);
-            boastService.addEntitiesAsServers(boastEntities);
+            OastPermanentDatabase db = getPermanentDatabase();
+            if (db != null) {
+                boastService.addEntitiesAsServers(db.getAll(BoastEntity.class));
+            }
         }
 
         @Override

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
+### Fixed
+- Handle errors loading the permanent database instead of retrying repeatedly (Issue 8174).
 
 
 ## [0.27.0] - 2026-12-02
