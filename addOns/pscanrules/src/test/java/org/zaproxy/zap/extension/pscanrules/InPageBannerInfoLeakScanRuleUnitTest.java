@@ -30,6 +30,8 @@ import java.util.Map;
 import org.apache.commons.httpclient.URI;
 import org.apache.commons.httpclient.URIException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.parosproxy.paros.core.scanner.Alert;
 import org.parosproxy.paros.core.scanner.Plugin.AlertThreshold;
 import org.parosproxy.paros.network.HttpMessage;
@@ -71,11 +73,21 @@ class InPageBannerInfoLeakScanRuleUnitTest
         assertThat(alertsRaised.size(), equalTo(0));
     }
 
-    @Test
-    void shouldRaiseAlertIfResponseHasRelevantContent() throws URIException {
+    @ParameterizedTest
+    @CsvSource({
+        "Squid/2.5.STABLE4, Squid/2.5",
+        "Apache Tomcat/8.5.99, Tomcat/8.5.99",
+        "Apache Tomcat/9.0.104, Tomcat/9.0.104",
+        "Apache Tomcat/10.1.34, Tomcat/10.1.34",
+        "Apache Tomcat/11.0.2, Tomcat/11.0.2",
+        "Powered by Jetty:// 9.4.58.v20250814, Jetty:// 9.4",
+        "Powered by Jetty:// 10.0.24, Jetty:// 10.0",
+        "Powered by Jetty:// 12.0.16, Jetty:// 12.0"
+    })
+    void shouldRaiseAlertIfResponseHasRelevantContent(String banner, String evidence)
+            throws URIException {
         // Given
-        String squidBanner = "Squid/2.5.STABLE4";
-        HttpMessage msg = createMessage(squidBanner);
+        HttpMessage msg = createMessage(banner);
         given(passiveScanData.isPage200(any())).willReturn(false);
         given(passiveScanData.isClientError(any())).willReturn(true);
         given(passiveScanData.isServerError(any())).willReturn(false);
@@ -83,7 +95,7 @@ class InPageBannerInfoLeakScanRuleUnitTest
         scanHttpResponseReceive(msg);
         // Then
         assertThat(alertsRaised.size(), equalTo(1));
-        assertThat(alertsRaised.get(0).getEvidence(), equalTo("Squid/2.5"));
+        assertThat(alertsRaised.get(0).getEvidence(), equalTo(evidence));
     }
 
     @Test
@@ -116,12 +128,16 @@ class InPageBannerInfoLeakScanRuleUnitTest
         assertThat(alertsRaised.size(), equalTo(0));
     }
 
-    @Test
-    void shouldRaiseAlertIfThresholdLowResponseHasRelevantContentWithStatusOk()
-            throws URIException {
+    @ParameterizedTest
+    @CsvSource({
+        "Jetty://9.4z-SNAPSHOT, Jetty://9.4",
+        "Jetty://12.0.16, Jetty://12.0",
+        "Apache Tomcat/10.1.34, Tomcat/10.1.34"
+    })
+    void shouldRaiseAlertIfThresholdLowResponseHasRelevantContentWithStatusOk(
+            String banner, String evidence) throws URIException {
         // Given
-        String jettyBanner = "Jetty://9.4z-SNAPSHOT";
-        HttpMessage msg = createMessage(jettyBanner);
+        HttpMessage msg = createMessage(banner);
         msg.getResponseHeader().setStatusCode(HttpStatusCode.OK);
         given(passiveScanData.isPage200(any())).willReturn(false);
         given(passiveScanData.isClientError(any())).willReturn(false);
@@ -131,7 +147,7 @@ class InPageBannerInfoLeakScanRuleUnitTest
         scanHttpResponseReceive(msg);
         // Then
         assertThat(alertsRaised.size(), equalTo(1));
-        assertThat(alertsRaised.get(0).getEvidence(), equalTo("Jetty://9.4"));
+        assertThat(alertsRaised.get(0).getEvidence(), equalTo(evidence));
     }
 
     @Test
