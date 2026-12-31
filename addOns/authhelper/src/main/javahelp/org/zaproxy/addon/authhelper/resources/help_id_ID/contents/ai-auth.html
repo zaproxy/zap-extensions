@@ -32,9 +32,41 @@ Instead, this method is only intended to be used once to work out how to login t
 successful action, and on success it automatically builds a Zest script from those actions and switches the context to use
 <a href="client-script.html">Client Script Authentication</a> with that script - which is then used for all subsequent (much faster and
 deterministic) authentication attempts.
+The script is used to log in straight away, if that fails the context is switched back to AI Assisted Authentication, so the next authentication
+attempt uses the LLM again rather than a script which does not work.
 <p>
 If a script with the same name already exists (for example because AI Assisted Authentication was run before against the same login page) it is
 replaced.
+
+<H2>Diagnostics</H2>
+
+If the "Diagnostics" option is selected (in the method's options, via "Record Diagnostics" in the
+<a href="auth-tester.html">Authentication Tester</a> dialog, or with the <code>diagnostics</code> parameter in the Automation Framework or API)
+then authentication diagnostics are recorded, in the same way as for <a href="browser-auth.html">Browser Based Authentication</a>:
+<ul>
+<li>A step for each turn, recorded after the LLM has replied, with a screenshot of the page and the HTTP messages sent by the browser.
+<li>A step after every action the LLM asked for (including the actions that failed), with a screenshot and the element the action was performed on.
+<li>An error step, if the LLM did not reply or its reply could not be understood.
+<li>A step when the Zest script is generated, and the script itself.
+</ul>
+The prompts sent to the LLM and its replies are recorded as synthetic HTTP messages in each turn's step, so they can be seen in any version of the
+diagnostics UI, are included in the <a href="auth-report-json.html">Authentication Report</a> with the other messages, and are added to the History
+tab when the diagnostics are imported:
+<ul>
+<li>The request is a <code>POST</code> to the URL of the LLM provider, with the turn in the <code>X-ZAP-LLM-Turn</code> header. Its body contains
+the messages exactly as sent to the LLM, including the earlier messages of the conversation, each under a heading with its type (for example
+<code>=== SYSTEM ===</code>). The body is a plain text rendering of the messages, not the format the provider actually uses.
+<li>The response contains the raw reply of the LLM, with the model, token counts and the state of the reply in <code>X-ZAP-LLM-*</code> headers.
+If the call to the LLM failed the response has the status code 999 and the reason in the body.
+</ul>
+The username and password are never sent to the LLM, including when shown in the page or in errors, they are replaced with the
+<code>{{username}}</code> and <code>{{password}}</code> placeholders, in any case and also when URL-encoded (for example, in the URL of the page). The password is replaced wherever it is, while the username is
+replaced only when not part of a longer word (for example, the username <code>user</code> is not replaced in <code>username</code>).
+Each authentication starts a new conversation with the LLM.
+Note that, as with the other authentication methods, the diagnostics of the steps record the values of the fields, including the password.
+<p>
+The generated <a href="client-script.html">Client Script Authentication</a> method inherits the "Diagnostics" option, so diagnostics continue to be
+recorded when the generated script is used.
 
 <H2>Automation Framework</H2>
 
@@ -47,6 +79,7 @@ AI Assisted Authentication can be configured in the environment section of an Au
           browserId:                    # String, Browser Id to use, default: firefox-headless
           loginPageWait:                # Int, the time in seconds to wait after the login page has loaded, default: 5
           hint:                         # String, the free-text hint described above
+          diagnostics:                  # Bool, enables the recording of diagnostic data, default: false
 </pre>
 
 <p>
@@ -72,6 +105,7 @@ AI Assisted Authentication can also be configured via the ZAP API using the <cod
   <tr><td><code>browserId</code></td><td>No</td><td>The browser to use, default: firefox-headless.</td></tr>
   <tr><td><code>loginPageWait</code></td><td>No</td><td>The time in seconds to wait after the login page has loaded, default: 5.</td></tr>
   <tr><td><code>hint</code></td><td>No</td><td>The free-text hint described above.</td></tr>
+  <tr><td><code>diagnostics</code></td><td>No</td><td>Whether diagnostics should be recorded, default: false.</td></tr>
 </table>
 
 <p>

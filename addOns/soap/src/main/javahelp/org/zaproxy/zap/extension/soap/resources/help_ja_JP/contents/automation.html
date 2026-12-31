@@ -23,6 +23,7 @@ soap ジョブは、ローカルまたはURLからWSDLファイルをインポ�
       wsdlFile:                        # String: Local file path of the WSDL, default: null, no definition will be imported
       wsdlUrl:                         # String: URL pointing to the WSDL, default: null, no definition will be imported
       maxMessages:                     # Int: Maximum number of messages to import, default: 0, import all messages
+      user:                            # String: An optional user to use for authentication, default: none.
 </pre>
 <p>
 インポート時にはリダイレクトが追跡されるため、<code>maxMessages</code> はあくまで目安であり、リダイレクトが発生した場合は、履歴にさらに多くのメッセージが表示される可能性があります。
