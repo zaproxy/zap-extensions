@@ -24,8 +24,10 @@ import java.awt.Frame;
 import org.parosproxy.paros.Constant;
 import org.zaproxy.zap.extension.script.ScriptNode;
 import org.zaproxy.zap.extension.zest.ExtensionZest;
+import org.zaproxy.zap.extension.zest.ZestHelp;
 import org.zaproxy.zap.extension.zest.ZestScriptWrapper;
 import org.zaproxy.zest.core.v1.ZestClientElement;
+import org.zaproxy.zest.core.v1.ZestClientElementMouseOver;
 import org.zaproxy.zest.core.v1.ZestStatement;
 
 public class ZestClientElementMouseOverDialog extends ZestClientElementDialog {
@@ -64,5 +66,10 @@ public class ZestClientElementMouseOverDialog extends ZestClientElementDialog {
     public String validateFields() {
         // Nothing extra to do
         return super.validateFields();
+    }
+
+    @Override
+    public String getHelpIndex() {
+        return ZestHelp.getHelpId(ZestClientElementMouseOver.class);
     }
 }

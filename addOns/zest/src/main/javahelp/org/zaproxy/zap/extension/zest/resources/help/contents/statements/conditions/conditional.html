@@ -1,0 +1,98 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Conditional</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Conditional</H1>
+
+Runs the statements in its THEN branch if its expression is true, and the statements in its ELSE branch otherwise.
+<br><br>
+In the script tree a conditional is shown as three nodes: an 'IF :' node, which contains the expression,
+followed by a 'THEN' node and an 'ELSE' node, which contain the statements to run.
+
+<H2>Adding a conditional</H2>
+<ul>
+<li>The right click 'Add Zest Condition' menu offers Regex, Equals, Length, Is Integer, Status Code, Response Time, URL
+and Client Element Exists. Each of these opens a dialog for the expression and then creates a conditional using it,
+with empty THEN and ELSE branches.</li>
+<li>The 'Add Zest Condition' &gt; 'Empty AND' and 'Empty OR' menus create a conditional with an empty <a href="and.html">AND</a>
+or <a href="or.html">OR</a> expression, without opening a dialog. Use these for complex conditions,
+and add expressions to them via the right click 'Add Zest Expression' menu.</li>
+<li>The 'Surround with...' menu on one or more selected statements offers 'IF :OR', 'IF :AND', 'IF :Equals', 'IF :Regex',
+'IF :Response Time', 'IF :Status Code' and 'IF :URL'. These create a conditional and move the selected statements into its THEN branch.</li>
+</ul>
+The 'Add Zest Condition' menu is available on the script, on THEN and ELSE nodes, on loops, and on statements -
+in which case the conditional is added after the selected statement. It is not available on the 'IF :' node.
+<br><br>
+Statements are added to a branch via the right click menus on its THEN or ELSE node, or by dragging them there.
+<br><br>
+If you select some text in the Response tab of a request in a Zest script the 'Add Zest Condition' menu is also available there,
+and the conditional is added after that request - see <a href="regex.html">Regex</a>.
+
+<H2>Fields</H2>
+The conditional itself has no dialog - its expression is edited by double clicking on the expression node.
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>-</td><td><code>rootExpression</code></td>
+<td>The expression which is evaluated - see <a href="conditions.html">Conditions</a> for the expressions supported.</td></tr>
+<tr><td>-</td><td><code>ifStatements</code></td>
+<td>The statements in the THEN branch.</td></tr>
+<tr><td>-</td><td><code>elseStatements</code></td>
+<td>The statements in the ELSE branch.</td></tr>
+</table>
+
+<H2>Behaviour</H2>
+<ul>
+<li>The expression is evaluated once, when the conditional is reached. Either branch may be empty.</li>
+<li>The script then continues with the statement after the conditional.</li>
+<li>Any expression apart from AND and OR can be inverted using its Inverse option, so you do not need an empty THEN branch to act only when an expression is false.</li>
+<li>Conditionals can be nested inside each other and inside <a href="../loops/loops.html">loops</a>.</li>
+</ul>
+
+<H2>Example</H2>
+Prints a message if the last response had a 200 status code, and fails the script otherwise:
+<pre>
+{
+  "rootExpression": {
+    "code": 200,
+    "not": false,
+    "elementType": "ZestExpressionStatusCode"
+  },
+  "ifStatements": [
+    {
+      "message": "Status OK",
+      "index": 2,
+      "enabled": true,
+      "elementType": "ZestActionPrint"
+    }
+  ],
+  "elseStatements": [
+    {
+      "message": "Unexpected response from {{response.url}}",
+      "index": 3,
+      "enabled": true,
+      "elementType": "ZestActionFail"
+    }
+  ],
+  "index": 1,
+  "enabled": true,
+  "elementType": "ZestConditional"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="conditions.html">Conditions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="and.html">AND</a></li>
+<li><a href="or.html">OR</a></li>
+<li><a href="../actions/print.html">Print</a></li>
+<li><a href="../actions/fail.html">Fail</a></li>
+<li><a href="../assertion.html">Assertion</a></li>
+</ul>
+
+</BODY>
+</HTML>

@@ -1,0 +1,114 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Assign variable to element content or attribute value</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Assign variable to element content or attribute value</H1>
+
+Sets a variable to the content, or the value of an attribute, of an HTML element in the body of the previous response.
+The element is chosen by optionally filtering the elements by name and attribute value, and then picking one by its index.
+<br><br>
+Added via the right click 'Add Zest Assignment' &gt; 'Assign variable to element content or attribute value' menu.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The variable to set. Either a new name, which must start with a letter followed by letters, numbers or any of <code>.-:</code>,
+or the name of a variable already used in the script.</td></tr>
+<tr><td>Filter by Element Name</td><td><code>filterElementName</code></td>
+<td>If selected only elements with the given name are considered. Default not selected.</td></tr>
+<tr><td>Element Name</td><td><code>elementNameFilter</code></td>
+<td>The element (tag) name, for example <code>a</code> or <code>input</code>.
+Required, and only enabled, if Filter by Element Name is selected. Variables are not supported.</td></tr>
+<tr><td>Filter by Attribute Name</td><td><code>filterAttributeValue</code></td>
+<td>If selected only elements which have the given attribute with a matching value are considered. Default not selected.</td></tr>
+<tr><td>Attribute Name</td><td><code>attributeNameFilter</code></td>
+<td>The attribute name, for example <code>class</code>.
+Required, and only enabled, if Filter by Attribute Name is selected. Variables are not supported.</td></tr>
+<tr><td>Attribute Value (RegExp)</td><td><code>attributeValueFilter</code></td>
+<td>A Java regular expression which must match the <b>whole</b> attribute value, for example <code>btn.*</code>
+rather than <code>btn</code>. Required, and only enabled, if Filter by Attribute Name is selected. Variables are not supported.</td></tr>
+<tr><td>Reverse Filtered Elements</td><td><code>reverseFilteredElements</code></td>
+<td>If selected the filtered elements are reversed before the index is applied, so index <code>0</code> is the last element.
+Default not selected.</td></tr>
+<tr><td>Index of the Element</td><td><code>elementIndex</code></td>
+<td>The zero based index of the element to use in the filtered list. Default 0, the first element.</td></tr>
+<tr><td>Select Elements</td><td><code>returnElement</code>, <code>returnAttribute</code></td>
+<td>What to assign - <code>Content</code> (sets <code>returnElement</code>) or <code>Attribute</code> (sets <code>returnAttribute</code>).
+Default <code>Content</code> in the dialog.</td></tr>
+<tr><td>Select Value of Attribute</td><td><code>returnedAttributeName</code></td>
+<td>The name of the attribute whose value is assigned, for example <code>href</code>.
+Required, and only enabled, if Select Elements is <code>Attribute</code>. Variables are not supported.</td></tr>
+</table>
+The attribute value regex is case sensitive - start it with <code>(?i)</code> to ignore case.
+(Scripts may also set the <code>attributeValueFilterFlags</code> property to <code>java.util.regex.Pattern</code> flags;
+this is reset to 0 when the statement is saved in the dialog.)
+<br><br>
+Although the 'Zest Paste Variable' menu is available in the filter fields, variables in them are not replaced.
+
+<H2>Behaviour</H2>
+<ul>
+<li>The previous response is the response to the most recent request in the script.
+For script types which are given a message, such as Passive and Proxy scripts,
+it is the response of that message until the script makes its own request.
+When a Proxy or HTTP Sender script is handling a request, rather than a response, there is no previous response.
+Only the response body is used.</li>
+<li>The body is parsed as HTML and the element is chosen in these steps:
+  <ol>
+  <li>All of the elements in the body are listed in document order, including nested elements -
+  or, if Filter by Element Name is selected, only the elements with that name.</li>
+  <li>If Filter by Attribute Name is selected, elements which do not have the attribute,
+  or whose attribute value does not completely match the regex, are removed.</li>
+  <li>If Reverse Filtered Elements is selected the list is reversed.</li>
+  <li>The element at the given index is used.</li>
+  </ol></li>
+<li>With <code>Content</code> the variable is set to everything between the element's start and end tags, as HTML -
+child tags are included and are not stripped. Void elements such as <code>&lt;input&gt;</code>, <code>&lt;img&gt;</code> and <code>&lt;br&gt;</code> have empty content.
+With <code>Attribute</code> the variable is set to the value of the named attribute.</li>
+<li>If no element is found at the index, or the element does not have the selected attribute, the statement does not fail -
+the variable is set to no value, so it is replaced with an empty string when used.</li>
+<li>Any variables in the value are replaced before it is assigned.</li>
+<li>The assignment fails if there is no previous response, if the attribute value regex is not valid,
+or if neither <code>returnElement</code> nor <code>returnAttribute</code> is set.
+When run in ZAP a failure does not stop the script: the message is written to the script output,
+the variable keeps its previous value and, if the script is open in the Script Console, the most recent request in the
+Zest Results tab is marked as failed. See <a href="../../running.html">Running scripts</a>.</li>
+</ul>
+
+<H2>Example</H2>
+Assigns the <code>href</code> of the first link whose <code>class</code> starts with <code>next</code>:
+<pre>
+{
+  "filterElementName": true,
+  "elementNameFilter": "a",
+  "filterAttributeValue": true,
+  "attributeNameFilter": "class",
+  "attributeValueFilter": "next.*",
+  "attributeValueFilterFlags": 0,
+  "reverseFilteredElements": false,
+  "elementIndex": 0,
+  "returnElement": false,
+  "returnAttribute": true,
+  "returnedAttributeName": "href",
+  "variableName": "nextLink",
+  "index": 2,
+  "enabled": true,
+  "elementType": "ZestAssignFromElement"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="assign.html">Assignments</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="fieldvalue.html">Assign variable to a form field</a></li>
+<li><a href="../client/elementassign.html">Client Element Assign</a> - to get a value from an element in a browser</li>
+<li><a href="../request.html">Request</a></li>
+</ul>
+
+</BODY>
+</HTML>

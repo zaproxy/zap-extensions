@@ -1,0 +1,51 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Action - Break</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Action - Break</H1>
+
+Proxy scripts only - causes the request to be intercepted by ZAP's break functionality,
+so that you can view and change it before it is sent.
+It is typically used inside a <a href="../conditions/conditional.html">conditional</a> so that only the requests you are interested in are intercepted.
+<br><br>
+Added via the right click 'Add Zest Action' &gt; 'Action - Break' menu, which is only available in Proxy scripts.
+The action has no fields, so it is added straight away without showing a dialog.
+If a statement is selected the action is added after it, otherwise it is added at the end of the selected script or container.
+<br><br>
+This is not the same as the <a href="../control/break.html">Break</a> control statement, which exits a loop.
+
+<H2>Fields</H2>
+None.
+
+<H2>Behaviour</H2>
+<ul>
+<li>When the script is run for a request, the request is intercepted after the script has finished,
+as if it had matched a break point.</li>
+<li>When the script is run for a response the action has no effect.</li>
+<li>Note: currently, once this action has run, all later requests handled by the script are intercepted,
+until the <code>zap.break</code> parameter is removed from the Parameters tab of the script properties.</li>
+<li>Not allowed in Passive scripts, and has no effect in scripts other than Proxy scripts.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "index": 2,
+  "enabled": true,
+  "elementType": "ZestActionIntercept"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="actions.html">Actions</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="../../scripttypes.html">Script types</a> - Proxy scripts</li>
+</ul>
+
+</BODY>
+</HTML>

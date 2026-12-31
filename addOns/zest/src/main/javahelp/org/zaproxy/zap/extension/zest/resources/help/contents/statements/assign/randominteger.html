@@ -1,0 +1,57 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<TITLE>Zest - Assign variable to random integer</TITLE>
+</HEAD>
+<BODY>
+<H1>Zest - Assign variable to random integer</H1>
+
+Sets a variable to a random integer in the given range.
+<br><br>
+Added via the right click 'Add Zest Assignment' &gt; 'Assign variable to random integer' menu.
+
+<H2>Fields</H2>
+<table border="1">
+<tr><th>Field</th><th>Property</th><th>Description</th></tr>
+<tr><td>Variable Name</td><td><code>variableName</code></td>
+<td>The variable to set. Either a new name, which must start with a letter followed by letters, numbers or any of <code>.-:</code>,
+or the name of a variable already used in the script.</td></tr>
+<tr><td>Min Replacement Value</td><td><code>minInt</code></td>
+<td>The lowest value which can be assigned (inclusive). Default 0.</td></tr>
+<tr><td>Max Replacement Value</td><td><code>maxInt</code></td>
+<td>The upper limit (exclusive) - the value assigned is always less than this.
+Must be greater than the Min Replacement Value. Default 2147483647.</td></tr>
+</table>
+The dialog only accepts values from 0 to 2147483647. Variables are not supported in either field.
+
+<H2>Behaviour</H2>
+<ul>
+<li>A new value is chosen every time the statement runs -
+so for example Min 1 and Max 100 gives a value from 1 to 99.</li>
+<li>The statement does not use the previous response.
+If Max is not greater than Min (possible only by editing the script source) an error stops the script.</li>
+</ul>
+
+<H2>Example</H2>
+<pre>
+{
+  "minInt": 1,
+  "maxInt": 100,
+  "variableName": "rnd",
+  "index": 1,
+  "enabled": true,
+  "elementType": "ZestAssignRandomInteger"
+}
+</pre>
+
+<H2>See also</H2>
+<ul>
+<li><a href="assign.html">Assignments</a></li>
+<li><a href="../statements.html">Statements</a></li>
+<li><a href="../../zest.html">Zest add-on</a></li>
+<li><a href="calc.html">Assign variable to a calculation</a></li>
+</ul>
+
+</BODY>
+</HTML>

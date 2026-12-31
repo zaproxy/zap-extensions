@@ -22,8 +22,10 @@ package org.zaproxy.zap.extension.zest.dialogs;
 import java.awt.Dimension;
 import java.awt.Window;
 import org.parosproxy.paros.Constant;
+import org.zaproxy.zap.extension.zest.ZestHelp;
 import org.zaproxy.zap.extension.zest.ZestScriptWrapper;
 import org.zaproxy.zap.view.StandardFieldsDialog;
+import org.zaproxy.zest.core.v1.ZestRequest;
 
 @SuppressWarnings("serial")
 public class ZestCookieDialog extends StandardFieldsDialog implements ZestDialog {
@@ -106,5 +108,10 @@ public class ZestCookieDialog extends StandardFieldsDialog implements ZestDialog
     @Override
     public ZestScriptWrapper getScript() {
         return script;
+    }
+
+    @Override
+    public String getHelpIndex() {
+        return ZestHelp.getHelpId(ZestRequest.class);
     }
 }
