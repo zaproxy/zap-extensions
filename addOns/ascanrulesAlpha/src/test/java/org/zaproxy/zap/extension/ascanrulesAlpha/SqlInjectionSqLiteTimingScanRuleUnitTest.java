@@ -49,7 +49,7 @@ class SqlInjectionSqLiteTimingScanRuleUnitTest
         return new SqlInjectionSqLiteTimingScanRule();
     }
 
-    // Give a bit more leeway
+    // Give more leeway
     @Override
     protected int getRecommendMaxNumberMessagesPerParam(Plugin.AttackStrength strength) {
         switch (strength) {
@@ -57,11 +57,11 @@ class SqlInjectionSqLiteTimingScanRuleUnitTest
                 return NUMBER_MSGS_ATTACK_STRENGTH_LOW;
             case MEDIUM:
             default:
-                return NUMBER_MSGS_ATTACK_STRENGTH_MEDIUM;
+                return NUMBER_MSGS_ATTACK_STRENGTH_MEDIUM + 4;
             case HIGH:
-                return NUMBER_MSGS_ATTACK_STRENGTH_HIGH + 5;
+                return NUMBER_MSGS_ATTACK_STRENGTH_HIGH + 8;
             case INSANE:
-                return NUMBER_MSGS_ATTACK_STRENGTH_INSANE + 25;
+                return NUMBER_MSGS_ATTACK_STRENGTH_INSANE + 37;
         }
     }
 

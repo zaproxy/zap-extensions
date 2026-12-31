@@ -34,6 +34,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import net.htmlparser.jericho.Source;
 import org.apache.commons.httpclient.URI;
 import org.junit.jupiter.api.AfterEach;
@@ -314,11 +315,18 @@ class PassiveScanControllerUnitTest extends TestUtils {
         assertThat(bothSubmitted.await(5, TimeUnit.SECONDS), is(equalTo(true)));
         int recordsToScan = psc.getRecordsToScan();
         scanState.continueScan();
-        sleep(500);
+        waitUntil(() -> psc.getRecordsToScan() == 0);
 
         // Then
         assertThat(recordsToScan, is(equalTo(2)));
         assertThat(psc.getRecordsToScan(), is(equalTo(0)));
+    }
+
+    private static void waitUntil(BooleanSupplier condition) {
+        long deadline = System.currentTimeMillis() + 5000;
+        while (!condition.getAsBoolean() && System.currentTimeMillis() < deadline) {
+            sleep(10);
+        }
     }
 
     private static HistoryReference createHistoryReference(int id) throws Exception {
