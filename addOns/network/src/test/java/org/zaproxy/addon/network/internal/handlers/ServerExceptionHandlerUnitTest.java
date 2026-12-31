@@ -25,12 +25,14 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.DecoderException;
+import io.netty.handler.ssl.SslHandshakeTimeoutException;
 import io.netty.handler.timeout.ReadTimeoutException;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -113,6 +115,24 @@ class ServerExceptionHandlerUnitTest {
                 hasItem(
                         startsWith(
                                 "WARN Failed while establishing secure connection, cause: missing protocol")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("exceptionsSource")
+    void shouldLogSslHandshakeTimeoutExceptionAsDebug(UnaryOperator<Exception> source)
+            throws Exception {
+        // Given
+        Exception cause = new SslHandshakeTimeoutException("handshake timed out after 10000ms");
+        Exception exception = source.apply(cause);
+        // When
+        serverExceptionHandler.exceptionCaught(ctx, exception);
+        // Then
+        assertThat(
+                logEvents,
+                hasItem(
+                        startsWith(
+                                "DEBUG Timed out while establishing secure connection, cause: handshake timed out after 10000ms")));
+        assertThat(logEvents, not(hasItem(startsWith("WARN"))));
     }
 
     @ParameterizedTest
