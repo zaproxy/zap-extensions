@@ -30,6 +30,13 @@ import java.io.IOException;
 public interface DetectionStrategy {
 
     /**
+     * The technique name, which keys this strategy's request budget.
+     *
+     * @return the technique name
+     */
+    String technique();
+
+    /**
      * Runs this strategy against the parameter described by {@code context}.
      *
      * @param context the scan context for the parameter currently under test
