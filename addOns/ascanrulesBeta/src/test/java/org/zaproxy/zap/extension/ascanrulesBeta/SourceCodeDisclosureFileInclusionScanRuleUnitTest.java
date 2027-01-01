@@ -359,6 +359,42 @@ class SourceCodeDisclosureFileInclusionScanRuleUnitTest
         assertThat(alertsRaised, hasSize(1));
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "<html><body><pre>package com.example;\n\npublic class Echo {\n    public static void main(String[] args) {}\n}\n</pre></body></html>",
+                "<html><body><pre>import javax.servlet.http.HttpServlet;\npublic class Echo extends HttpServlet {\n}\n</pre></body></html>"
+            })
+    void shouldAlertWhenNoExtensionAndJavaSourceIsWrappedInHtml(String html) throws IOException {
+        // Given: Java or Servlet source disclosed inside an HTML page
+        String path = "/shouldAlertWhenNoExtensionAndJavaSourceIsWrappedInHtml";
+        nano.addHandler(new FiHandler(path, Response.Status.OK, "different", html));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+    }
+
+    @Test
+    void shouldFinishQuicklyWhenNoExtensionAndBodyRepeatsUnclosedGenerics() throws IOException {
+        // Given: a body that repeats "class a<" made the generics part of the Java declaration
+        // pattern backtrack heavily
+        String path = "/shouldFinishQuicklyWhenNoExtensionAndBodyRepeatsUnclosedGenerics";
+        nano.addHandler(
+                new FiHandler(path, Response.Status.OK, "different", "class a<".repeat(25_000)));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        long start = System.nanoTime();
+        rule.scan();
+        long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+        // Then
+        assertThat(alertsRaised, is(empty()));
+        assertThat("scan took " + elapsedMs + " ms", elapsedMs < 5000, is(true));
+    }
+
     @Test
     void shouldNotAlertWhenConditionsRightAndDisclosureResponseEmpty() throws IOException {
         // Given

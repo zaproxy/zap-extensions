@@ -147,7 +147,35 @@ public class SourceCodeDisclosureFileInclusionScanRule extends AbstractAppParamP
 
     private static final Pattern PATTERN_JAVA_DECLARATION =
             Pattern.compile(
-                    "\\b(?:class|interface|enum)\\s+[A-Za-z_][A-Za-z0-9_]*(?:<[^>{}\\n]*>)?(?:\\s+(?:extends|implements)\\s[^{}]{1,200}|\\s*)\\{");
+                    "\\b(?:class|interface|enum)\\s+[A-Za-z_][A-Za-z0-9_]*(?:<[^>{}\\n]{0,200}>)?(?:\\s+(?:extends|implements)\\s[^{}]{1,200}|\\s*)\\{");
+
+    // Java and Servlet source patterns from the Source Code Disclosure passive scan rule. They
+    // also find source that is wrapped in HTML, so they are checked without the PATTERN_HTML
+    // exclusion. Its "class ... { ... }" pattern is left out, it matches inline scripts.
+    private static final List<Pattern> PATTERNS_JAVA_SOURCE =
+            List.of(
+                    Pattern.compile("import\\s+javax\\.servlet\\.http\\.HttpServlet\\s*;"),
+                    Pattern.compile("import\\s+javax\\.servlet\\.http\\.\\*\\s*;"),
+                    Pattern.compile(
+                            "@WebServlet\\s*\\(\\s*\"/[a-z0-9]+\"\\s*\\)",
+                            Pattern.MULTILINE | Pattern.DOTALL | Pattern.CASE_INSENSITIVE),
+                    Pattern.compile(
+                            "public\\s+class\\s+[a-z0-9]+\\s+extends\\s+(javax\\.servlet\\.http\\.)?HttpServlet",
+                            Pattern.MULTILINE | Pattern.DOTALL | Pattern.CASE_INSENSITIVE),
+                    Pattern.compile(
+                            "public\\s+void\\s+doGet\\s*\\(\\s*HttpServletRequest\\s+[a-z0-9]+\\s*,\\s*HttpServletResponse\\s+[a-z0-9]+\\s*\\)",
+                            Pattern.MULTILINE | Pattern.DOTALL | Pattern.CASE_INSENSITIVE),
+                    Pattern.compile(
+                            "public\\s+void\\s+doPost\\s*\\(\\s*HttpServletRequest\\s+[a-z0-9]+\\s*,\\s*HttpServletResponse\\s+[a-z0-9]+\\s*\\)",
+                            Pattern.MULTILINE | Pattern.DOTALL | Pattern.CASE_INSENSITIVE),
+                    Pattern.compile("^package\\s+[a-z0-9.]+;", Pattern.CASE_INSENSITIVE),
+                    Pattern.compile("^import\\s+[a-z0-9.]+;", Pattern.CASE_INSENSITIVE),
+                    Pattern.compile(
+                            "public\\s+static\\s+void\\s+main\\s*\\(\\s*String\\s+[a-z0-9]+\\s*\\[\\s*\\]\\s*\\)\\s*\\{",
+                            Pattern.MULTILINE | Pattern.DOTALL),
+                    Pattern.compile(
+                            "public\\s+static\\s+void\\s+main\\s*\\(\\s*String\\s*\\[\\s*\\]\\s*[a-z0-9]+\\s*\\)\\s*\\{",
+                            Pattern.MULTILINE | Pattern.DOTALL | Pattern.CASE_INSENSITIVE));
 
     private static final Map<String, String> ALERT_TAGS;
 
@@ -506,6 +534,7 @@ public class SourceCodeDisclosureFileInclusionScanRule extends AbstractAppParamP
     private static boolean containsExtensionlessSourcePattern(String body) {
         return PATTERN_JSP.matcher(body).find()
                 || PATTERN_PHP_TAG.matcher(body).find()
+                || PATTERNS_JAVA_SOURCE.stream().anyMatch(p -> p.matcher(body).find())
                 || (PATTERN_JAVA_DECLARATION.matcher(body).find()
                         && !PATTERN_HTML.matcher(body).find());
     }
