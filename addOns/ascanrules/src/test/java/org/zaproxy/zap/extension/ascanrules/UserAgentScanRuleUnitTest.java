@@ -19,17 +19,28 @@
  */
 package org.zaproxy.zap.extension.ascanrules;
 
+import static fi.iki.elonen.NanoHTTPD.newFixedLengthResponse;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 
+import fi.iki.elonen.NanoHTTPD.IHTTPSession;
+import fi.iki.elonen.NanoHTTPD.Response;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.parosproxy.paros.core.scanner.Alert;
+import org.parosproxy.paros.network.HttpMalformedHeaderException;
+import org.parosproxy.paros.network.HttpMessage;
 import org.zaproxy.addon.commonlib.CommonAlertTag;
 import org.zaproxy.addon.commonlib.PolicyTag;
+import org.zaproxy.addon.commonlib.http.HttpFieldsNames;
+import org.zaproxy.zap.testutils.NanoServerHandler;
 
 /** Unit test for {@link UserAgentScanRule}. */
 class UserAgentScanRuleUnitTest extends ActiveScannerTest<UserAgentScanRule> {
@@ -63,6 +74,13 @@ class UserAgentScanRuleUnitTest extends ActiveScannerTest<UserAgentScanRule> {
         assertThat(tags, hasKey(PolicyTag.PENTEST.getTag()));
     }
 
+    private static final String TEST_USER_AGENT = "TestBot/1.0";
+
+    @AfterEach
+    void resetPayloadProvider() {
+        UserAgentScanRule.setPayloadProvider(null);
+    }
+
     @Test
     void shouldReturnExpectedExampleAlert() {
         // Given / When
@@ -74,5 +92,121 @@ class UserAgentScanRuleUnitTest extends ActiveScannerTest<UserAgentScanRule> {
         assertThat(alert.getConfidence(), is(equalTo(Alert.CONFIDENCE_MEDIUM)));
         assertThat(alert.getParam(), is(equalTo("Header User-Agent")));
         assertThat(alert.getAttack(), is(equalTo("ExampleBot 1.1")));
+    }
+
+    @Test
+    void shouldRaiseAlertWhenResponseBodyDiffersFromStableBaselines()
+            throws HttpMalformedHeaderException {
+        // Given
+        String path = "/static-body";
+        UserAgentScanRule.setPayloadProvider(() -> List.of(TEST_USER_AGENT));
+        nano.addHandler(
+                new NanoServerHandler(path) {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        String ua =
+                                session.getHeaders().get(HttpFieldsNames.USER_AGENT.toLowerCase());
+                        String body = TEST_USER_AGENT.equals(ua) ? "bot content" : "normal content";
+                        return newFixedLengthResponse(Response.Status.OK, "text/html", body);
+                    }
+                });
+        HttpMessage msg = getHttpMessage(path);
+        msg.setResponseHeader("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n");
+        msg.setResponseBody("normal content");
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+        assertThat(alertsRaised.get(0).getAttack(), is(equalTo(TEST_USER_AGENT)));
+    }
+
+    @Test
+    void shouldNotRaiseAlertWhenBaselineResponseBodiesDiffer() throws HttpMalformedHeaderException {
+        // Given
+        String path = "/dynamic-body";
+        UserAgentScanRule.setPayloadProvider(() -> List.of(TEST_USER_AGENT));
+        AtomicInteger counter = new AtomicInteger(1);
+        nano.addHandler(
+                new NanoServerHandler(path) {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        return newFixedLengthResponse(
+                                Response.Status.OK,
+                                "text/html",
+                                "dynamic content " + counter.incrementAndGet());
+                    }
+                });
+        HttpMessage msg = getHttpMessage(path);
+        msg.setResponseHeader("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n");
+        msg.setResponseBody("dynamic content 1");
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, is(empty()));
+    }
+
+    @Test
+    void shouldRaiseAlertWhenStatusCodeDiffersOnDynamicBodyPage()
+            throws HttpMalformedHeaderException {
+        // Given
+        String path = "/dynamic-body-status-diff";
+        UserAgentScanRule.setPayloadProvider(() -> List.of(TEST_USER_AGENT));
+        AtomicInteger counter = new AtomicInteger(1);
+        nano.addHandler(
+                new NanoServerHandler(path) {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        String ua =
+                                session.getHeaders().get(HttpFieldsNames.USER_AGENT.toLowerCase());
+                        Response.Status status =
+                                TEST_USER_AGENT.equals(ua)
+                                        ? Response.Status.FORBIDDEN
+                                        : Response.Status.OK;
+                        return newFixedLengthResponse(
+                                status,
+                                "text/html",
+                                "dynamic content " + counter.incrementAndGet());
+                    }
+                });
+        HttpMessage msg = getHttpMessage(path);
+        msg.setResponseHeader("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n");
+        msg.setResponseBody("dynamic content 1");
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+        assertThat(alertsRaised.get(0).getAttack(), is(equalTo(TEST_USER_AGENT)));
+    }
+
+    @Test
+    void shouldSkipAttacksWhenBothStatusCodeAndBodyDifferAcrossBaselines()
+            throws HttpMalformedHeaderException {
+        // Given
+        String path = "/unstable-page";
+        UserAgentScanRule.setPayloadProvider(() -> List.of(TEST_USER_AGENT));
+        AtomicInteger requests = new AtomicInteger();
+        nano.addHandler(
+                new NanoServerHandler(path) {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        int count = requests.incrementAndGet();
+                        return newFixedLengthResponse(
+                                Response.Status.SERVICE_UNAVAILABLE,
+                                "text/html",
+                                "unstable content " + count);
+                    }
+                });
+        HttpMessage msg = getHttpMessage(path);
+        msg.setResponseHeader("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n");
+        msg.setResponseBody("original content");
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, is(empty()));
+        assertThat(requests.get(), is(equalTo(1)));
     }
 }

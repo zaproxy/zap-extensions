@@ -119,6 +119,8 @@ public class UserAgentScanRule extends AbstractAppPlugin implements CommonActive
     private static Supplier<Iterable<String>> payloadProvider = DEFAULT_PAYLOAD_PROVIDER;
 
     private int originalResponseBodyHash;
+    private boolean compareStatusCode;
+    private boolean compareBody;
 
     @Override
     public int getId() {
@@ -159,6 +161,20 @@ public class UserAgentScanRule extends AbstractAppPlugin implements CommonActive
     public void scan() {
         originalResponseBodyHash = getBaseMsg().getResponseBody().hashCode();
 
+        if (isStop()) {
+            return;
+        }
+        HttpMessage secondBaseMsg = sendMessage(getNewMsg());
+        if (secondBaseMsg == null) {
+            return;
+        }
+
+        compareStatusCode = !isStatusCodeDifferent(secondBaseMsg);
+        compareBody = !isBodyDifferent(secondBaseMsg);
+        if (!compareStatusCode && !compareBody) {
+            return;
+        }
+
         for (String userAgentPayload : getUserAgentPayloads().get()) {
             if (isStop()) {
                 return;
@@ -186,11 +202,8 @@ public class UserAgentScanRule extends AbstractAppPlugin implements CommonActive
         }
     }
 
-    private HttpMessage sendUserAgent(String userAgent) {
+    private HttpMessage sendMessage(HttpMessage newMsg) {
         try {
-            HttpMessage newMsg = getNewMsg();
-            HttpRequestHeader header = newMsg.getRequestHeader();
-            header.setHeader(HttpFieldsNames.USER_AGENT, userAgent);
             sendAndReceive(newMsg);
             return newMsg;
         } catch (UnknownHostException | URIException e) {
@@ -201,8 +214,16 @@ public class UserAgentScanRule extends AbstractAppPlugin implements CommonActive
         return null;
     }
 
+    private HttpMessage sendUserAgent(String userAgent) {
+        HttpMessage newMsg = getNewMsg();
+        HttpRequestHeader header = newMsg.getRequestHeader();
+        header.setHeader(HttpFieldsNames.USER_AGENT, userAgent);
+        return sendMessage(newMsg);
+    }
+
     private boolean isResponseDifferentFromOriginal(HttpMessage newMsg) {
-        return isStatusCodeDifferent(newMsg) || isBodyDifferent(newMsg);
+        return (compareStatusCode && isStatusCodeDifferent(newMsg))
+                || (compareBody && isBodyDifferent(newMsg));
     }
 
     private boolean isStatusCodeDifferent(HttpMessage newMsg) {
