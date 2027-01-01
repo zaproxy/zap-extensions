@@ -78,18 +78,13 @@ function scan(helper, msg) {
 }
 
 function raiseAlert(helper, evidence, creditCardType) {
-  createAlertBuilder(helper, evidence).raise();
+  createAlertBuilder(helper, evidence, creditCardType).raise();
 }
 
 function createAlertBuilder(helper, evidence, creditCardType) {
   return helper
     .newAlert()
-    .setDescription(
-      "The response contains Personally Identifiable Information," +
-        " such as CC number. Credit Card type detected: " +
-        creditCardType +
-        ".",
-    )
+    .setOtherInfo("Credit card type detected: " + creditCardType)
     .setEvidence(evidence);
 }
 
@@ -98,6 +93,7 @@ function getExampleAlerts() {
     createAlertBuilder(
       WebSocketPassiveScript.getExampleHelper(getMetadata()),
       "",
+      "Visa",
     )
       .build()
       .getAlert(),
