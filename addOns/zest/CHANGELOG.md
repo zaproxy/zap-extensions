@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Depend on newer version of Script Console add-on to use its functionality.
+- Use title caps for the Generate Zest Script menu item and the Record Script, Return and Assign dialog titles (Issue 2000).
 
 ### Fixed
 - Running a script with parameters no longer blocks the UI.
