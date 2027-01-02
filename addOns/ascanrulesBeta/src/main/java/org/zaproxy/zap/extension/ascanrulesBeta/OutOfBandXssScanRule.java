@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.text.MessageFormat;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -131,6 +132,16 @@ public class OutOfBandXssScanRule extends AbstractAppParamPlugin
     }
 
     @Override
+    public List<Alert> getExampleAlerts() {
+        return List.of(
+                createAlert()
+                        .setAttack(
+                                SIMPLE_SCRIPT_XSS_ATTACK.replace(
+                                        "{0}", "https://12345.oast.example.com"))
+                        .build());
+    }
+
+    @Override
     public void init() {
         ExtensionOast extOast =
                 Control.getSingleton().getExtensionLoader().getExtension(ExtensionOast.class);
@@ -164,12 +175,7 @@ public class OutOfBandXssScanRule extends AbstractAppParamPlugin
         for (String attackStringPattern : XSS_ATTACK_PATTERNS) {
             try {
                 HttpMessage msg = getNewMsg();
-                Alert alert =
-                        newAlert()
-                                .setConfidence(Alert.CONFIDENCE_MEDIUM)
-                                .setMessage(msg)
-                                .setSource(Alert.Source.ACTIVE)
-                                .build();
+                Alert alert = createAlert().setMessage(msg).build();
                 String payload =
                         extOast.registerAlertAndGetPayloadForCallbackService(
                                 alert, OutOfBandXssScanRule.class.getSimpleName());
@@ -189,12 +195,7 @@ public class OutOfBandXssScanRule extends AbstractAppParamPlugin
         for (String attackStringPattern : XSS_ATTACK_PATTERNS) {
             try {
                 HttpMessage msg = getNewMsg();
-                Alert alert =
-                        newAlert()
-                                .setConfidence(Alert.CONFIDENCE_MEDIUM)
-                                .setMessage(msg)
-                                .setSource(Alert.Source.ACTIVE)
-                                .build();
+                Alert alert = createAlert().setMessage(msg).build();
                 String payload = "https://" + extOast.registerAlertAndGetPayload(alert);
                 String attackString = MessageFormat.format(attackStringPattern, payload);
                 alert.setAttack(attackString);
@@ -204,5 +205,9 @@ public class OutOfBandXssScanRule extends AbstractAppParamPlugin
                 LOGGER.warn(e.getMessage(), e);
             }
         }
+    }
+
+    private AlertBuilder createAlert() {
+        return newAlert().setConfidence(Alert.CONFIDENCE_MEDIUM).setSource(Alert.Source.ACTIVE);
     }
 }
