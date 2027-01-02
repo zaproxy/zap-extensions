@@ -17,7 +17,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.zaproxy.zap.extension.ascanrules;
+package org.zaproxy.addon.archived.active;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
@@ -46,7 +46,10 @@ class HeartBleedActiveScanRuleUnitTest extends ActiveScannerTest<HeartBleedActiv
         // Then
         assertThat(cwe, is(equalTo(119)));
         assertThat(wasc, is(equalTo(20)));
-        assertThat(tags.size(), is(equalTo(8)));
+        assertThat(tags.size(), is(equalTo(9)));
+        assertThat(
+                tags.get(HeartBleedActiveScanRule.ARCHIVED_TAG.getKey()),
+                is(equalTo(HeartBleedActiveScanRule.ARCHIVED_TAG.getValue())));
         assertThat(
                 tags.containsKey(CommonAlertTag.OWASP_2021_A06_VULN_COMP.getTag()),
                 is(equalTo(true)));

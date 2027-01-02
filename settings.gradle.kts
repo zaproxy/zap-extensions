@@ -23,6 +23,7 @@ val addOns =
         "accessControl",
         "alertFilters",
         "allinonenotes",
+        "archived",
         "ascanrules",
         "ascanrulesAlpha",
         "ascanrulesBeta",

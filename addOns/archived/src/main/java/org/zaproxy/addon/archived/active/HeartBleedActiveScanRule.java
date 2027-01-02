@@ -17,7 +17,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.zaproxy.zap.extension.ascanrules;
+package org.zaproxy.addon.archived.active;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -57,7 +57,7 @@ public class HeartBleedActiveScanRule extends AbstractHostPlugin
     private static final Logger LOGGER = LogManager.getLogger(HeartBleedActiveScanRule.class);
 
     /** Prefix for internationalized messages used by this rule */
-    private static final String MESSAGE_PREFIX = "ascanrules.heartbleed.";
+    private static final String MESSAGE_PREFIX = "archived.heartbleed.active.";
 
     private static final HexFormat HEX_FORMAT = HexFormat.of();
 
@@ -74,6 +74,7 @@ public class HeartBleedActiveScanRule extends AbstractHostPlugin
                                 CommonAlertTag.OWASP_2017_A09_VULN_COMP,
                                 CommonAlertTag.WSTG_V42_CRYP_01_TLS));
         CommonAlertTag.putCve(alertTags, CVE);
+        alertTags.put(ARCHIVED_TAG.getKey(), ARCHIVED_TAG.getValue());
         alertTags.put(PolicyTag.QA_FULL.getTag(), "");
         alertTags.put(PolicyTag.PENTEST.getTag(), "");
         ALERT_TAGS = Collections.unmodifiableMap(alertTags);
