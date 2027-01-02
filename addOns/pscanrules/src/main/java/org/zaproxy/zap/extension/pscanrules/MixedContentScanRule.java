@@ -20,9 +20,11 @@
 package org.zaproxy.zap.extension.pscanrules;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import net.htmlparser.jericho.Element;
 import net.htmlparser.jericho.HTMLElementName;
@@ -87,6 +89,9 @@ public class MixedContentScanRule extends PluginPassiveScanner
             addAttsContainingHttpContent(sourceElement, "data", list);
             addAttsContainingHttpContent(sourceElement, "icon", list);
             addAttsContainingHttpContent(sourceElement, "usemap", list);
+            if (isStylesheetLink(sourceElement)) {
+                addAttsContainingHttpContent(sourceElement, "href", list);
+            }
 
             switch (this.getAlertThreshold()) {
                 case LOW:
@@ -115,6 +120,16 @@ public class MixedContentScanRule extends PluginPassiveScanner
 
             buildAlert(list.get(0).getValue(), sb.toString(), incScript).raise();
         }
+    }
+
+    private static boolean isStylesheetLink(Element element) {
+        if (!HTMLElementName.LINK.equals(element.getName())) {
+            return false;
+        }
+        String rel = element.getAttributeValue("rel");
+        return rel != null
+                && Arrays.asList(rel.toLowerCase(Locale.ROOT).trim().split("\\s+"))
+                        .contains("stylesheet");
     }
 
     private boolean addAttsContainingHttpContent(
