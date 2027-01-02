@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [0.47.0] - 2026-12-30
 ### Changed
 - Update dependency.
+- The Modern HTML Report with themes and options now includes the number of Sites tree nodes actively scanned (Issue 7022).
 - Correct accessors in report templates.
 
 ## [0.46.0] - 2026-07-06
