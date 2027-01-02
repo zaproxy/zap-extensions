@@ -516,6 +516,7 @@ Alert ID: <a href="https://www.zaproxy.org/docs/alerts/3/">3</a>.
 <H2 id="id-90003">Sub Resource Integrity Attribute Missing</H2>
 This rule checks whether the integrity attribute in the script or the link element served by an external resource (for example: CDN) is missing.<br>
 It helps mitigate an attack where the CDN has been compromised and content has been replaced by malicious content.<br>
+Preload links are only checked if they are for scripts or styles, or do not specify the type of resource (<code>as</code> attribute).<br>
 Note: A suggested integrity hash value will be present in the relevant Alert's Other Info details if it can be resolved to a script in the Sites Tree.
 <p>
 This rule supports <b>Trusted Domains</b>, check "General Configuration" for more information.

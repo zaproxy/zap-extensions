@@ -34,6 +34,7 @@ import java.util.Map;
 import org.apache.commons.httpclient.URI;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.quality.Strictness;
 import org.parosproxy.paros.core.scanner.Alert;
@@ -108,7 +109,7 @@ class SubResourceIntegrityAttributeScanRuleUnitTest
         // From https://www.w3.org/TR/SRI/#use-casesexamples
         HttpMessage msg =
                 buildMessage(
-                        "<html><head><link href=\"https://site53.example.net/style.css\"\n"
+                        "<html><head><link rel=\"stylesheet\" href=\"https://site53.example.net/style.css\"\n"
                                 + "      integrity=\"sha384-c2hhMzg0LSsvTTZrcmVkSmN4ZHNxa2N6QlVqTUx2cXlIYjFLL0pUaERYV3NCVnhNRWVaSEVhTUtFT0VjdDMzOVZJdFgxekI=\"\n"
                                 + "      ></head><body></body></html>");
 
@@ -153,7 +154,7 @@ class SubResourceIntegrityAttributeScanRuleUnitTest
     }
 
     @Test
-    void shouldRaiseAlertGivenMissingIntegrityAttributeInLinkElement()
+    void shouldNotRaiseAlertGivenMissingIntegrityAttributeInLinkElementWithoutRel()
             throws HttpMalformedHeaderException {
         // Given
         HttpMessage msg =
@@ -162,7 +163,7 @@ class SubResourceIntegrityAttributeScanRuleUnitTest
         // When
         scanHttpResponseReceive(msg);
         // Then
-        assertThat(alertsRaised, hasSize(1));
+        assertThat(alertsRaised, hasSize(0));
     }
 
     @ParameterizedTest
@@ -190,7 +191,15 @@ class SubResourceIntegrityAttributeScanRuleUnitTest
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"dns-prefetch", "DNS-PREFETCH", "DNS-prefetch", "canonical"})
+    @ValueSource(
+            strings = {
+                "dns-prefetch",
+                "DNS-PREFETCH",
+                "DNS-prefetch",
+                "canonical",
+                "preconnect",
+                "icon"
+            })
     void shouldNotRaiseAlertGivenMissingIntegrityAttributeInLinkElementWithIrrelevantRel(
             String relVal) throws HttpMalformedHeaderException {
         // Given
@@ -203,6 +212,58 @@ class SubResourceIntegrityAttributeScanRuleUnitTest
         scanHttpResponseReceive(msg);
         // Then
         assertThat(alertsRaised, hasSize(0));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "preload, image",
+        "PRELOAD, IMAGE",
+        "preload, font",
+        "preload, fetch",
+        "preload, track",
+        "preload prefetch, image",
+        "icon, image"
+    })
+    void shouldNotRaiseAlertGivenMissingIntegrityAttributeInLinkElementWithIrrelevantRelAndAs(
+            String relVal, String asVal) throws HttpMalformedHeaderException {
+        // Given
+        HttpMessage msg =
+                buildMessage(
+                        "<html><head><link rel=\""
+                                + relVal
+                                + "\" as=\""
+                                + asVal
+                                + "\" href=\"https://site53.example.net/logo.png\"/></head><body></body></html>");
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised, hasSize(0));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "preload, script",
+        "preload, style",
+        "PRELOAD, SCRIPT",
+        "preload prefetch, style",
+        "stylesheet, image",
+        "modulepreload, image",
+        "preload stylesheet, image"
+    })
+    void shouldRaiseAlertGivenMissingIntegrityAttributeInLinkElementWithRelevantRelAndAs(
+            String relVal, String asVal) throws HttpMalformedHeaderException {
+        // Given
+        HttpMessage msg =
+                buildMessage(
+                        "<html><head><link rel=\""
+                                + relVal
+                                + "\" as=\""
+                                + asVal
+                                + "\" href=\"https://site53.example.net/resource\"/></head><body></body></html>");
+        // When
+        scanHttpResponseReceive(msg);
+        // Then
+        assertThat(alertsRaised, hasSize(1));
     }
 
     @Test
@@ -309,7 +370,7 @@ class SubResourceIntegrityAttributeScanRuleUnitTest
                 buildMessage(
                         "<html><head>"
                                 + "<script src=\"https://example.com/v1.0/include.js\"></script>"
-                                + "<link href=\"http://example.com/v1.0/style.css\"></script>"
+                                + "<link rel=\"stylesheet\" href=\"http://example.com/v1.0/style.css\"></script>"
                                 + "</head><body></body></html>");
 
         // When
@@ -406,7 +467,7 @@ class SubResourceIntegrityAttributeScanRuleUnitTest
                 buildMessage(
                         "<html><head>"
                                 + "<script src=\"data:,\"></script>"
-                                + "<link href=\"data:,\">"
+                                + "<link rel=\"stylesheet\" href=\"data:,\">"
                                 + "</head><body></body></html>");
 
         // When
