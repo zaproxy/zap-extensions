@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - Update dependency.
 
+### Fixed
+- False positives in the Spring Actuator Information Leak scan rule for JSON responses that are not health responses (Issue 8663).
+
 ## [85] - 2026-12-02
 ### Changed
 - Update dependency.
