@@ -201,16 +201,198 @@ class SourceCodeDisclosureFileInclusionScanRuleUnitTest
     }
 
     @Test
-    void shouldAlertWhenConditionsRightAndNoExtensionMatchesAnyContent() throws IOException {
-        // Given
-        String path = "/shouldAlertWhenConditionsRightAndNoExtensionMatchesAnyContent";
+    void shouldNotAlertWhenNoExtensionAndBodyLacksSourcePatterns() throws IOException {
+        // Given: extensionless path, different body, but no JSP/PHP/Java markers
+        String path = "/shouldNotAlertWhenNoExtensionAndBodyLacksSourcePatterns";
         nano.addHandler(new FiHandler(path, Response.Status.OK, "different"));
         HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
         rule.init(msg, parent);
         // When
         rule.scan();
         // Then
+        assertThat(alertsRaised, is(empty()));
+        assertThat(httpMessagesSent, is(not(empty())));
+    }
+
+    @Test
+    void shouldNotAlertOnExtensionlessReflectingEchoPage() throws IOException {
+        // Given: page HTML-escapes and echoes the query param (zaproxy/zaproxy#9514)
+        String path = "/echo";
+        nano.addHandler(new EchoHandler(path));
+        HttpMessage msg =
+                this.getHttpMessage(
+                        "GET", path + "?q=hello", "<html><body><p>echo: hello</p></body></html>");
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, is(empty()));
+        assertThat(httpMessagesSent, is(not(empty())));
+    }
+
+    @Test
+    void shouldNotAlertWhenNoExtensionAndHtmlContainsClassOrPhpWord() throws IOException {
+        // Given: HTML class attributes and the word "php" are not source code
+        String path = "/shouldNotAlertWhenNoExtensionAndHtmlContainsClassOrPhpWord";
+        String html = "<html><body class=\"panel\"><p>php echo: value</p></body></html>";
+        nano.addHandler(new FiHandler(path, Response.Status.OK, "different", html));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, is(empty()));
+        assertThat(httpMessagesSent, is(not(empty())));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "<html><body><p>This class covers the basics.</p></body></html>",
+                "<html><body><p>First class travel</p></body></html>",
+                "<html><body><p>User interface settings</p></body></html>",
+                "<html><body><script>class Menu { open() {} }</script></body></html>",
+                "<p>This class covers the basics.</p>",
+                "<p>User interface settings</p>"
+            })
+    void shouldNotAlertWhenNoExtensionAndHtmlContainsProseOrScriptClass(String html)
+            throws IOException {
+        // Given: prose containing class/interface and inline JS classes in HTML are not Java source
+        String path = "/shouldNotAlertWhenNoExtensionAndHtmlContainsProseOrScriptClass";
+        nano.addHandler(new FiHandler(path, Response.Status.OK, "different", html));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, is(empty()));
+        assertThat(httpMessagesSent, is(not(empty())));
+    }
+
+    @Test
+    void shouldAlertWhenNoExtensionButBodyMatchesPhpSource() throws IOException {
+        // Given: still alert when extensionless response looks like PHP source
+        String path = "/shouldAlertWhenNoExtensionButBodyMatchesPhpSource";
+        nano.addHandler(new FiHandler(path, Response.Status.OK, "different", "<?php echo 1;"));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
         assertThat(alertsRaised, hasSize(1));
+    }
+
+    @Test
+    void shouldAlertWhenNoExtensionButBodyMatchesJavaSource() throws IOException {
+        // Given
+        String path = "/shouldAlertWhenNoExtensionButBodyMatchesJavaSource";
+        nano.addHandler(
+                new FiHandler(
+                        path,
+                        Response.Status.OK,
+                        "different",
+                        "public class Echo {\n    void run() {}\n}"));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+    }
+
+    @Test
+    void shouldAlertWhenNoExtensionAndJavaImplementsClauseIsOnNextLine() throws IOException {
+        // Given
+        String path = "/shouldAlertWhenNoExtensionAndJavaImplementsClauseIsOnNextLine";
+        nano.addHandler(
+                new FiHandler(
+                        path,
+                        Response.Status.OK,
+                        "different",
+                        "class Echo\n        implements Runnable {\n    public void run() {}\n}"));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+    }
+
+    @Test
+    void shouldFinishQuicklyWhenNoExtensionAndBodyHasLongRunOfSpacesAfterExtends()
+            throws IOException {
+        // Given: "class a extends" followed by many spaces and no brace made the Java
+        // declaration pattern backtrack heavily
+        String path = "/shouldFinishQuicklyWhenNoExtensionAndBodyHasLongRunOfSpacesAfterExtends";
+        nano.addHandler(
+                new FiHandler(
+                        path,
+                        Response.Status.OK,
+                        "different",
+                        "class a extends " + " ".repeat(2000) + "x"));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        long start = System.nanoTime();
+        rule.scan();
+        long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+        // Then
+        assertThat(alertsRaised, is(empty()));
+        assertThat("scan took " + elapsedMs + " ms", elapsedMs < 5000, is(true));
+    }
+
+    @Test
+    void shouldAlertWhenNoExtensionButJspSourceIsWrappedInHtml() throws IOException {
+        // Given: a JSP scriptlet still alerts when the same body also looks like HTML
+        String path = "/shouldAlertWhenNoExtensionButJspSourceIsWrappedInHtml";
+        nano.addHandler(
+                new FiHandler(
+                        path,
+                        Response.Status.OK,
+                        "different",
+                        "<% out.println(1); %><html><body class=\"x\"></body></html>"));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "<html><body><pre>package com.example;\n\npublic class Echo {\n    public static void main(String[] args) {}\n}\n</pre></body></html>",
+                "<html><body><pre>import javax.servlet.http.HttpServlet;\npublic class Echo extends HttpServlet {\n}\n</pre></body></html>"
+            })
+    void shouldAlertWhenNoExtensionAndJavaSourceIsWrappedInHtml(String html) throws IOException {
+        // Given: Java or Servlet source disclosed inside an HTML page
+        String path = "/shouldAlertWhenNoExtensionAndJavaSourceIsWrappedInHtml";
+        nano.addHandler(new FiHandler(path, Response.Status.OK, "different", html));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, hasSize(1));
+    }
+
+    @Test
+    void shouldFinishQuicklyWhenNoExtensionAndBodyRepeatsUnclosedGenerics() throws IOException {
+        // Given: a body that repeats "class a<" made the generics part of the Java declaration
+        // pattern backtrack heavily
+        String path = "/shouldFinishQuicklyWhenNoExtensionAndBodyRepeatsUnclosedGenerics";
+        nano.addHandler(
+                new FiHandler(path, Response.Status.OK, "different", "class a<".repeat(25_000)));
+        HttpMessage msg = this.getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        long start = System.nanoTime();
+        rule.scan();
+        long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+        // Then
+        assertThat(alertsRaised, is(empty()));
+        assertThat("scan took " + elapsedMs + " ms", elapsedMs < 5000, is(true));
     }
 
     @Test
@@ -242,11 +424,18 @@ class SourceCodeDisclosureFileInclusionScanRuleUnitTest
     private static class FiHandler extends NanoServerHandler {
         private final Response.IStatus status;
         private final String randBody;
+        private final String disclosureBody;
 
         public FiHandler(String path, Response.IStatus status, String randBody) {
+            this(path, status, randBody, "something");
+        }
+
+        public FiHandler(
+                String path, Response.IStatus status, String randBody, String disclosureBody) {
             super(path);
             this.status = status;
             this.randBody = randBody;
+            this.disclosureBody = disclosureBody;
         }
 
         @Override
@@ -268,10 +457,32 @@ class SourceCodeDisclosureFileInclusionScanRuleUnitTest
             } else if (uri.endsWith("empty")) {
                 return newFixedLengthResponse("");
             } else if (uri.endsWith(pValue)) {
-                return newFixedLengthResponse("something");
+                return newFixedLengthResponse(disclosureBody);
             }
             return newFixedLengthResponse(
                     NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_HTML, DEFAULT_RESPONSE_STRING);
+        }
+    }
+
+    /** Reflects HTML-escaped query param q (repro for zaproxy/zaproxy#9514). */
+    private static class EchoHandler extends NanoServerHandler {
+        public EchoHandler(String path) {
+            super(path);
+        }
+
+        @Override
+        protected Response serve(IHTTPSession session) {
+            String q = getFirstParamValue(session, "q");
+            if (q == null) {
+                q = "";
+            }
+            String escaped =
+                    q.replace("&", "&amp;")
+                            .replace("<", "&lt;")
+                            .replace(">", "&gt;")
+                            .replace("\"", "&quot;");
+            String body = "<html><body><p>echo: " + escaped + "</p></body></html>";
+            return newFixedLengthResponse(Response.Status.OK, NanoHTTPD.MIME_HTML, body);
         }
     }
 }

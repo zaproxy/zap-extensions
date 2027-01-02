@@ -20,6 +20,7 @@
 package org.zaproxy.zap.extension.ascanrulesBeta;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -138,6 +139,43 @@ public class SourceCodeDisclosureFileInclusionScanRule extends AbstractAppParamP
             Pattern.compile(
                     "<html"); // helps eliminate some common false positives in the case of 403s,
     // 302s, etc.
+
+    // Extensionless bodies cannot use PATTERN_PHP or PATTERN_JAVA. Those also match the
+    // words "php" and "class", which ordinary HTML contains (Issue 9514).
+    private static final Pattern PATTERN_PHP_TAG =
+            Pattern.compile("<\\?php", Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern PATTERN_JAVA_DECLARATION =
+            Pattern.compile(
+                    "\\b(?:class|interface|enum)\\s+[A-Za-z_][A-Za-z0-9_]*(?:<[^>{}\\n]{0,200}>)?(?:\\s+(?:extends|implements)\\s[^{}]{1,200}|\\s*)\\{");
+
+    // Java and Servlet source patterns from the Source Code Disclosure passive scan rule. They
+    // also find source that is wrapped in HTML, so they are checked without the PATTERN_HTML
+    // exclusion. Its "class ... { ... }" pattern is left out, it matches inline scripts.
+    private static final List<Pattern> PATTERNS_JAVA_SOURCE =
+            List.of(
+                    Pattern.compile("import\\s+javax\\.servlet\\.http\\.HttpServlet\\s*;"),
+                    Pattern.compile("import\\s+javax\\.servlet\\.http\\.\\*\\s*;"),
+                    Pattern.compile(
+                            "@WebServlet\\s*\\(\\s*\"/[a-z0-9]+\"\\s*\\)",
+                            Pattern.MULTILINE | Pattern.DOTALL | Pattern.CASE_INSENSITIVE),
+                    Pattern.compile(
+                            "public\\s+class\\s+[a-z0-9]+\\s+extends\\s+(javax\\.servlet\\.http\\.)?HttpServlet",
+                            Pattern.MULTILINE | Pattern.DOTALL | Pattern.CASE_INSENSITIVE),
+                    Pattern.compile(
+                            "public\\s+void\\s+doGet\\s*\\(\\s*HttpServletRequest\\s+[a-z0-9]+\\s*,\\s*HttpServletResponse\\s+[a-z0-9]+\\s*\\)",
+                            Pattern.MULTILINE | Pattern.DOTALL | Pattern.CASE_INSENSITIVE),
+                    Pattern.compile(
+                            "public\\s+void\\s+doPost\\s*\\(\\s*HttpServletRequest\\s+[a-z0-9]+\\s*,\\s*HttpServletResponse\\s+[a-z0-9]+\\s*\\)",
+                            Pattern.MULTILINE | Pattern.DOTALL | Pattern.CASE_INSENSITIVE),
+                    Pattern.compile("^package\\s+[a-z0-9.]+;", Pattern.CASE_INSENSITIVE),
+                    Pattern.compile("^import\\s+[a-z0-9.]+;", Pattern.CASE_INSENSITIVE),
+                    Pattern.compile(
+                            "public\\s+static\\s+void\\s+main\\s*\\(\\s*String\\s+[a-z0-9]+\\s*\\[\\s*\\]\\s*\\)\\s*\\{",
+                            Pattern.MULTILINE | Pattern.DOTALL),
+                    Pattern.compile(
+                            "public\\s+static\\s+void\\s+main\\s*\\(\\s*String\\s*\\[\\s*\\]\\s*[a-z0-9]+\\s*\\)\\s*\\{",
+                            Pattern.MULTILINE | Pattern.DOTALL | Pattern.CASE_INSENSITIVE));
 
     private static final Map<String, String> ALERT_TAGS;
 
@@ -481,9 +519,24 @@ public class SourceCodeDisclosureFileInclusionScanRule extends AbstractAppParamP
             // known file type, but not matched. do not accept it.
             return false;
         } else {
-            // no file extension, therefore no way to verify the source code.. so accept it as it is
-            return true;
+            // No file extension: do not accept on similarity alone. Require JSP, a PHP
+            // open tag, or a Java type declaration so HTML pages that only echo the
+            // parameter (zaproxy/zaproxy#9514) do not raise a High alert.
+            if (containsExtensionlessSourcePattern(new String(data, StandardCharsets.UTF_8))) {
+                return true;
+            }
+            LOGGER.debug(
+                    "No file extension and response does not match known source patterns; not accepting.");
+            return false;
         }
+    }
+
+    private static boolean containsExtensionlessSourcePattern(String body) {
+        return PATTERN_JSP.matcher(body).find()
+                || PATTERN_PHP_TAG.matcher(body).find()
+                || PATTERNS_JAVA_SOURCE.stream().anyMatch(p -> p.matcher(body).find())
+                || (PATTERN_JAVA_DECLARATION.matcher(body).find()
+                        && !PATTERN_HTML.matcher(body).find());
     }
 
     @Override
