@@ -54,7 +54,7 @@ public class DirectoryBrowsingScanRule extends PluginPassiveScanner
         // Apache 2
         serverPatterns.put(
                 Pattern.compile(
-                        "<title>Index of /[^<]+?</title>", Pattern.MULTILINE | Pattern.DOTALL),
+                        "<title>Index of /[^<]*?</title>", Pattern.MULTILINE | Pattern.DOTALL),
                 "Apache 2");
         // TODO: add patterns here for other web servers, once these are available
         // IIS 7.5 follows this pattern. What about other versions??

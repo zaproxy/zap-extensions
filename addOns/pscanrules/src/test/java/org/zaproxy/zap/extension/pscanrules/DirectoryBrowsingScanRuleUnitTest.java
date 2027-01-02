@@ -28,6 +28,8 @@ import java.util.Map;
 import org.apache.commons.httpclient.URI;
 import org.apache.commons.httpclient.URIException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.parosproxy.paros.core.scanner.Alert;
 import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpRequestHeader;
@@ -75,11 +77,12 @@ class DirectoryBrowsingScanRuleUnitTest extends PassiveScannerTest<DirectoryBrow
         assertThat(alertsRaised.size(), equalTo(0));
     }
 
-    @Test
-    void shouldRaiseAlertIfResponseContainsApacheStyleIndex() throws URIException {
+    @ParameterizedTest
+    @ValueSource(strings = {"/", "/htdocs"})
+    void shouldRaiseAlertIfResponseContainsApacheStyleIndex(String path) throws URIException {
         // Given
         HttpMessage msg = createMessage();
-        String evidence = "<title>Index of /htdocs</title>";
+        String evidence = "<title>Index of " + path + "</title>";
         msg.setResponseBody("<html>" + evidence + "</html>");
         // When
         scanHttpResponseReceive(msg);
