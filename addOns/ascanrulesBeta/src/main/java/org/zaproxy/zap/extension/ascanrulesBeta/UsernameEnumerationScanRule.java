@@ -19,17 +19,11 @@
  */
 package org.zaproxy.zap.extension.ascanrulesBeta;
 
-import difflib.ChangeDelta;
-import difflib.Chunk;
-import difflib.Delta;
-import difflib.DiffUtils;
-import difflib.Patch;
 import java.io.IOException;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -50,11 +44,11 @@ import org.parosproxy.paros.network.HttpRequestHeader;
 import org.parosproxy.paros.network.HttpStatusCode;
 import org.zaproxy.addon.commonlib.CommonAlertTag;
 import org.zaproxy.addon.commonlib.PolicyTag;
+import org.zaproxy.addon.commonlib.http.ComparableResponse;
 import org.zaproxy.addon.commonlib.http.HttpFieldsNames;
 import org.zaproxy.zap.authentication.FormBasedAuthenticationMethodType.FormBasedAuthenticationMethod;
 import org.zaproxy.zap.extension.authentication.ExtensionAuthentication;
 import org.zaproxy.zap.model.Context;
-import org.zaproxy.zap.utils.HirshbergMatcher;
 
 /**
  * The UsernameEnumerationScanRule identifies vulnerabilities with the login page or "forgot
@@ -145,13 +139,14 @@ public class UsernameEnumerationScanRule extends AbstractAppPlugin
         //
         // 1) Request the original URL n times. (The original URL is assumed to have a valid
         // username, if not a valid password). Store the results in A[].
-        // 2) Compute the longest common subsequence (LCS) of A[] into LCS_A
+        // 2) Measure how similar the responses in A[] are to each other (the noise in the output)
         // 3) for each parameter in the original URL (ie, for URL params, form params, and cookie
         // params)
         //	4) Change the current parameter (which we assume is the username parameter) to an invalid
         // username (randomly), and request the URL n times. Store the results in B[].
-        //	5) Compute the longest common subsequence (LCS) of B[] into LCS_B
-        //	6) If LCS_A <> LCS_B, then there is a Username Enumeration issue on the current parameter
+        //	5) Check that B[] is at least as stable as A[]
+        //	6) If every response in B[] differs from A[] by more than A[] differs from itself, then
+        // there is a Username Enumeration issue on the current parameter
 
         try {
             boolean loginUrl = false;
@@ -209,8 +204,8 @@ public class UsernameEnumerationScanRule extends AbstractAppPlugin
 
             StringBuilder responseA = null;
             StringBuilder responseB = null;
-            String longestCommonSubstringA = null;
-            String longestCommonSubstringB = null;
+            List<ComparableResponse> responsesA = new ArrayList<>(numberOfRequests);
+            List<String> redirectsA = new ArrayList<>(numberOfRequests);
 
             for (int i = 0; i < numberOfRequests; i++) {
 
@@ -235,11 +230,11 @@ public class UsernameEnumerationScanRule extends AbstractAppPlugin
                             i,
                             numberOfRequests);
 
-                    // append the response to the responses so far for this particular instance
-                    // this will give us a complete picture of the full set of actual traffic
-                    // associated with following redirects for the request
-                    responseA.append(msgCpy.getResponseHeader().getHeadersAsString());
-                    responseA.append(msgCpy.getResponseBody().toString());
+                    // keep where each redirect goes, as the redirection logic may differ too (other
+                    // headers, such as cookies and dates, change on every request)
+                    responseA
+                            .append(msgCpy.getResponseHeader().getHeader(HttpFieldsNames.LOCATION))
+                            .append('\n');
 
                     // and manually follow the redirect
                     // create a new message from scratch
@@ -339,56 +334,15 @@ public class UsernameEnumerationScanRule extends AbstractAppPlugin
 
                 LOGGER.debug("Done following redirects!");
 
-                // append the response to the responses so far for this particular instance
-                // this will give us a complete picture of the full set of actual traffic associated
-                // with following redirects for the request
-                responseA.append(msgCpy.getResponseHeader().getHeadersAsString());
-                responseA.append(msgCpy.getResponseBody().toString());
-
-                // 2) Compute the longest common subsequence (LCS) of A[] into LCS_A
-                // Note: in the Freiling and Schinzel method, this is calculated recursively. We
-                // calculate it iteratively, but using an equivalent method
-
-                // first time in, the LCS is simple: it's the first HTML result.. no diffing
-                // required
-                if (i == 0) longestCommonSubstringA = responseA.toString();
-                // else get the LCS of the existing string, and the current result
-                else
-                    longestCommonSubstringA =
-                            this.longestCommonSubsequence(
-                                    longestCommonSubstringA, responseA.toString());
-
-                // optimisation step: if the LCS of A is 0 characters long already, then the URL
-                // output is not stable, and we can abort now, and save some time
-                if (longestCommonSubstringA.length() == 0) {
-                    // this might occur if the output returned for the URL changed mid-way. Perhaps
-                    // a CAPTCHA has fired, or a WAF has kicked in.  Let's abort now so.
-                    LOGGER.debug(
-                            "The original URL [{}] does not produce stable output (at {} of {} steps).  There is no static element in the output that can be used as a basis of comparison for the result of requesting URLs with the parameter values modified. Perhaps a CAPTCHA or WAF has kicked in!!",
-                            getBaseMsg().getRequestHeader().getURI(),
-                            i + 1,
-                            numberOfRequests);
-                    return; // we have not even got as far as looking at the parameters, so just
-                    // abort straight out of the method
-                }
+                responsesA.add(comparableResponse(msgCpy));
+                redirectsA.add(responseA.toString());
             }
-            // get rid of any remnants of cookie setting and Date headers in the responses, as these
-            // cause false positives, and can be safely ignored
-            // replace the content length with a non-variable placeholder
-            // replace url parameters with a non-variable placeholder to eliminate tokens in URLs in
-            // the output
-            longestCommonSubstringA =
-                    longestCommonSubstringA.replaceAll("Set-Cookie:[^\\r\\n]+[\\r\\n]{1,2}", "");
-            longestCommonSubstringA =
-                    longestCommonSubstringA.replaceAll("Date:[^\\r\\n]+[\\r\\n]{1,2}", "");
-            longestCommonSubstringA =
-                    longestCommonSubstringA.replaceAll(
-                            "Content-Length:[^\\r\\n]+[\\r\\n]{1,2}", "Content-Length: XXXX\n");
-            longestCommonSubstringA =
-                    longestCommonSubstringA.replaceAll(
-                            "(?<=(&amp;|\\?)[^\\?\"=&;]+=)[^\\?\"=&;]+(?=(&amp;|\"))", "YYYY");
 
-            LOGGER.debug("The LCS of A is [{}]", longestCommonSubstringA);
+            // 2) Measure how similar the responses in A[] are to each other (the noise in the
+            // output)
+            float similarityA = minSimilarity(responsesA.get(0), responsesA);
+            LOGGER.debug(
+                    "The original responses are at least {} similar to each other", similarityA);
 
             // 3) for each parameter in the original URL (ie, for URL params, form params, and
             // cookie params)
@@ -450,6 +404,8 @@ public class UsernameEnumerationScanRule extends AbstractAppPlugin
                         numberOfRequests);
 
                 boolean continueForParameter = true;
+                List<ComparableResponse> responsesB = new ArrayList<>(numberOfRequests);
+                List<String> redirectsB = new ArrayList<>(numberOfRequests);
                 for (int i = 0; i < numberOfRequests && continueForParameter; i++) {
 
                     responseB = new StringBuilder(250);
@@ -471,11 +427,14 @@ public class UsernameEnumerationScanRule extends AbstractAppPlugin
                                 i,
                                 numberOfRequests);
 
-                        // append the response to the responses so far for this particular instance
-                        // this will give us a complete picture of the full set of actual traffic
-                        // associated with following redirects for the request
-                        responseB.append(msgCpy.getResponseHeader().getHeadersAsString());
-                        responseB.append(msgCpy.getResponseBody().toString());
+                        // keep where each redirect goes, as the redirection logic may differ too
+                        // (other
+                        // headers, such as cookies and dates, change on every request)
+                        responseB
+                                .append(
+                                        msgCpy.getResponseHeader()
+                                                .getHeader(HttpFieldsNames.LOCATION))
+                                .append('\n');
 
                         // and manually follow the redirect
                         // create a new message from scratch
@@ -579,86 +538,59 @@ public class UsernameEnumerationScanRule extends AbstractAppPlugin
 
                     LOGGER.debug("Done following redirects!");
 
-                    // append the response to the responses so far for this particular instance
-                    // this will give us a complete picture of the full set of actual traffic
-                    // associated with following redirects for the request
-                    responseB.append(msgCpy.getResponseHeader().getHeadersAsString());
-                    responseB.append(msgCpy.getResponseBody().toString());
-
-                    // 5) Compute the longest common subsequence (LCS) of B[] into LCS_B
-                    // Note: in the Freiling and Schinzel method, this is calculated recursively. We
-                    // calculate it iteratively, but using an equivalent method
-
-                    // first time in, the LCS is simple: it's the first HTML result.. no diffing
-                    // required
-                    if (i == 0) longestCommonSubstringB = responseB.toString();
-                    // else get the LCS of the existing string, and the current result
-                    else
-                        longestCommonSubstringB =
-                                this.longestCommonSubsequence(
-                                        longestCommonSubstringB, responseB.toString());
-
-                    // optimisation step: if the LCS of B is 0 characters long already, then the URL
-                    // output is not stable, and we can abort now, and save some time
-                    if (longestCommonSubstringB.length() == 0) {
-                        // this might occur if the output returned for the URL changed mid-way.
-                        // Perhaps a CAPTCHA has fired, or a WAF has kicked in.  Let's abort now so.
-                        LOGGER.debug(
-                                "The modified URL [{}] (for [{}] parameter {}) does not produce stable output (after {} of {} steps). There is no static element in the output that can be used as a basis of comparison with the static output of the original query. Perhaps a CAPTCHA or WAF has kicked in!!",
-                                msgModifiedParam.getRequestHeader().getURI(),
-                                currentHtmlParameter.getType(),
-                                currentHtmlParameter.getName(),
-                                i + 1,
-                                numberOfRequests);
-                        continueForParameter = false;
-                        continue; // skip directly to the next parameter.
-                        // Note: if a CAPTCHA or WAF really has fired, the results of subsequent
-                        // iterations will likely not be accurate..
-                    }
+                    responsesB.add(comparableResponse(msgCpy));
+                    redirectsB.add(responseB.toString());
                 }
 
                 // if we didn't hit something with one of the iterations for the parameter (ie, if
                 // the output when changing the param is stable),
-                // check if the parameter might be vulnerable by comparing its LCS with the
-                // original LCS for a valid login
-                if (longestCommonSubstringB != null && continueForParameter) {
-                    // get rid of any remnants of cookie setting and Date headers in the responses,
-                    // as these cause false positives, and can be safely ignored
-                    // replace the content length with a non-variable placeholder
-                    // replace url parameters with a non-variable placeholder to eliminate tokens in
-                    // URLs in the output
-                    longestCommonSubstringB =
-                            longestCommonSubstringB.replaceAll(
-                                    "Set-Cookie:[^\\r\\n]+[\\r\\n]{1,2}", "");
-                    longestCommonSubstringB =
-                            longestCommonSubstringB.replaceAll("Date:[^\\r\\n]+[\\r\\n]{1,2}", "");
-                    longestCommonSubstringB =
-                            longestCommonSubstringB.replaceAll(
-                                    "Content-Length:[^\\r\\n]+[\\r\\n]{1,2}",
-                                    "Content-Length: XXXX\n");
-                    longestCommonSubstringB =
-                            longestCommonSubstringB.replaceAll(
-                                    "(?<=(&amp;|\\?)[^\\?\"=&;]+=)[^\\?\"=&;]+(?=(&amp;|\"))",
-                                    "YYYY");
-
-                    LOGGER.debug("The LCS of B is [{}]", longestCommonSubstringB);
-
-                    // 6) If LCS_A <> LCS_B, then there is a Username Enumeration issue on the
-                    // current parameter
-                    if (!longestCommonSubstringA.equals(longestCommonSubstringB)) {
-                        // calculate line level diffs of the 2 Longest Common Substrings to aid the
-                        // user in deciding if the match is a false positive
-                        // get the diff as a series of patches
-                        Patch<String> diffpatch =
-                                DiffUtils.diff(
-                                        new LinkedList<>(
-                                                Arrays.asList(
-                                                        longestCommonSubstringA.split("\\n"))),
-                                        new LinkedList<>(
-                                                Arrays.asList(
-                                                        longestCommonSubstringB.split("\\n"))));
-
-                        buildAlert(currentHtmlParameter, invalidUsername, diffpatch.getDeltas())
+                // check if the parameter might be vulnerable by comparing its responses with the
+                // original responses for a valid login
+                if (!responsesB.isEmpty() && continueForParameter) {
+                    // 5) Check that B[] is at least as stable as A[], so the difference is not
+                    // noise
+                    // (a CAPTCHA or WAF kicking in, for example)
+                    float stabilityB = minSimilarity(responsesB.get(0), responsesB);
+                    // 6) Raise if every response in B[] differs from A[] by more than A[] differs
+                    // from itself
+                    float similarityAB = maxSimilarity(responsesA.get(0), responsesB);
+                    LOGGER.debug(
+                            "[{}] parameter [{}]: original responses at least {} similar, invalid ones at least {} similar to each other and at most {} similar to the original",
+                            currentHtmlParameter.getType(),
+                            currentHtmlParameter.getName(),
+                            similarityA,
+                            stabilityB,
+                            similarityAB);
+                    // the redirect targets are compared exactly: they can differ by a single
+                    // character, which the response comparison does not weigh
+                    boolean redirectsDiffer =
+                            allSame(redirectsA)
+                                    && allSame(redirectsB)
+                                    && !redirectsA.get(0).equals(redirectsB.get(0));
+                    if (stabilityB >= similarityA && similarityAB < similarityA) {
+                        buildAlert(
+                                        currentHtmlParameter,
+                                        Constant.messages.getString(
+                                                "ascanbeta.usernameenumeration.alert.extrainfo",
+                                                currentHtmlParameter.getType(),
+                                                currentHtmlParameter.getName(),
+                                                currentHtmlParameter.getValue(),
+                                                invalidUsername,
+                                                percent(similarityAB),
+                                                percent(similarityA)))
+                                .setMessage(getBaseMsg())
+                                .raise();
+                    } else if (redirectsDiffer) {
+                        buildAlert(
+                                        currentHtmlParameter,
+                                        Constant.messages.getString(
+                                                "ascanbeta.usernameenumeration.alert.extrainfo.redirect",
+                                                currentHtmlParameter.getType(),
+                                                currentHtmlParameter.getName(),
+                                                currentHtmlParameter.getValue(),
+                                                invalidUsername,
+                                                redirectsA.get(0).trim(),
+                                                redirectsB.get(0).trim()))
                                 .setMessage(getBaseMsg())
                                 .raise();
 
@@ -691,9 +623,35 @@ public class UsernameEnumerationScanRule extends AbstractAppPlugin
      * @param b the second String
      * @return the Longest Common Subsequence of a and b
      */
-    public String longestCommonSubsequence(String a, String b) {
-        HirshbergMatcher hirshberg = new HirshbergMatcher();
-        return hirshberg.getLCS(a, b);
+    private static ComparableResponse comparableResponse(HttpMessage msg) {
+        // headers left out: cookies and dates differ on every request
+        return new ComparableResponse(
+                msg.getResponseHeader().getStatusCode(),
+                msg.getResponseBody().toString(),
+                Map.of(),
+                "");
+    }
+
+    private static boolean allSame(List<String> values) {
+        return values.stream().distinct().count() == 1;
+    }
+
+    private static float minSimilarity(
+            ComparableResponse reference, List<ComparableResponse> responses) {
+        float min = 1f;
+        for (ComparableResponse response : responses) {
+            min = Math.min(min, reference.compareWith(response));
+        }
+        return min;
+    }
+
+    private static float maxSimilarity(
+            ComparableResponse reference, List<ComparableResponse> responses) {
+        float max = 0f;
+        for (ComparableResponse response : responses) {
+            max = Math.max(max, reference.compareWith(response));
+        }
+        return max;
     }
 
     private static boolean shouldContinue(List<Context> contextList) {
@@ -722,37 +680,7 @@ public class UsernameEnumerationScanRule extends AbstractAppPlugin
         return ALERT_TAGS;
     }
 
-    private AlertBuilder buildAlert(
-            HtmlParameter param, String invalidValue, List<Delta<String>> deltas) {
-        StringBuilder diffText = new StringBuilder(250);
-        for (Delta<String> delta : deltas) {
-            String changeType;
-            if (delta.getType() == Delta.TYPE.CHANGE) {
-                changeType =
-                        Constant.messages.getString(
-                                "ascanbeta.usernameenumeration.diff.changetype.change");
-            } else if (delta.getType() == Delta.TYPE.DELETE) {
-                changeType =
-                        Constant.messages.getString(
-                                "ascanbeta.usernameenumeration.diff.changetype.delete");
-            } else if (delta.getType() == Delta.TYPE.INSERT) {
-                changeType =
-                        Constant.messages.getString(
-                                "ascanbeta.usernameenumeration.diff.changetype.insert");
-            } else {
-                changeType =
-                        Constant.messages.getString(
-                                "ascanbeta.usernameenumeration.diff.changetype.unknown",
-                                delta.getType());
-            }
-
-            diffText.append(
-                    Constant.messages.getString(
-                            "ascanbeta.usernameenumeration.diff.output",
-                            changeType,
-                            delta.getOriginal(),
-                            delta.getRevised()));
-        }
+    private AlertBuilder buildAlert(HtmlParameter param, String otherInfo) {
         return newAlert()
                 .setConfidence(Alert.CONFIDENCE_LOW)
                 .setParam(param.getName())
@@ -761,15 +689,11 @@ public class UsernameEnumerationScanRule extends AbstractAppPlugin
                                 "ascanbeta.usernameenumeration.alert.attack",
                                 param.getType(),
                                 param.getName()))
-                .setOtherInfo(
-                        Constant.messages.getString(
-                                "ascanbeta.usernameenumeration.alert.extrainfo",
-                                param.getType(),
-                                param.getName(),
-                                param.getValue(),
-                                invalidValue,
-                                diffText.toString(),
-                                deltas.size()));
+                .setOtherInfo(otherInfo);
+    }
+
+    private static String percent(float value) {
+        return String.format(Locale.ROOT, "%.1f%%", value * 100);
     }
 
     @Override
@@ -777,13 +701,14 @@ public class UsernameEnumerationScanRule extends AbstractAppPlugin
         return List.of(
                 buildAlert(
                                 new HtmlParameter(HtmlParameter.Type.form, "username", "admin"),
-                                "invaliduser123",
-                                List.of(
-                                        new ChangeDelta<>(
-                                                new Chunk<>(0, List.of("Welcome, admin")),
-                                                new Chunk<>(
-                                                        0,
-                                                        List.of("Invalid username or password")))))
+                                Constant.messages.getString(
+                                        "ascanbeta.usernameenumeration.alert.extrainfo",
+                                        HtmlParameter.Type.form,
+                                        "username",
+                                        "admin",
+                                        "invaliduser123",
+                                        percent(0.75f),
+                                        percent(1f)))
                         .build());
     }
 }

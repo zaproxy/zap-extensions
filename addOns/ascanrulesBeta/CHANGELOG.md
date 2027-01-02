@@ -4,6 +4,8 @@ All notable changes to this add-on will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+### Changed
+- The Possible Username Enumeration scan rule now compares responses with ComparableResponse instead of a longest common subsequence. It raises when responses for an invalid username differ from the original more than the original responses differ from each other, or when the two are always redirected to different places. The alert's Other Info now explains which, instead of giving a line diff (Issue 7116).
 
 
 ## [68] - 2026-12-02

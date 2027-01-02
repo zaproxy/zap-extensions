@@ -35,7 +35,6 @@ dependencies {
     zapAddOn("network")
     zapAddOn("oast")
 
-    implementation(libs.ascanrulesBeta.diffutils)
     implementation(libs.ascanrulesBeta.jsoup)
 
     testImplementation(parent!!.childProjects.get("commonlib")!!.sourceSets.test.get().output)
