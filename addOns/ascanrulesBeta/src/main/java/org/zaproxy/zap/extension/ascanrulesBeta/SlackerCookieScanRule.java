@@ -83,7 +83,7 @@ public class SlackerCookieScanRule extends AbstractAppPlugin implements CommonAc
     public void scan() {
 
         int baseResponseLength = getBaseMsg().getResponseBody().length();
-        Set<HtmlParameter> cookies = getBaseMsg().getCookieParams();
+        Set<HtmlParameter> cookies = getBaseMsg().getRequestHeader().getCookieParams();
 
         Set<String> cookiesThatMakeADifference = new HashSet<>();
         Set<String> cookiesThatDoNOTMakeADifference = new HashSet<>();
