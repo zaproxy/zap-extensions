@@ -227,6 +227,31 @@ class SourceCodeDisclosureFileInclusionScanRuleUnitTest
         assertThat(alertsRaised, hasSize(0));
     }
 
+    @Test
+    void shouldNotAlertIfPhpPageMentionsPhpButDoesNotDiscloseSource() throws IOException {
+        // Given
+        String path = "/search.php";
+        nano.addHandler(
+                new NanoServerHandler(path) {
+                    @Override
+                    protected Response serve(IHTTPSession session) {
+                        String value = getFirstParamValue(session, "inc");
+                        return newFixedLengthResponse(
+                                value.equals("bar")
+                                        ? DEFAULT_RESPONSE_STRING
+                                        : value.contains("search.php")
+                                                ? "<html><body>1 result: search.php</body></html>"
+                                                : "Nothing was found for that query, sorry.");
+                    }
+                });
+        HttpMessage msg = getHttpMessage("GET", path + "?inc=bar", DEFAULT_RESPONSE_STRING);
+        rule.init(msg, parent);
+        // When
+        rule.scan();
+        // Then
+        assertThat(alertsRaised, is(empty()));
+    }
+
     private static HttpMessage createMessage(String path) {
         try {
 
